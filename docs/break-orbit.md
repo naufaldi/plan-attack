@@ -2,7 +2,7 @@
 
 Your escort fighter launches from the last transport in a stalled evacuation fleet. By the time you reach the front of the convoy, the single gun you started with can be firing across three lanes. Ahead, a siege ship has bolted itself to the launch rail. Punch through its armor and watch the transports race past you into orbit.
 
-**First playable:** One portrait stage, *Launch Rail*, from takeoff through the first boss. Aim for a three-minute clear. The [build guide](development-guide.md) takes this proposal from paper to a phone. Nothing has been built or playtested yet.
+**First playable:** One portrait stage, *Launch Rail*, from takeoff through the first boss. Aim for a three-minute clear. The [product requirements](prd.md) turn this proposal into rules to build against, the [technical requirements](trd.md) say how they work, and the [implementation plan](implementation-plan.md) sets the order. Where this page differs from those requirements, [they win](prd.md#the-agreement). The [build guide](development-guide.md) has hands-on advice. Nothing has been built or playtested yet.
 
 ## What levels up?
 
