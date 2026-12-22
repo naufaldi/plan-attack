@@ -2,7 +2,7 @@
 
 Build [Stage 1](break-orbit.md) through Deadbolt and stop. A player should start with one gun, notice a stronger shot after collecting a cell, fight through tougher waves and free the convoy. A second player who misses both cells should still have a fair shot at the same ending.
 
-Use the design document for the wave schedule and combat rules. The values below are starting points for a prototype, not measured results.
+Use the [product requirements](prd.md) and [technical requirements](trd.md) for the rules and wave schedule. [They win](prd.md#the-agreement) where this guide differs. The values below are examples, not measured results. Current starting values are in [one table](trd.md#starting-values), and the [implementation plan](implementation-plan.md) sets the build order and proof.
 
 ## 1. Try the flight on paper
 
