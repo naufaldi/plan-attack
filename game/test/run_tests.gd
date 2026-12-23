@@ -332,3 +332,34 @@ func test_the_hud_is_reachable_and_clear_of_deadbolt() -> void:
 	var safe: Rect2 = main.hud.safe_rect(root.get_visible_rect(), root.get_final_transform(), Rect2(0, 100, 1080, 2300))
 	check(safe.is_equal_approx(Rect2(0, 100 / 3.0, 360, 2300 / 3.0)), true, "the cutout is left out, got %s" % safe)
 	main.free()
+
+
+func test_a_cutout_never_pushes_the_hud_onto_the_clamps() -> void:
+	var main: Node = await start_main()
+	# The clamps from TRD T9, on a 720x1280 phone whose cutout is 48 pixels tall.
+	main.hud.fit(Rect2(0, 24, 360, 616), 1.0)
+	await process_frame
+	for part: Control in [main.hud.get_node("Safe/Status"), main.hud.pause_button]:
+		var rect := part.get_global_rect()
+		check(rect.position.y >= 24, true, "%s is below the cutout" % part.name)
+		for clamp_box: Rect2 in [Rect2(58, 60, 64, 80), Rect2(238, 60, 64, 80)]:
+			check(rect.intersects(clamp_box), false, "%s covers %s" % [part.name, clamp_box])
+	main.free()
+
+
+func test_buttons_stay_48_dp_when_the_display_is_enlarged() -> void:
+	var main: Node = await start_main()
+	# 720 pixels wide at 400 dpi: 48 dp is 120 pixels, or 60 units.
+	main.hud.fit(Rect2(0, 0, 360, 640), 1.25)
+	await process_frame
+	touch(0, main.hud.pause_button.get_global_rect().get_center() + Vector2(-29, 0), true)
+	check(main.paused, true, "Pause takes a touch 29 units from its center")
+	touch(0, Vector2.ZERO, false)
+	var below: Vector2 = main.hud.resume_button.get_global_rect().get_center() + Vector2(0, 29)
+	touch(0, below, true)
+	touch(0, below, false)
+	check(main.paused, false, "Resume takes a touch 29 units from its center")
+	for button: Rect2 in [main.hud.pause_rect(), main.hud.resume_rect()]:
+		check(button.size.x >= 60 and button.size.y >= 60, true, "touch size")
+		check(Rect2(0, 0, 360, 640).encloses(button), true, "touch area on screen")
+	main.free()
