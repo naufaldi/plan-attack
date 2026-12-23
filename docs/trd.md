@@ -52,9 +52,9 @@ Both specs are [the agreement](prd.md#the-agreement). T1 to T24 are fixed, and s
 
 This split makes a clean retry simple. `Main` drops the old `Encounter` and creates a new one, so no timer, shot or touch can survive. It also lets tests play a full stage without a screen. Don't use `SceneTreeTimer`, tweens or animation callbacks for rules, because they would outlive that boundary.
 
-**T17.** A fighter only supplies a firing pattern. `Encounter` never asks which craft it is, so damage, waves, boss and endings have no per-fighter branches. The selected gun mode picks a row of the same `Fighter` data. It never changes hull, hit area, spawns, enemy health or attack timing. Its hit events say which shots of a volley landed. The view uses that for the sparks in R44, and debug builds count it.
+**T17.** A fighter only supplies a firing pattern. `Encounter` never asks which craft it is, so damage, waves, boss, endings and the shared solid hull capsule have no per-fighter branches. The selected gun mode picks a row of the same `Fighter` data. It never changes hull, hit area, spawns, enemy health or attack timing. Its hit events say which shots of a volley landed. The view uses that for the sparks in R44, and debug builds count it.
 
-Overlaps are circle and rectangle checks inside `step`, not `Area2D` signals. The rules need every hit from one tick resolved together. Shots move at most 10 units a tick, less than the smallest target, so they can't skip through one.
+Overlaps are circle, capsule and rectangle checks inside `step`, not `Area2D` signals. The rules need every hit from one tick resolved together. The fighter, enemy bodies and enemy shots are swept over relative motion from their previous positions, so a fast drag cannot skip a threat. Friendly shots move at most 10 units a tick, less than the smallest target, so they can't skip through one.
 
 ## States
 
@@ -99,27 +99,27 @@ Pause is a flag allowed only in `LAUNCH`, `PLAYING` and `VICTORY`. While it is s
 | `APPROACH` | 0:00 | 1:50 | Wave enemies |
 | `CALM` | 1:50. Remove enemies, shots and cells, cancel attacks | 2:00 | Nothing |
 | `CLAMPS` | 2:00 | Either clamp reaches zero | Both clamps |
-| `TILT` | Clamp breaks. Cancel stripes, remove shots | 1.0 s | Nothing |
+| `TILT` | Clamp breaks. Cancel lane beams, remove shots | 1.0 s | Nothing |
 | `DRIVE` | Tilt ends | Drive reaches zero | Drive, only while open |
 
 `DRIVE` repeats warning, wall, parting, open. The wall step ends when its last shot leaves the arena. During parting the plates start to move, but the drive still takes no damage. Outcome is `RUNNING`, `WON` or `LOST`. Once it leaves `RUNNING`, `step` does nothing.
 
 ## One tick, in order
 
-**T7.** Every tick resolves in this order.
+**T7.** Every tick resolves in this order. The fighter's solid hull is a shared vertical capsule: a circle of radius `hit_radius` (15 units) at its center joined to the same radius 15 units above (`nose_offset` 14). One hull point is lost at most per tick.
 
 1. Advance the clock, change phase if due and spawn what is due.
-2. Move the fighter by the drag, then clamp it to the flight area. Discard the excess so reversing responds at once.
+2. Record `prev_ship`, move the fighter by the drag, then clamp it to the flight area. Discard the excess so reversing responds at once. The swept path is `prev_ship` to the clamped `ship`.
 3. Fire if due. Forward shots follow the selected mode's table and interval. Diagonal shots fire on the shared 12-tick cycle once rank is at least 2. If both are due, they form one volley and one event. Shots in a volley are separate and can hit different targets. A cell collected on this tick changes the next shot, not this one.
-4. Move everything and advance attack timers. At flash end each sentry fires the directions locked in its flash. A twin-arc sentry fires both shots in one tick.
-5. Find all overlaps from these final positions.
-6. Apply damage to targets, then at most one hull point to the fighter if it isn't immune. Shots that hit are removed. During immunity they pass through.
-7. Destroyed skiffs drop their cell, moved inside x 28 to 332 if needed. Destroyed batteries cancel their stripe, and destroyed sentries cancel any shots they haven't fired, including both twin-arc shots.
+4. Record `prev_position` on existing enemy shots and enemies, then move everything and advance attack timers. Newly spawned enemies and newly fired sentry shots start with `prev_position = position` (never a sweep from the origin); wall shots start at `(x, 150)` and sweep from there. At flash end each sentry fires the directions locked in its flash. A twin-arc sentry fires both shots in one tick.
+5. Find overlaps over the relative motion from `prev_position` to the final position against the fighter's solid hull capsule: hull segment from `ship` to `ship + (0, -nose_offset)` with radius `hit_radius`. This is a swept check, so a fast drag cannot tunnel through a shot, body, active beam or wall row; clamp the fighter before sweeping.
+6. Apply damage to targets, then at most one hull point to the fighter if it isn't immune. Shots that hit are removed. During immunity overlapping shots pass (`passing = true`), bodies stay in contact and beams are ignored, each with a small local immune reaction; no hull is lost. Enemy body contact counts once per continuous ram until separation, including a contact that began under immunity; a fresh contact outside immunity hurts again. Contact with a destroyed enemy never hurts.
+7. Destroyed skiffs drop their cell, moved inside x 28 to 332 if needed. Destroyed batteries cancel their lane beam, and destroyed sentries cancel any shots they haven't fired, including both twin-arc shots.
 8. Collected cells are removed and raise rank. The new pattern starts with the next shot.
-9. Decide the outcome: a destroyed drive wins, otherwise zero hull loses.
-10. Remove anything that has left the arena.
+9. Decide the outcome: a destroyed drive wins even on a tick that spends the last hull point, otherwise zero hull loses. A terminal outcome blocks all later steps, so no phantom hit occurs.
+10. Remove anything that has left the arena. On a loss, keep the colliding enemy that caused it visible for the hold.
 
-A battery destroyed on the tick its strike lands doesn't undo that hit. The strike is gone on the next tick.
+A battery destroyed on the tick its strike lands doesn't undo that hit. The strike is gone on the next tick. Contact and immunity state reset on a fresh `Encounter`, so Retry and Replay carry no leftover.
 
 ## Input
 
@@ -141,7 +141,7 @@ The order of the waves, the enemy roles in each, the number of sentries, batteri
 | Player | Value |
 | --- | --- |
 | Start position; flight area | (180, 520); x 28 to 332, y 220 to 570 |
-| Hit radius; hull; immunity | 8 units; 3†; 60 ticks† |
+| Hit radius; nose offset; hull; immunity | 15 units solid hull; 14 units nose extension above the core; 3†; 60 ticks† |
 | Forward fire interval | 12 ticks for Spear and Twin, 18 for Slug, 6 for Rapid |
 | Diagonal side cycle, shot speed | 12 ticks, 600 units/s |
 | Diagonals, all modes, rank 2+ | 16° from straight up, starting 20 units left and right of center, 1 damage each |
@@ -170,15 +170,17 @@ Every target's hit box is a full rectangle, listed as width × height, and a fri
 
 Scout health is 3, not 4, on purpose. Spear needs two volleys and Twin's single barrel needs three hits instead of four. Slug breaks a scout in one hit. At 4 health Twin would match or trail every other mode against a scout.
 
-**Sentry.** Locks aim at the start of a 0.6 s flash, then fires one shot at 240 units/s. The shot has a 5-unit hit radius, so a center 13 units off its line is safe. A twin-arc sentry locks its base angle within 70° of straight down, then stores two directions 14° either side of that base. One gun lights on a standard sentry and two on a twin during the 0.6 s flash. Show no projected trajectory. Both twin shots leave at the end with the same speed and radius. Both locked directions always have a downward component.
+**Sentry.** Locks aim at the start of a 0.6 s flash, then fires one shot at 240 units/s. The shot has a 5-unit radius against the fighter's solid hull capsule, so its center must be strictly under 20 units from the capsule to hit; 20 or more is a safe cosmetic graze. A twin-arc sentry locks its base angle within 70° of straight down, then stores two directions 14° either side of that base. One gun lights on a standard sentry and two on a twin during the 0.6 s flash. Show no projected trajectory. Both twin shots leave at the end with the same speed and radius. Both locked directions always have a downward component.
 
-**Lane stripe, shared by batteries and clamps.** [T19](#lane-warnings) says how it is drawn. Five 60-unit lanes are centered at x = 60, 120, 180, 240 and 300. A left strike uses lanes 1 to 3, a right strike 3 to 5. It takes the one nearest the fighter when the warning starts, then stays there. The warning lasts 60 ticks†, the strike 15. Deadbolt then rests 120 ticks†. A lone battery starts on the fighter's side and alternates.
+**Enemy bodies.** Every living enemy body is solid. Its rectangle (`size`, centered on `position`) swept against the fighter's capsule over relative motion costs one hull point on contact, once per continuous ram until separation. Ramming never damages the enemy. A body destroyed by friendly fire on that tick cannot hurt the fighter that tick. A contact that begins while immune is marked as already used and does not hurt later in the same contact.
 
-**Deadbolt's parts.** Clamps are centered at (90, 100) and (270, 100), the drive at (180, 110). A stripe edge runs under each clamp, so stepping between x 82 and x 98 escapes the left clamp's stripes while every forward shot of either gun still lands. The right side mirrors it.
+**Lane beam, shared by batteries and clamps.** [T19](#lane-warnings) says how it is drawn. Five 60-unit lanes are centered at x = 60, 120, 180, 240 and 300. A left strike uses lanes 1 to 3, a right strike 3 to 5. It takes the one nearest the fighter when the warning starts, then stays there. The warning is a one-second local charge on the emitter only, with no projected lane. The strike lasts 15 ticks as a solid high-contrast beam from the emitter top to the arena bottom. It hits when the fighter's solid hull overlaps the beam: horizontal distance from the lane center is strictly under `lane_width / 2 + hit_radius` (45 units). Deadbolt then rests 120 ticks†. A lone battery starts on the fighter's side and alternates.
+
+**Deadbolt's parts.** Clamps are centered at (90, 100) and (270, 100), the drive at (180, 110). With the solid hull, a left clamp escape keeps all forward barrels on the 64-wide clamp at x <= 75 or x >= 105 inside [58, 122]: escape x 74..75 or 105..106, which keeps Rail Sweeper's ±15 barrels inside the clamp. The right clamp mirrors it at x <= 255 or x >= 285 inside [238, 302].
 
 **Diagonals against the boss.** From the starting height, y 520, the diagonals pass well outside the part being shot. At the top edge, y 220, they pass 43 units or more to each side of center. A centered pilot still misses with both, and both can never hit the same part. A pilot at the top who drifts 8 units off the drive's center, or 11 off a clamp's, lands one, for 1 extra damage a volley. At rank 3 that is enough to break the drive in two openings instead of three. The effect fades out by about y 320. Accept it as a reward for flying close, where a wall arrives 0.9 s after its warning starts.
 
-**Drive.** Warning 0.5 s, wall falling from y = 150 at 150 units/s (about 3.3 s), parting 0.4 s, open 120 ticks†. One cycle is 6.2 s. The gap is 80 units wide and is marked for the whole warning. From that moment the pilot has 2.9 s at y 520, or 0.9 s at y 220, to move at most 83 units from the drive's center. Its center follows a fixed loop: 180, 125, 235, 290, 180, 70. No move is over 110 units.
+**Drive.** Warning 0.5 s with a local charge glow on the drive housing only, then a wall spawns at y = 150 and falls at 150 units/s (about 3.3 s), parting 0.4 s, open 120 ticks†. One cycle is 6.2 s. The wall keeps an 80-unit gap with exclusion `drive_gap_width / 2 + hit_radius + enemy_shot_radius` = 60 from the gap center, leaving red pellets on both sides for every gap center and a clear navigable opening of at least 80 units. The gap is never marked; read it from the falling red pellets. The gap center follows a fixed loop 180, 125, 235, 290, 180, 70, frozen during one wall. No move is over 110 units. From the wall spawn the pilot has 2.9 s at y 520, or 0.9 s at y 220, to move at most 83 units from the drive's center.
 
 **Boss length on paper.** All four modes land the same forward damage a second. At rank 1, a clamp takes about 27 seconds if 60% of rounds land, in any mode. The drive breaks in the fifth opening, about 30 seconds in, if every shot in an opening lands. That needs the pilot to line up early. Shots take 0.64 s to reach the drive from y 520 and 0.14 s from y 220. The gun never stops, so a shot fired before the drive opens counts if it arrives after. At y 520 the wall passes 0.5 s before the pilot has to be lined up. That is what the parting step is for. Slug and Rapid fire at different intervals, so they land a different count of volleys for the same damage.
 
@@ -209,7 +211,7 @@ Times are when things enter. An enemy that isn't destroyed leaves at the time sh
 | W6 | 1:05 batteries x 60 and 300, leave 1:19.5 · left warnings 1:06, 1:11, 1:16 · right carriage warnings 1:08.5 and 1:13.5 at x 240 then x 300 · scouts 1:06.5 drop x 180, 1:08.5 cross from the left, 1:12 cross from the right, 1:16 cross from the left · weave scouts 1:10.5 drop x 160 and 1:14 drop x 200 |
 | W7 | 1:20 twin-arc sentry x 120, flashes 1:22.5, 1:26.5, leaves 1:30.5 · 1:21 escort skiff enters at the top, x 300, straight down at 85 units/s, pauses 60 ticks at y 221.1 then continues, gone 1:30.1 · 1:26 bulwark drops x 90 · 1:29 scout crosses from the right · 1:31 weave scout drops x 110 · 1:33 scout crosses from the left |
 | W8 | 1:38 carriage battery x 120, warnings 1:40, 1:43.5, 1:47 at x 120, 180, 120, leaves 1:49.5 · 1:39 twin-arc sentry x 260, flashes 1:41.5, 1:45.25, leaves 1:49 · 1:39.5 and 1:44 scouts cross from the left · 1:41 scout crosses from the right · 1:42.5 bulwark drops x 180 · 1:45 weave scout drops x 265 · 1:46 weave scout drops x 200 |
-| W9 | 1:50 clear the arena · 1:53 clamps close · 1:55 left and 1:57 right harmless preview stripes |
+| W9 | 1:50 clear the arena · 1:53 clamps close · 1:55 left and 1:57 right harmless local clamp previews |
 
 Total: 46 enemies. That is 35 scout-role, 5 sentry-role, 4 battery-role and 2 skiff-role. By subtype: 22 scouts, 10 weave scouts, 3 bulwarks, 2 sentries, 3 twin-arc sentries, 2 batteries, 2 carriage batteries, 1 skiff and 1 escort skiff. Sentries hover at y 150 and batteries sit at y 130.
 
@@ -237,11 +239,11 @@ This budget is worked out from the spawn list and health table. Update it when t
 | W2 | 11 s | 3, 1, 0, 0 | 19 | 17% | 4 | 1 shot |
 | W3 | 10 s | 0, 0, 0, 1 | 8 | 8% | 1 | None |
 | W4 | 22 s | 8, 1, 0, 0 | 34 | 15% | 4 | 1 V-shot |
-| W5 | 13 s | 4, 0, 1, 0 | 31 | 24% | 4 | 4 stripes |
-| W6 | 15 s | 6, 0, 2, 0 | 50 | 33% | 5 | 5 stripes |
+| W5 | 13 s | 4, 0, 1, 0 | 31 | 24% | 4 | 4 lane beams |
+| W6 | 15 s | 6, 0, 2, 0 | 50 | 33% | 5 | 5 lane beams |
 | W7 | 18 s | 4, 1, 0, 1 | 33 | 18% | 4 | 2 V-shots |
-| W8 | 12 s | 6, 1, 1, 0 | 47 | 39% | 6 | 3 stripes, 2 V-shots |
-| W1 to W8 | 110 s | 35, 5, 4, 2 | 244 | 22% | 6 | 12 stripes, 7 sentry flashes |
+| W8 | 12 s | 6, 1, 1, 0 | 47 | 39% | 6 | 3 lane beams, 2 V-shots |
+| W1 to W8 | 110 s | 35, 5, 4, 2 | 244 | 22% | 6 | 12 lane beams, 7 sentry flashes |
 
 "Share of rank 1 fire needed" is the wave's health divided by 10 damage a second over its length. If 60% of shots land, W8 takes 65% of the time available. The last two columns assume nothing is destroyed. An untouched W3 skiff is still leaving for the first 0.2 seconds of W4, and W4 is counted without it. Pressure peaks in W6 and W8, with rests in W3 and W9. W7 reaches four on screen because the sentry, paused skiff, bulwark and scout overlap briefly.
 
@@ -251,10 +253,10 @@ This budget is worked out from the spawn list and health table. Update it when t
 
 - Every sprite is original pixel art, drawn by hand in 2D. The game contains no 3D scene, model, camera or live light. Don't trace, import or generate art from another game or a reference video. Rendering sprites from an offline 3D model would need Naufaldi's agreement first.
 - Draw at one art pixel per unit. Don't rotate, flip or scale sprites at runtime. Draw the frames instead.
-- Back to front: stars, distant structures, rail and parked transports, ship shadows, stripes, enemies, explosions, friendly shots, the fighter, cells, enemy shots, HUD.
+- Back to front: stars, distant structures, rail and parked transports, ship shadows, active beams, enemies, explosions, friendly shots, the fighter, cells, enemy shots, HUD.
 - Background layers scroll at 0.1, 0.4 and 1.0 of rail speed (tentative) and never affect the rules.
 - Each fighter has five banking frames chosen from sideways speed, with separate lit-barrel art for each rank. Its shadow is the same silhouette at a fixed offset.
-- Tell the fighters apart by outline, not color. Latch is short with a forked nose. The Sweeper is blunt with two barrels set apart. Both show the same bright center, because the hit area is the same.
+- Tell the fighters apart by outline, not color. Latch is short with a forked nose. The Sweeper is blunt with two barrels set apart. Both share the same bright center and solid-hull capsule.
 - Approximate sizes in units: each fighter 56, scout 28, weave scout 28, bulwark 48×40, sentry 36, twin-arc sentry 36, battery 40, carriage battery 40, skiff 48, escort skiff 48, cell 24, enemy shot 10, clamp 64×80, drive 72×56 (tentative).
 - Each gun mode has its own ordnance row. Slug uses a heavy core, Rapid uses alternating pulse bolts, Spear and Twin keep the original thin shots. Muzzles use the offsets and flags in the `volley_fired` event.
 - Keep one shared palette of about 32 colors. Record every image, sound and font in `game/CREDITS.md` with its creator, source and license.
@@ -274,20 +276,21 @@ Depth comes from four drawn cues, the same on every object:
 
 ### Lane warnings
 
-**T19.** A lane warning shows where the strike lands and how much time is left, without color or sound. [Step 4b](implementation-plan.md#4b-join-the-rest) builds it in plain shapes, and step 9 only restyles it.
+**T19.** Enemy attacks warn at their own emitters only. No pre-strike lane fill, outline, hatching, chevron, safe-lane band, bracket, pip or gap marker is drawn.
 
 | Part | What it shows | Drawing |
 | --- | --- | --- |
-| Outline | Where. Complete from the first tick | Light line with a dark outer edge, inside the exact 60-unit lane, from the gun to the bottom of the arena |
-| Hatching | Danger, not yet landed | Diagonal lines, 2 units wide and 12 apart (tentative), across the whole lane from the first tick. The scenery shows between them |
-| Fill | Time left | A flat mid-tone under the hatching. It grows from the gun toward the bottom, with a bright line along its leading edge. Full means the strike lands |
-| Strike | It hurts now | Hatching gone. The whole lane is solid and lighter than the fill for the strike's 15 ticks, then gone |
+| Local charge | Warning before a battery, clamp or drive fires | A small bright cross glow with a dark backing at the emitter mouth or housing, growing steadily with elapsed warning ticks; the emitter's charge sprite frames stay; no lane is previewed |
+| Active beam | It hurts now | Only during the 15 strike ticks, a solid high-contrast beam fills the exact 60-unit lane from the emitter top (y 140 clamp, y 150 battery) to the arena bottom, with a dark edge for grayscale contrast, then disappears |
+| Harmless preview | Calm rehearsal at 1:55 and 1:57 | Local clamp charge glow and a local discharge glint only; no lane beam or projected strike |
+| Sentry / twin-arc | Warning | Existing local muzzle light(s), one or two; no trajectory line |
+| Drive wall | Warning and falling wall | Local drive-housing charge glow during warning; then solid red pellets with their natural empty gap only, no band, brackets, chevrons or pip |
 
-- The fill's length is elapsed warning ticks divided by 60, read from `Encounter`. It never runs on its own timer or animation, so a pause freezes it. A canceled warning disappears on that tick.
-- Nothing in a warning blinks, pulses or slides except the fill's edge. The strike appears once and doesn't flicker (R30).
-- Hatching always means danger. The drive's gap marker is never hatched, because the gap is the safe place.
-- Stripes keep their place in the drawing order, so enemies, the fighter and enemy shots stay visible over them.
-- The fill grows downward (tentative). A thumb may hide its last stretch, so check that on the phone.
+- Charge progress is elapsed warning ticks divided by `stripe_warning_ticks`, read from `Encounter`. It never runs on its own timer or animation, so a pause freezes it. A canceled warning disappears on that tick.
+- Nothing in a warning blinks, pulses or slides; the local glow grows steadily with elapsed ticks and the active beam appears once (R30). The harmless preview beams are never drawn.
+- Keep active beams in their existing drawing order under enemies, the fighter and enemy shots so threats stay readable.
+- On a loss, the lethal active beam stays visible as the frozen causal hazard through the hold, including after its battery or clamp is canceled.
+- Enemy shots stay solid red pellets with a dark outline and the existing muzzle flashes stay local. An immune overlap shows a small pale local glint at the contact point while the immune fighter frame remains visible, so a pellet never silently ghosts through.
 
 ### Route sectors and progress
 
@@ -316,19 +319,20 @@ Depth comes from four drawn cues, the same on every object:
 | `bulwark` | scout | 6 | 48×40 | drop at 60 units/s | none |
 | empty | sentry | 10 | 36×36 | hover at y 150 | one locked shot |
 | `twin_sentry` | sentry | 10 | 36×36 | hover at y 150 | two locked shots |
-| empty | battery | 16 | 40×40 | hover at y 130 | lane stripe |
-| `carriage_battery` | battery | 16 | 40×40 | hover y, glide x at 60 units/s between warnings | lane stripe |
+| empty | battery | 16 | 40×40 | hover at y 130 | local charge, then lane beam |
+| `carriage_battery` | battery | 16 | 40×40 | hover y, glide x at 60 units/s between warnings | local charge, then lane beam |
 | empty | skiff | 8 | 48×48 | cross or straight down | none |
 | `escort` | skiff | 8 | 48×48 | straight down 85 units/s with one 60-tick pause at y 221.1 | none |
 
 `LaunchRail` holds the subtype tuning: `weaver_amplitude` 40, `weaver_period_ticks` 90, `bulwark_health` 6, `bulwark_size` 48×40, `bulwark_speed` 60, `twin_spread_deg` 14, `twin_aim_limit_deg` 70, `carriage_speed` 60, `escort_pause_y` 220 and `escort_pause_ticks` 60. Spawn entries add `variant` and, for a carriage battery, `rail_xs`.
 
 - **Weave:** a drop-motion scout variant. Its `move_ticks` starts at 0 on entry. It leaves at y 640 like a drop scout.
-- **Bulwark:** heavier health and size, slower drop. It uses the normal front-most target hit rule, so it soaks shots that reach it first. Touching it is harmless.
+- **Bulwark:** heavier health and size, slower drop. It uses the normal front-most target hit rule, so it soaks shots that reach it first. Its body hurts the fighter on contact like every other enemy body.
 - **Twin-arc sentry:** on its flash tick it stores a base aim direction. The base angle is `atan2(dx, dy)` from straight down, clamped to ±70°. It stores two `lock_directions` at base angle minus and plus 14° (`twin_spread_deg`, `twin_aim_limit_deg` in `LaunchRail`). Both stay in `enemy.lock_directions` and `enemy.lock_direction` holds the clamped base for the whole 36-tick flash. `Encounter.sentry_aim_directions(enemy)` returns the locked directions while flashing. `sentry_flash` carries `directions`, `twin` and `fires_tick`. At flash end both shots spawn in one tick at 240 units/s with radius 5 and the locked directions. `sentry_fired` carries `directions` and `count`. Destroying the sentry during the flash cancels both shots.
-- **Carriage battery:** a battery variant. Its spawn entry carries `rail_xs`, one x for each warning. Before a warning it glides at 60 units/s toward the next target x and stops there. On its warning tick it locks x at its current position, sets `rail_lock_until` to warning start plus 75 ticks, and the stripe uses the normal lane rule. It stays put through warning and strike and resumes gliding on tick `rail_lock_until`. Destroying it cancels its stripe and stops it.
+- **Carriage battery:** a battery variant. Its spawn entry carries `rail_xs`, one x for each warning. Before a warning it glides at 60 units/s toward the next target x and stops there. On its warning tick it locks x at its current position, sets `rail_lock_until` to warning start plus 75 ticks, and its local charge uses the normal lane-beam rule. It stays put through warning and strike and resumes gliding on tick `rail_lock_until`. Destroying it cancels its lane attack and stops it.
 - **Escort skiff:** a skiff-down variant. It moves at 85 units/s from its entry y and holds for 60 ticks on the first move tick where free fall reaches at least `escort_pause_y` (y 220, held at y 221.083 on move tick 173). Then it continues down. W7's escort leaves at tick 5405 (1:30.08), before W8. Its cell drop and collection follow the normal skiff rules.
 - Warning and firing use the same stored `lock_directions`. Never recompute aim at fire time.
+- Every enemy kind and variant body is solid against the fighter's hull capsule: contact costs one hull point once per continuous ram until separation, while the enemy stays intact.
 - The subtype additions keep T16: at most six enemies, two armed, one warning at a time, 15 ticks between warnings, and one twin flash counts as one warned attack.
 
 ### Gun modes
@@ -425,6 +429,9 @@ New shot cues stay below the warning level in amplitude. The route chime is brie
 | Finger stays on Launch or Retry after the tap | It never steers. The player touches again | 4, 6 |
 | Changing fighter from the map after a run | The next launch uses the new fighter at rank 1. Scrap Belt stays as it was | 6 |
 | Two hits on one tick, or within a second | One hull point lost | 2 |
+| Fast drag across a shot, body, wall row or active beam | Swept contact costs one hull point | 2 |
+| Overlap while immune | No hull lost; shot passes, continuous body contact counts once; local immune glint shows | 2 |
+| One continuous enemy body contact, including one begun while immune | One hull point at most until separation; a fresh contact outside immunity hurts again | 2 |
 | Drag far past an edge, then reverse | The fighter moves back at once | 2 |
 | Second finger lands or first lifts | No jump, no takeover | 2 |
 | Pause during a warning, twice, or by call and lock together | One pause. Same ticks left on resume | 2, 4 |
@@ -433,11 +440,11 @@ New shot cues stay below the warning level in amplitude. The route chime is brie
 | Cell collected and hull hit on one tick | Both apply | 3 |
 | Cell or attack still active at 1:50 | Removed, no upgrade, no damage | 4 |
 | Battery destroyed mid-warning | Its strike never lands | 4 |
-| Carriage battery destroyed mid-warning | Stripe canceled, no strike, no further movement | 4 |
+| Carriage battery destroyed mid-warning | Lane beam canceled, no strike, no further movement | 4 |
 | Twin-arc sentry destroyed during flash | Neither shot fires and both lights disappear | 4, 5 |
 | Twin-arc sentry at a lane edge | Base aim clamped to 70° from down, pair stays symmetric ±14°, both directions point down | 4, 5 |
 | Twin-arc sentry lock and fire | Warning directions equal both spawned shot velocities, one fire tick | 4, 5 |
-| Bulwark takes damage | 6 health, dies on 6 damage, never hurts on contact | 3, 4 |
+| Bulwark takes damage | 6 health, dies on 6 damage; its body hurts the fighter once per continuous ram | 3, 4 |
 | Slug 3-damage hit on 1 health | One kill, one drop, no extra effect | 3 |
 | Rapid cell pickup mid-alternation | Next scheduled volley uses new rank, parity continues | 3 |
 | Rapid after Retry or Replay | Parity resets to the left side | 3, 6 |
@@ -477,10 +484,10 @@ godot --headless --path game --script res://test/run_tests.gd
 
 | Capture | Passes in grayscale when | From step |
 | --- | --- | --- |
-| Lane warning at ticks 15 and 45, with rank 3 fire crossing it | The lane's edges are clear, and someone shown both can say which strikes sooner | 4b |
-| The same lane during its strike | It can't be mistaken for a full warning | 4b |
-| Enemy shot and cell over the rail, a stripe and an explosion | The shot reads first and the cell looks hollow | 9 |
-| Drive wall with its gap marked | The gap reads as safe, not as another warning | 5 |
+| Lane warning at ticks 15 and 45, with rank 3 fire crossing it | The local emitter charge is unmistakable and no lane is projected | 4b |
+| The same lane during its strike | The solid active beam can't be mistaken for a warning | 4b |
+| Enemy shot and cell over the rail, an active beam and an explosion | The shot reads first and the cell looks hollow | 9 |
+| Drive wall with its natural gap | The gap reads as safe from the red pellets themselves, not as another warning | 5 |
 | Each fighter, level and fully banked both ways, over the lightest and darkest scenery | Its outline and bright center stand out, and light and shadow keep their direction | 8, 9 |
 | Fighter screen with each craft selected and each mode shown | The outlines differ, the mode switch is clear and the selected one is obvious | 6, again in 9 |
 | HUD over the lightest scenery, and with Deadbolt on screen | Text is sharp, meets 4.5:1, covers no clamp or drive, and the progress strip reads across all four sectors | 5, again in 9 |
@@ -488,7 +495,7 @@ godot --headless --path game --script res://test/run_tests.gd
 | Field Log tabs and selected sector pin | Active tab, selected sector and Close stay clear, with text at 4.5:1 | 6, again in 9 |
 | Clear epilogue and post-clear map teaser | Dispatch, Scrap Belt card and log teaser read muted | 6, again in 9 |
 
-Outlines of enemy shots, cells, warnings and the fighter's bright center need at least 3:1 contrast with what is next to them. Either the light part or its dark edge can provide it. That matches [WCAG's level for graphics](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html). If one fails, darken the scenery before changing the threat. These checks prepare for A7. They don't replace asking someone new.
+Outlines of enemy shots, cells, local charge cues, active beams and the fighter's bright center need at least 3:1 contrast with what is next to them. Either the light part or its dark edge can provide it. That matches [WCAG's level for graphics](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html). If one fails, darken the scenery before changing the threat. These checks prepare for A7. They don't replace asking someone new.
 
 **T18.** The opening check runs in a debug build of the real game, so nothing made for it is thrown away.
 

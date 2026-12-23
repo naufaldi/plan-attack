@@ -13,6 +13,7 @@ class ErrorCounter extends Logger:
 
 const LATCH: Fighter = preload("res://fighters/latch.tres")
 const SWEEPER: Fighter = preload("res://fighters/rail_sweeper.tres")
+const FIELD_LOG = preload("res://field_log.gd")
 
 var checks := 0
 var failures := 0
@@ -203,23 +204,75 @@ func test_center_hits_within_a_second_cost_one_hull_point() -> void:
 		check(encounter.hull, cases[flashes], "hull after flashes %s" % [flashes])
 
 
-func test_only_the_center_can_be_hit() -> void:
-	# The sentry locks straight down at x 180 on tick 10. Move sideways at tick 11.
+func test_solid_hull_hit_area_and_cosmetic_graze() -> void:
+	# A sentry at (180, 460) flashes at tick 10 and locks straight down.
+	# Move sideways after the lock: strict under 15 + 5 = 20 hits; 20+ grazes.
 	for side: float in [-1.0, 1.0]:
-		for case: Array in [[12.0, 2], [13.0, 3], [20.0, 3]]:
+		for case: Array in [[12.0, 2], [17.0, 2], [19.0, 2], [20.0, 3], [24.0, 3]]:
 			var stage := target_stage(&"sentry", Vector2(180, 460), 1000, {"flashes": PackedInt32Array([10])})
 			var encounter := Encounter.new(stage, LATCH)
 			step_until(encounter, 11)
 			encounter.step(Vector2(side * case[0], 0))
 			step_until(encounter, 100)
 			check(encounter.hull, case[1], "hull with the shot %s off center" % (side * case[0]))
+	# Direct stationary contacts around the shared solid capsule.
+	var hit_points: Array[Vector2] = [Vector2(180, 520), Vector2(197, 497), Vector2(180, 487), Vector2(163, 520)]
+	for at in hit_points:
+		var enc := _stationary_sentry_shot(at)
+		enc.step(Vector2.ZERO)
+		check(enc.hull, 2, "solid hull hit at %s" % at)
+		check(events_of(enc.events, &"hull_hit").size(), 1, "one hull_hit at %s" % at)
+	var safe_points: Array[Vector2] = [Vector2(180, 486), Vector2(200, 520), Vector2(160, 520), Vector2(204, 520), Vector2(180, 548)]
+	for at in safe_points:
+		var enc := _stationary_sentry_shot(at)
+		enc.step(Vector2.ZERO)
+		check(enc.hull, 3, "cosmetic graze at %s stays safe" % at)
+		check(events_of(enc.events, &"hull_hit").size(), 0, "no hull_hit at %s" % at)
 
 
-func test_touching_the_target_is_harmless() -> void:
-	var stage := target_stage(&"sentry", Vector2(180, 520), 1000)
+func _stationary_sentry_shot(at: Vector2) -> Encounter:
+	var enc := Encounter.new(bare_stage(), LATCH)
+	var shot := Encounter.EnemyShot.new()
+	shot.position = at
+	shot.prev_position = at
+	shot.velocity = Vector2.ZERO
+	shot.radius = 5.0
+	shot.kind = &"sentry"
+	enc.enemy_shots.append(shot)
+	return enc
+
+
+func test_touching_an_enemy_body_costs_one_hull_per_continuous_ram() -> void:
+	# Sentry body overlaps the core below the ship (y 540), away from the
+	# upward friendly shot at y 510, so any damage is from the ram alone.
+	var stage := target_stage(&"sentry", Vector2(180, 540), 1000)
 	var encounter := Encounter.new(stage, LATCH)
-	step_until(encounter, 120)
-	check(encounter.hull, 3, "hull while sitting on the target")
+	encounter.step(Vector2.ZERO)
+	check(encounter.hull, 2, "first continuous ram costs one hull point")
+	check(encounter.immune_ticks, 60, "the ram grants 60 ticks of immunity")
+	check(encounter.enemies[0].health, 1000, "ramming never damages the enemy")
+	check(encounter.enemies[0].destroyed, false, "ramming never destroys the enemy")
+	check(encounter.enemies[0].in_body_contact, true, "body contact is tracked")
+	var hit_events := events_of(encounter.events, &"hull_hit")
+	check(hit_events.size(), 1, "one hull_hit for the ram")
+	if hit_events.size() == 1:
+		check(hit_events[0].cause, &"body", "ram uses the body cause")
+		check(hit_events[0].at, Vector2(180, 522), "causal spark sits at the body contact point")
+		check(int(hit_events[0].enemy_id), encounter.enemies[0].id, "hull_hit names the colliding enemy")
+	var hits := 1
+	for i in 120:
+		encounter.step(Vector2.ZERO)
+		hits += events_of(encounter.events, &"hull_hit").size()
+	check(hits, 1, "one continuous contact never hurts again, even after immunity ends")
+	check(encounter.hull, 2, "hull stays at two through the continuous contact")
+	check(encounter.enemies[0].health, 1000, "the enemy remains intact and alive")
+	# Separate, wait out immunity, then touch again: a fresh ram hurts again.
+	encounter.step(Vector2(120, 0))
+	check(encounter.enemies[0].in_body_contact, false, "separation clears the contact flag")
+	encounter.step(Vector2.ZERO)
+	encounter.step(Vector2(-120, 0))
+	check(encounter.hull, 1, "a fresh ram outside immunity costs another hull point")
+	check(events_of(encounter.events, &"hull_hit").size(), 1, "returning overlap emits a new hull_hit")
 
 
 func test_the_third_hit_ends_the_run() -> void:
@@ -232,7 +285,7 @@ func test_the_third_hit_ends_the_run() -> void:
 	check(encounter.hull, 0, "no hull left")
 	check(encounter.outcome, Encounter.Outcome.LOST, "the run is lost")
 	var ended := encounter.ticks
-	check(ended, 180, "lost on the tick the third shot arrives")
+	check(ended, 175, "lost on the tick the third shot reaches the solid nose")
 	encounter.step(Vector2(10, 0))
 	check(encounter.ticks, ended, "a lost run no longer moves")
 
@@ -1251,7 +1304,7 @@ func test_real_w9_calm_previews_are_harmless_and_clamps_start_at_2_00() -> void:
 	check(encounter.hull, 3, "preview stripes do no damage")
 	check(encounter.rank, 1, "no upgrade in calm")
 	check(preview_ticks, [[6900, 2, false], [7020, 2, false]], "harmless previews at 1:55 and 1:57 in lane 180")
-	check(strikes.size(), 2, "both preview stripes strike harmlessly")
+	check(strikes.size(), 2, "both local preview strikes stay harmless")
 	for event in strikes:
 		check(event.harmful, false, "preview strike is harmless")
 	check(encounter.stripes.size(), 1, "2:00 starts the first real clamp warning")
@@ -1329,56 +1382,129 @@ func test_breaking_each_clamp_stops_both_guns_and_exposes_the_drive() -> void:
 		check(encounter.hull, 3, label + ": pilot stayed safe")
 
 
-func test_stripe_edge_escape_between_82_and_98_still_lands_shots() -> void:
-	# Left clamp: warning tick 1 picks lane 60 (covers x 30..90). Step to 94.
-	var left: LaunchRail = PILOT.boss_stage(520.0, 0)
-	var e_left := Encounter.new(left, LATCH)
-	e_left.step(Vector2.ZERO)
-	check(e_left.stripes.size(), 1, "left clamp warning at tick 1")
-	check(e_left.stripes[0].lane, 0, "ship at 90 gets lane 1 (center 60)")
-	check(e_left.stripes[0].center_x, 60.0, "lane 60 band ends at x 90")
-	e_left.step(Vector2(4.0, 0.0))  # x 94, inside 82..98
-	step_until(e_left, 80)
-	check(e_left.ship, Vector2(94, 520), "parked at x 94")
-	check(e_left.hull, 3, "x 94 escapes lane 60's strike (tick 61..75)")
-	check(e_left.clamp_health[0] < 160, true, "shots at x 94 still land on the left clamp")
-	# Next left turn (tick 391): x 94 now gets lane 120 (covers 90..150). Step to 86.
-	var warnings_seen: Array = []
-	for i in 315:
-		e_left.step(Vector2.ZERO)
-		for event in events_of(e_left.events, &"stripe_warning"):
-			warnings_seen.append([e_left.ticks, int(event.owner_id), int(event.lane)])
-	check(warnings_seen.has([391, 0, 1]), true, "next left turn at tick 391 picks lane 120 for x 94")
-	e_left.step(Vector2(-8.0, 0.0))  # x 86
-	step_until(e_left, 480)
-	check(e_left.hull, 3, "x 86 escapes lane 120's strike (tick 451..465)")
-	check(e_left.clamp_health[0] < 160, true, "left clamp still damaged")
+## Steps for `ticks` from the current state, applying drags keyed by the tick
+## that starts, and records clamp hit offsets per volley plus the x each volley
+## was fired from.
+func _run_clamp_hits(encounter: Encounter, target: StringName, ticks: int,
+		actions: Dictionary = {}) -> Dictionary:
+	var hits: Dictionary = {}
+	var fire_x: Dictionary = {}
+	var warnings: Array = []
+	for i in ticks:
+		var drag: Vector2 = actions.get(encounter.ticks + 1, Vector2.ZERO)
+		encounter.step(drag)
+		for event in encounter.events:
+			if event.type == &"volley_fired":
+				fire_x[int(event.volley)] = encounter.ship.x
+			elif event.type == &"stripe_warning" and bool(event.harmful):
+				warnings.append([event.source, int(event.owner_id), float(event.center_x)])
+			elif event.type == &"shot_hit" and event.target == target:
+				var volley: int = int(event.volley)
+				if not hits.has(volley):
+					hits[volley] = []
+				hits[volley].append(float(event.offset_x))
+	return {"hits": hits, "fire_x": fire_x, "warnings": warnings}
 
-	# Right clamp mirror: x 270 gets lane 240 (covers 210..270). Step to 274.
-	var right: LaunchRail = PILOT.boss_stage(520.0, 1)
-	var e_right := Encounter.new(right, LATCH)
-	step_until(e_right, 195)
-	check(e_right.hull, 3, "left clamp's lane 180 misses x 270")
-	e_right.step(Vector2.ZERO)  # tick 196 right clamp warning
-	check(e_right.stripes.size(), 1, "right clamp warning at tick 196")
-	check(e_right.stripes[0].owner_id, 1, "right clamp owns the stripe")
-	check(e_right.stripes[0].center_x, 240.0, "x 270 gets lane 240 (band ends at 270)")
-	check(e_right.ship, Vector2(270, 520), "at x 270")
-	e_right.step(Vector2(4.0, 0.0))  # x 274, inside mirrored 262..278
-	step_until(e_right, 280)
-	check(e_right.ship, Vector2(274, 520), "parked at x 274")
-	check(e_right.hull, 3, "x 274 escapes lane 240's strike (tick 256..270)")
-	check(e_right.clamp_health[1] < 160, true, "shots at x 274 still land on the right clamp")
-	# Next right turn at tick 586: x 274 gets lane 300 (270..330). Step to 266.
-	warnings_seen.clear()
-	for i in 320:
+
+func _had_volley_at(result: Dictionary, x: float, offsets: Array) -> bool:
+	var hits: Dictionary = result.hits
+	var fire_x: Dictionary = result.fire_x
+	for volley in hits:
+		if absf(float(fire_x.get(volley, -999.0)) - x) > 0.01:
+			continue
+		var got: Array = hits[volley]
+		var all := true
+		for offset in offsets:
+			if not got.has(float(offset)):
+				all = false
+		if all:
+			return true
+	return false
+
+
+func test_stripe_edge_escape_and_both_barrels_stay_on_target() -> void:
+	# Left clamp at x 90. Its warning at tick 1 picks lane 60 (center 60,
+	# hits ship centers strictly within 45). Escape to x 105 and keep firing.
+	var left_stage: LaunchRail = PILOT.boss_stage(520.0, 0)
+	var e_left := Encounter.new(left_stage, SWEEPER)
+	var res_left := _run_clamp_hits(e_left, &"clamp_left", 80, {2: Vector2(15, 0)})
+	check(e_left.ship, Vector2(105, 520), "x 105 sits on the solid edge of lane 60")
+	check(e_left.hull, 3, "x 105 escapes lane 60's strike (ticks 61..75)")
+	check(e_left.clamp_health[0] < 160, true, "both Sweeper barrels still hit the left clamp from x 105")
+	check(_had_volley_at(res_left, 105.0, [-12.0, 12.0]), true, "a volley fired at x 105 lands both barrels")
+	# Next left turn at tick 391: x 105 gets lane 120 (center 120). Escape to 75.
+	for i in 311:
+		e_left.step(Vector2.ZERO)
+	check(e_left.ticks, 391, "reached the next left clamp warning")
+	check(e_left.stripes.size(), 1, "left clamp warns at tick 391")
+	if e_left.stripes.size() == 1:
+		check(e_left.stripes[0].center_x, 120.0, "x 105 gets lane 120")
+	e_left.step(Vector2(-30, 0))  # x 75
+	var res_left2 := _run_clamp_hits(e_left, &"clamp_left", 480 - e_left.ticks)
+	check(e_left.ship, Vector2(75, 520), "x 75 sits on the solid edge of lane 120")
+	check(e_left.hull, 3, "x 75 escapes lane 120's strike (ticks 451..465)")
+	check(e_left.clamp_health[0] < 160, true, "left clamp remains damaged from x 75")
+	check(_had_volley_at(res_left2, 75.0, [-12.0, 12.0]), true, "a volley fired at x 75 lands both barrels")
+
+	# Right clamp mirror at x 270. Left warning lane 180 misses x 270.
+	var right_stage: LaunchRail = PILOT.boss_stage(520.0, 1)
+	var e_right := Encounter.new(right_stage, SWEEPER)
+	for i in 195:
 		e_right.step(Vector2.ZERO)
-		for event in events_of(e_right.events, &"stripe_warning"):
-			warnings_seen.append([e_right.ticks, int(event.owner_id), int(event.lane)])
-	check(warnings_seen.has([586, 1, 4]), true, "next right turn at tick 586 picks lane 300 for x 274")
-	e_right.step(Vector2(-8.0, 0.0))  # x 266
-	step_until(e_right, 675)
-	check(e_right.hull, 3, "x 266 escapes lane 300's strike (tick 646..660)")
+	check(e_right.ticks, 195, "reached the right clamp's first warning tick")
+	check(e_right.hull, 3, "left clamp lane 180 misses x 270")
+	e_right.step(Vector2.ZERO)  # tick 196: right clamp warning, lane 240
+	check(e_right.stripes.size(), 1, "right clamp warns at tick 196")
+	if e_right.stripes.size() == 1:
+		check(e_right.stripes[0].owner_id, 1, "right clamp owns the stripe")
+		check(e_right.stripes[0].center_x, 240.0, "x 270 gets lane 240")
+	e_right.step(Vector2(15, 0))  # tick 197: x 285
+	var res_right := _run_clamp_hits(e_right, &"clamp_right", 280 - e_right.ticks)
+	check(e_right.ship, Vector2(285, 520), "x 285 sits on the solid edge of lane 240")
+	check(e_right.hull, 3, "x 285 escapes lane 240's strike (ticks 256..270)")
+	check(e_right.clamp_health[1] < 160, true, "both barrels hit the right clamp from x 285")
+	check(_had_volley_at(res_right, 285.0, [-12.0, 12.0]), true, "a volley fired at x 285 lands both barrels")
+	for i in 306:
+		e_right.step(Vector2.ZERO)
+	check(e_right.ticks, 586, "reached the next right clamp warning")
+	check(e_right.stripes.size(), 1, "right clamp warns again at tick 586")
+	if e_right.stripes.size() == 1:
+		check(e_right.stripes[0].center_x, 300.0, "x 285 gets lane 300")
+	e_right.step(Vector2(-30, 0))  # x 255
+	var res_right2 := _run_clamp_hits(e_right, &"clamp_right", 675 - e_right.ticks)
+	check(e_right.ship, Vector2(255, 520), "x 255 sits on the solid edge of lane 300")
+	check(e_right.hull, 3, "x 255 escapes lane 300's strike (ticks 646..660)")
+	check(_had_volley_at(res_right2, 255.0, [-12.0, 12.0]), true, "a volley fired at x 255 lands both barrels")
+
+	# Both Sweeper Twin barrels stay on the 64-wide clamp at edge offsets
+	# of 16 units (x 106 / 74 / 286 / 254). Use rank 3 for four barrels.
+	var edge_cases: Array = [
+		[0, Vector2(90, 520), &"clamp_left", 2, Vector2(16, 0), 106.0, 60.0],
+		[0, Vector2(100, 520), &"clamp_left", 2, Vector2(-26, 0), 74.0, 120.0],
+		[1, Vector2(270, 520), &"clamp_right", 197, Vector2(16, 0), 286.0, 240.0],
+		[1, Vector2(280, 520), &"clamp_right", 197, Vector2(-26, 0), 254.0, 300.0],
+	]
+	for edge: Array in edge_cases:
+		var stage: LaunchRail = PILOT.boss_stage(520.0, int(edge[0]))
+		stage.start = edge[1]
+		var enc := Encounter.new(stage, SWEEPER)
+		enc.rank = 3
+		var actions: Dictionary = {int(edge[3]): edge[4]}
+		var res := _run_clamp_hits(enc, edge[2], 280, actions)
+		var user: StringName = edge[2]
+		var expected_stripe: float = float(edge[6])
+		check(enc.ship, Vector2(float(edge[5]), 520), "edge case reaches x %s" % edge[5])
+		check(enc.hull, 3, "edge offset x %s escapes the beam" % edge[5])
+		check(enc.clamp_health[int(edge[0])] < 148, true, "all rank 3 barrels land on %s from x %s" % [user, edge[5]])
+		check(_had_volley_at(res, float(edge[5]), [-15.0, -9.0, 9.0, 15.0]), true,
+			"rank 3 volley at x %s lands all four barrels on the clamp" % edge[5])
+		# Confirm the warning lane chosen for this edge really was the lane escaped.
+		var expected_owner: int = int(edge[0])
+		var saw_lane := false
+		for warning in res.warnings:
+			if int(warning[1]) == expected_owner and absf(float(warning[2]) - expected_stripe) < 0.01:
+				saw_lane = true
+		check(saw_lane, true, "edge offset x %s is outside its picked lane %s" % [edge[5], expected_stripe])
 
 
 func test_clamp_turns_warn_strike_and_rest_in_order() -> void:
@@ -1518,15 +1644,33 @@ func test_drive_wall_gap_timing_and_moving_gap() -> void:
 					cycle["wall"] = encounter.ticks
 					var nearest := 999.0
 					var xs: Array = []
+					var prev_at_150 := true
+					var moved_on_spawn := true
 					for shot in encounter.enemy_shots:
 						xs.append(shot.position.x)
 						nearest = minf(nearest, absf(shot.position.x - encounter.drive_gap_center))
+						if absf(shot.prev_position.y - 150.0) > 0.001:
+							prev_at_150 = false
+						if absf(shot.position.y - 152.5) > 0.001:
+							moved_on_spawn = false
 					wall_min_gap.append(nearest)
 					shot_count_per_wall.append(encounter.enemy_shots.size())
-					# Gap zone (center +- 40) is empty and no shot is closer than 53.
+					check(prev_at_150, true, "wall shots remember their spawn row y 150 before sweeping")
+					check(moved_on_spawn, true, "wall shots sweep from y 150 to 152.5 on their spawn tick")
+					# Exclusion is 80/2 + 15 + 5 = 60 from the gap center.
 					for x: float in xs:
-						check(absf(x - encounter.drive_gap_center) >= 53.0, true, "wall shot outside gap exclusion")
-					check(nearest >= 53.0, true, "nearest wall shot at least 53 units from gap center")
+						check(absf(x - encounter.drive_gap_center) >= 60.0, true, "wall shot outside gap exclusion 60")
+					check(nearest >= 60.0, true, "nearest wall shot at least 60 units from gap center")
+					var nearest_left := -999.0
+					var nearest_right := 999.0
+					for x: float in xs:
+						if x <= encounter.drive_gap_center:
+							nearest_left = maxf(nearest_left, x)
+						else:
+							nearest_right = minf(nearest_right, x)
+					check(nearest_left > 0.0 and nearest_right < 360.0, true, "red pellets remain on both sides of every gap center")
+					check(nearest_right - nearest_left - 40.0 >= 80.0, true,
+						"natural gap keeps at least an 80-unit clear ship-center path")
 				&"drive_parting":
 					cycles[cycles.size() - 1]["parting"] = encounter.ticks
 				&"drive_open":
@@ -1535,7 +1679,7 @@ func test_drive_wall_gap_timing_and_moving_gap() -> void:
 					hull_hits += 1
 		if encounter.phase == Encounter.Phase.DRIVE and not cycles.is_empty():
 			check(encounter.drive_gap_center, float(cycles[cycles.size() - 1].gap), "gap center fixed inside a cycle")
-	check(hull_hits, 0, "pilot crosses every wall through the marked gap without a hit")
+	check(hull_hits, 0, "pilot crosses every wall through the natural pellet gap without a hit")
 	check(encounter.hull, 3, "hull stays 3 over 7 walls")
 	check(cycles.size() >= 7, true, "saw at least seven walls")
 	var d: int = cycles[0].warning
@@ -1557,11 +1701,12 @@ func _same_tick_stage(drive_health_value: int) -> LaunchRail:
 	var stage: LaunchRail = PILOT.boss_stage(520.0, 0)
 	stage.clamp_health = 2
 	stage.drive_health = drive_health_value
-	# Fixture: after the boss starts, a sentry spawns at (200, 520) and flashes at
-	# tick 313. Its horizontal shot reaches the parked ship (x 180) at tick 351,
-	# the same tick volley 313 reaches the open drive.
-	stage.spawns = [{"tick": 200, "kind": &"sentry", "move": &"hover", "x": 200.0, "y": 520.0,
-		"leave_tick": 2000, "flashes": PackedInt32Array([313])}]
+	# Fixture: after the boss starts, a sentry spawns at (240, 520), outside
+	# the ship's solid hull, and flashes at tick 304. Its horizontal shot hits
+	# the solid hull at x 200 on tick 351, the same tick volley 313 reaches the
+	# open drive.
+	stage.spawns = [{"tick": 200, "kind": &"sentry", "move": &"hover", "x": 240.0, "y": 520.0,
+		"leave_tick": 2000, "flashes": PackedInt32Array([304])}]
 	return stage
 
 
@@ -2469,7 +2614,7 @@ func test_flow_choose_sweeper_both_cells_loss_retry_win_replay() -> void:
 				hits += 1
 	check(main.encounter.ticks, 7200, "reached 2:00")
 	check(main.encounter.phase, Encounter.Phase.CLAMPS, "Deadbolt's clamp phase begins")
-	check(collects, [[1584, 2], [5106, 3]], "collected both cells: rank 2, then rank 3")
+	check(collects, [[1416, 2], [5100, 3]], "collected both cells: rank 2, then rank 3")
 	check(main.encounter.rank, 3, "fought the boss at rank 3")
 	check(hits, 0, "approach cleared without a hit")
 	check(main.encounter.hull, 3, "full hull at the boss")
@@ -2514,14 +2659,14 @@ func test_flow_choose_sweeper_both_cells_loss_retry_win_replay() -> void:
 	check(main.encounter.ticks, 1, "retried run ticked once")
 	# 6. Win the retried run: both cells again, then Deadbolt's drive.
 	var win_info: Dictionary = run_scripted_stage(main, true)
-	check(win_info.collects, [[1584, 2], [5106, 3]], "retried run collects both cells again")
+	check(win_info.collects, [[1416, 2], [5100, 3]], "retried run collects both cells again")
 	check(win_info.hull_hits, 0, "retried run takes no hits")
 	check(main.screen, Main.Screen.VICTORY, "winning enters the convoy sequence")
 	check(main.encounter.outcome, Encounter.Outcome.WON, "the retried Sweeper run wins")
 	check(main.encounter.fighter, SWEEPER, "still the Rail Sweeper")
 	check(main.encounter.rank, 3, "won with both upgrades")
-	check(main._boss_volleys, 66, "3 right, 40 left and 23 drive volleys counted once at rank 3")
-	check(main._paired_volleys, 66, "both forward banks landed in each centered volley")
+	check(main._boss_volleys, 63, "all 63 boss volleys counted once at rank 3")
+	check(main._paired_volleys, 63, "both forward banks landed in every boss volley")
 	check(main.encounter.friendly_shots.size() + main.encounter.enemy_shots.size() + main.encounter.stripes.size(), 0, "all shots removed on the win")
 	tick_main(main, 420)
 	check(main.screen, Main.Screen.CLEAR, "convoy sequence ends on CLEAR")
@@ -2673,7 +2818,7 @@ func test_two_enemy_shots_on_one_tick_cost_one_hull_point() -> void:
 			hit_tick = encounter.ticks
 			hits += 1
 	check(hits, 1, "two shots landing on one tick give one hull_hit event")
-	check(hit_tick, 58, "both shots arrive together at tick 58")
+	check(hit_tick, 53, "both shots reach the solid nose together at tick 53")
 	check(encounter.hull, 2, "only one hull point is lost")
 	check(encounter.enemy_shots.size(), 0, "both hitting shots are removed")
 
@@ -2991,7 +3136,7 @@ func test_all_four_modes_win_boss_from_both_sides_at_ranks_1_and_3() -> void:
 						label, r.win_tick, r.clamp_break, r.drive_start, r.drive_ticks, r.openings, str(r.volleys), str(r.damage)])
 
 
-func test_weaver_variant_motion_health_and_harmless() -> void:
+func test_weaver_variant_motion_health_and_no_attack() -> void:
 	var stage := bare_stage()
 	stage.hover_ticks = 0
 	stage.start = Vector2(300, 520)
@@ -3019,7 +3164,7 @@ func test_weaver_variant_motion_health_and_harmless() -> void:
 	check(encounter.enemies.size(), 0, "weaver leaves at y 640 on tick 240")
 	check(fired, 0, "weaver never fires")
 	check(encounter.enemy_shots.size(), 0, "weaver creates no shots")
-	check(encounter.hull, 3, "weaver is harmless")
+	check(encounter.hull, 3, "unrammed weaver never damages the ship")
 
 
 func test_pressure_ceilings_hold_in_every_gun_mode() -> void:
@@ -3072,7 +3217,7 @@ func test_pressure_ceilings_hold_in_every_gun_mode() -> void:
 			check([encounter.enemies.size(), encounter.stripes.size(), encounter.enemy_shots.size()], [0, 0, 0], label + ": calm clears the arena")
 
 
-func test_bulwark_health_size_slow_drop_and_harmless_body() -> void:
+func test_bulwark_health_size_slow_drop_and_solid_body() -> void:
 	var stage := bare_stage()
 	stage.hover_ticks = 0
 	stage.start = Vector2(300, 520)
@@ -3102,7 +3247,8 @@ func test_bulwark_health_size_slow_drop_and_harmless_body() -> void:
 			if event.variant == &"bulwark":
 				destroyed_tick = hit_enc.ticks
 	check(destroyed_tick, 25, "three 2-damage Latch volleys break a bulwark on tick 25")
-	check(hit_enc.hull, 3, "touching a bulwark for 25 ticks costs no hull")
+	check(hit_enc.hull, 2, "ramming a bulwark for 25 ticks costs one hull point")
+	check(hit_enc.enemies.size(), 0, "destroyed bulwark leaves the arena")
 
 
 func test_slug_can_land_the_two_w2_edge_shots_without_a_lane_change() -> void:
@@ -3671,3 +3817,534 @@ func test_alternate_muzzle_and_sound_match_the_actual_ports() -> void:
 			ports.append(fx.pos.x - main.encounter.ship.x)
 	check(ports, PackedFloat32Array([0]), "only the center port fires at tick 19")
 	main.free()
+
+
+# ---- orbit-contact: solid hull, swept contact and local cues ---------------
+
+func _add_static_shot(enc: Encounter, kind: StringName, at: Vector2) -> Encounter.EnemyShot:
+	var shot := Encounter.EnemyShot.new()
+	shot.position = at
+	shot.prev_position = at
+	shot.velocity = Vector2.ZERO
+	shot.radius = 5.0
+	shot.kind = kind
+	enc.enemy_shots.append(shot)
+	return shot
+
+
+func _static_shot_fixture(start: Vector2, kind: StringName, at: Vector2, fighter: Fighter) -> Encounter:
+	var stage := bare_stage()
+	stage.start = start
+	var enc := Encounter.new(stage, fighter)
+	_add_static_shot(enc, kind, at)
+	return enc
+
+
+func _active_stripe(center_x: float, top: float, harmful: bool, source: StringName = &"battery") -> Encounter.LaneStripe:
+	var stripe := Encounter.LaneStripe.new()
+	stripe.lane = 2
+	stripe.center_x = center_x
+	stripe.top = top
+	stripe.start_tick = -59
+	stripe.source = source
+	stripe.owner_id = 1
+	stripe.harmful = harmful
+	return stripe
+
+
+func test_solid_hull_tuning_and_drive_exclusion_literals() -> void:
+	var stage := LaunchRail.new()
+	check(stage.hit_radius, 15.0, "shared solid hull radius is 15")
+	check(stage.nose_offset, 14.0, "nose extends 14 units above the core")
+	check(stage.enemy_shot_radius, 5.0, "enemy shot radius is 5")
+	check(stage.lane_width, 60.0, "lane width stays 60")
+	check(stage.immunity_ticks, 60, "immunity lasts 60 ticks")
+	check(stage.drive_gap_width, 80.0, "drive gap stays 80")
+	check(stage.drive_gap_width / 2.0 + stage.hit_radius + stage.enemy_shot_radius, 60.0,
+		"drive gap exclusion is 40 + 15 + 5 = 60")
+
+
+func test_sentry_and_wall_at_dx17_cost_one_hull_on_both_fighters() -> void:
+	for fighter: Fighter in [LATCH, SWEEPER]:
+		for kind: StringName in [&"sentry", &"wall"]:
+			for side: float in [-1.0, 1.0]:
+				var at := Vector2(180.0 + side * 17.0, 520.0)
+				var enc := _static_shot_fixture(Vector2(180, 520), kind, at, fighter)
+				enc.step(Vector2.ZERO)
+				var label: String = "%s %s dx %.0f" % [fighter.id, kind, side * 17.0]
+				check(enc.hull, 2, label + ": costs one hull point")
+				var hits := events_of(enc.events, &"hull_hit")
+				check(hits.size(), 1, label + ": one hull_hit")
+				if hits.size() == 1:
+					check(hits[0].cause, kind, label + ": cause is the hazard")
+					check(hits[0].at, at, label + ": causal point")
+
+
+func test_fast_drag_across_pellet_beam_and_body_cannot_tunnel() -> void:
+	for fighter: Fighter in [LATCH, SWEEPER]:
+		for kind: StringName in [&"sentry", &"wall"]:
+			# Actual drag x 101 -> 259 across a pellet at x 180.
+			var enc := _static_shot_fixture(Vector2(101, 520), kind, Vector2(180, 520), fighter)
+			enc.step(Vector2(158, 0))
+			check(enc.ship, Vector2(259, 520), "%s %s drag ends at x 259" % [fighter.id, kind])
+			check(enc.hull, 2, "%s %s pellet hit on a fast drag" % [fighter.id, kind])
+			var hits := events_of(enc.events, &"hull_hit")
+			check(hits.size(), 1, "%s %s fast drag emits one hull_hit" % [fighter.id, kind])
+			if hits.size() == 1:
+				check(hits[0].cause, kind, "%s %s fast drag cause" % [fighter.id, kind])
+			# Same drag in reverse.
+			var rev := _static_shot_fixture(Vector2(259, 520), kind, Vector2(180, 520), fighter)
+			rev.step(Vector2(-158, 0))
+			check(rev.hull, 2, "%s %s reverse fast drag also hits" % [fighter.id, kind])
+		# Fast vertical drag from y 220 to 570 across a pellet at y 520.
+		var vert := _static_shot_fixture(Vector2(180, 220), &"sentry", Vector2(180, 520), fighter)
+		vert.step(Vector2(0, 350))
+		check(vert.hull, 2, "%s vertical fast drag across pellet hits" % fighter.id)
+		# Fast drag x 101 -> 259 across a live scout body at x 180.
+		var bstage := bare_stage()
+		bstage.start = Vector2(101, 520)
+		bstage.hover_ticks = 0
+		bstage.spawns = [{"tick": 0, "kind": &"scout", "move": &"hover", "x": 180.0, "y": 520.0}]
+		var body_enc := Encounter.new(bstage, fighter)
+		body_enc.step(Vector2(158, 0))
+		check(body_enc.hull, 2, "%s fast drag across enemy body hits" % fighter.id)
+		var body_hits := events_of(body_enc.events, &"hull_hit")
+		check(body_hits.size(), 1, "%s body hit emits hull_hit" % fighter.id)
+		if body_hits.size() == 1:
+			check(body_hits[0].cause, &"body", "%s fast drag body cause" % fighter.id)
+		check(body_enc.enemies[0].health, 3, "%s ram left the scout intact" % fighter.id)
+		# Reproduced active beam drag x 65 -> 285 across lane 180.
+		var bst := bare_stage()
+		bst.start = Vector2(65, 520)
+		var beam := Encounter.new(bst, fighter)
+		beam.stripes.append(_active_stripe(180.0, 150.0, true))
+		beam.step(Vector2(220, 0))
+		check(beam.ship, Vector2(285, 520), "%s beam drag ends at x 285" % fighter.id)
+		check(beam.hull, 2, "%s active beam hit on a fast drag" % fighter.id)
+		var beam_hits := events_of(beam.events, &"hull_hit")
+		check(beam_hits.size(), 1, "%s beam fast drag emits one hull_hit" % fighter.id)
+		if beam_hits.size() == 1:
+			check(beam_hits[0].cause, &"stripe", "%s beam fast drag cause" % fighter.id)
+		check(beam.immune_ticks, 60, "%s beam hit grants 60 ticks immunity" % fighter.id)
+		# A harmless preview or a charging warning never hurts across the same drag.
+		var harmless_stage := bare_stage()
+		harmless_stage.start = Vector2(65, 520)
+		var harmless := Encounter.new(harmless_stage, fighter)
+		harmless.stripes.append(_active_stripe(180.0, 140.0, false, &"preview"))
+		harmless.step(Vector2(220, 0))
+		check(harmless.hull, 3, "%s harmless preview beam deals no damage" % fighter.id)
+		var charging_stage := bare_stage()
+		charging_stage.start = Vector2(65, 520)
+		var charging := Encounter.new(charging_stage, fighter)
+		var charge_stripe := _active_stripe(180.0, 150.0, true)
+		charge_stripe.start_tick = 0  # age 1 on tick 1: still charging
+		charging.stripes.append(charge_stripe)
+		charging.step(Vector2(220, 0))
+		check(charging.hull, 3, "%s charging warning beam deals no damage" % fighter.id)
+
+
+func test_fast_vertical_drag_cannot_tunnel_through_live_wall_row() -> void:
+	var stage: LaunchRail = PILOT.boss_stage(520.0, 0)
+	stage.clamp_health = 2
+	stage.drive_health = 100000
+	var encounter := Encounter.new(stage, LATCH)
+	encounter.step(Vector2.ZERO)          # tick 1: volley from the left clamp edge
+	encounter.step(Vector2(90, 0))        # tick 2: line up under the closed drive
+	var guard := 0
+	while encounter.phase != Encounter.Phase.DRIVE and encounter.outcome == Encounter.Outcome.RUNNING and guard < 500:
+		encounter.step(Vector2.ZERO)
+		guard += 1
+	while encounter.drive_step != Encounter.DriveStep.WALL and encounter.outcome == Encounter.Outcome.RUNNING and guard < 700:
+		encounter.step(Vector2.ZERO)
+		guard += 1
+	check(encounter.drive_step, Encounter.DriveStep.WALL, "first wall is falling")
+	check(encounter.drive_gap_center, 180.0, "first gap center is 180")
+	encounter.step(Vector2(110.0 - encounter.ship.x, 560.0 - encounter.ship.y))
+	check(encounter.hull, 3, "moving below the high wall row is safe")
+	check(encounter.ship, Vector2(110, 560), "ship waits below the wall row")
+	guard = 0
+	while guard < 220 and encounter.outcome == Encounter.Outcome.RUNNING:
+		var wall_y := -1.0
+		for shot in encounter.enemy_shots:
+			if shot.kind == &"wall":
+				wall_y = maxf(wall_y, shot.position.y)
+		if wall_y >= 500.0:
+			break
+		encounter.step(Vector2.ZERO)
+		guard += 1
+	check(encounter.hull, 3, "ship at x 110 below the row has no endpoint overlap yet")
+	encounter.step(Vector2(0, 400 - encounter.ship.y))
+	check(encounter.ship, Vector2(110, 400), "fast vertical drag ends above the row")
+	check(encounter.hull, 2, "fast vertical drag tunnels not through the live wall row")
+	var hits := events_of(encounter.events, &"hull_hit")
+	check(hits.size(), 1, "one hull_hit through the live wall row")
+	if hits.size() == 1:
+		check(hits[0].cause, &"wall", "live wall row hit uses the wall cause")
+
+
+func test_every_enemy_kind_body_hurts_once_per_continuous_ram() -> void:
+	var kinds: Array = [
+		[&"scout", &""], [&"scout", &"weaver"], [&"scout", &"bulwark"],
+		[&"sentry", &""], [&"sentry", &"twin_sentry"],
+		[&"battery", &""], [&"battery", &"carriage_battery"],
+		[&"skiff", &""], [&"skiff", &"escort"],
+	]
+	for fighter: Fighter in [LATCH, SWEEPER]:
+		for pair: Array in kinds:
+			var kind: StringName = pair[0]
+			var variant: StringName = pair[1]
+			var stage := bare_stage()
+			stage.hover_ticks = 0
+			stage.start = Vector2(180, 520)
+			var spawn := {"tick": 0, "kind": kind, "move": &"hover", "x": 180.0, "y": 540.0}
+			if variant != &"":
+				spawn["variant"] = variant
+			stage.spawns = [spawn]
+			var enc := Encounter.new(stage, fighter)
+			var enemy: Encounter.Enemy = enc.enemies[0]
+			enemy.health = 100000
+			enemy.max_health = 100000
+			var label: String = "%s %s/%s" % [fighter.id, kind, variant]
+			enc.step(Vector2.ZERO)
+			check(enc.hull, 2, label + ": body contact costs one hull point")
+			var first_hits := events_of(enc.events, &"hull_hit")
+			check(first_hits.size(), 1, label + ": one hull_hit on first contact")
+			if first_hits.size() == 1:
+				check(first_hits[0].cause, &"body", label + ": body cause")
+				check(int(first_hits[0].get("enemy_id", -1)), enemy.id, label + ": enemy id")
+			check(enemy.health, 100000, label + ": ram leaves enemy health alone")
+			check(enemy.destroyed, false, label + ": enemy survives the ram")
+			var total_hits := first_hits.size()
+			for i in 70:
+				enc.step(Vector2.ZERO)
+				total_hits += events_of(enc.events, &"hull_hit").size()
+			check(total_hits, 1, label + ": one uninterrupted ram never hurts twice")
+			check(enc.hull, 2, label + ": hull stays at two during continuous contact")
+			check(enc.enemies.has(enemy), true, label + ": colliding enemy stays visible")
+
+
+func test_same_tick_friendly_kill_beats_body_contact() -> void:
+	var stage := bare_stage()
+	stage.hover_ticks = 0
+	stage.start = Vector2(180, 520)
+	stage.scout_health = 2
+	stage.spawns = [{"tick": 0, "kind": &"scout", "move": &"hover", "x": 180.0, "y": 520.0}]
+	var enc := Encounter.new(stage, LATCH)
+	enc.step(Vector2.ZERO)
+	check(events_of(enc.events, &"enemy_destroyed").size(), 1, "friendly fire destroys the overlapping scout")
+	check(events_of(enc.events, &"hull_hit").size(), 0, "an enemy destroyed this tick never hurts on contact")
+	check(enc.hull, 3, "hull intact after the same-tick kill")
+	check(enc.enemies.size(), 0, "destroyed overlapping scout is removed")
+
+
+func test_immune_overlap_passes_shots_with_visible_block_and_no_hull() -> void:
+	var enc := _static_shot_fixture(Vector2(180, 520), &"sentry", Vector2(180, 520), LATCH)
+	enc.step(Vector2.ZERO)
+	check(enc.hull, 2, "first overlapping shot costs one hull")
+	check(enc.enemy_shots.size(), 0, "the hitting shot is removed")
+	check(enc.immune_ticks, 60, "hit grants 60 ticks of immunity")
+	var passing_shot := _add_static_shot(enc, &"sentry", Vector2(180, 520))
+	enc.step(Vector2.ZERO)
+	check(enc.hull, 2, "overlap while immune costs no hull")
+	check(passing_shot.passing, true, "overlapping shot is marked passing")
+	check(enc.enemy_shots.size(), 1, "the passing shot stays in flight")
+	var blocks := events_of(enc.events, &"immune_block")
+	check(blocks.size(), 1, "one visible immune block event")
+	if blocks.size() == 1:
+		check(blocks[0].cause, &"sentry", "immune block names the shot hazard")
+		check(blocks[0].at, Vector2(180, 520), "immune block sits at the contact point")
+	enc.step(Vector2.ZERO)
+	check(events_of(enc.events, &"immune_block").size(), 0, "a passing shot does not repeat the block")
+	var guard := 0
+	while enc.immune_ticks > 0 and guard < 100:
+		enc.step(Vector2.ZERO)
+		guard += 1
+	check(enc.immune_ticks, 0, "immunity runs out after 60 ticks")
+	check(enc.hull, 2, "the passing shot never hurts later")
+	_add_static_shot(enc, &"sentry", Vector2(180, 520))
+	enc.step(Vector2.ZERO)
+	check(enc.hull, 1, "a fresh shot outside immunity hurts again")
+	check(events_of(enc.events, &"hull_hit").size(), 1, "fresh shot emits one hull_hit")
+
+
+func test_body_contact_started_under_immunity_is_absorbed_until_separation() -> void:
+	var stage := bare_stage()
+	stage.hover_ticks = 0
+	stage.start = Vector2(180, 520)
+	stage.spawns = [{"tick": 0, "kind": &"scout", "move": &"hover", "x": 180.0, "y": 540.0}]
+	var enc := Encounter.new(stage, LATCH)
+	var enemy: Encounter.Enemy = enc.enemies[0]
+	enemy.health = 100000
+	enc.immune_ticks = 60
+	enc.step(Vector2.ZERO)
+	check(enc.hull, 3, "body contact starting while immune costs no hull")
+	check(enemy.in_body_contact, true, "the continuous contact is tracked")
+	var blocks := events_of(enc.events, &"immune_block")
+	check(blocks.size(), 1, "body contact under immunity shows one local reaction")
+	if blocks.size() == 1:
+		check(blocks[0].cause, &"body", "body immune block cause")
+	var total_hits := 0
+	var total_blocks := blocks.size()
+	for i in 70:
+		enc.step(Vector2.ZERO)
+		total_hits += events_of(enc.events, &"hull_hit").size()
+		total_blocks += events_of(enc.events, &"immune_block").size()
+	check(total_hits, 0, "a contact begun under immunity never hurts later in the same ram")
+	check(total_blocks, 1, "continuous immune contact does not spam reactions")
+	check(enc.hull, 3, "hull stays full through the absorbed ram")
+	enc.step(Vector2(120, 0))
+	check(enemy.in_body_contact, false, "separation clears the contact flag")
+	enc.step(Vector2.ZERO)
+	enc.step(Vector2(-120, 0))
+	check(enc.hull, 2, "a fresh body contact outside immunity hurts")
+	check(events_of(enc.events, &"hull_hit").size(), 1, "fresh ram emits one hull_hit")
+
+
+func test_stripe_overlap_while_immune_marks_once_and_hurts_nothing() -> void:
+	var stage := bare_stage()
+	stage.start = Vector2(180, 520)
+	var enc := Encounter.new(stage, LATCH)
+	enc.immune_ticks = 60
+	enc.stripes.append(_active_stripe(180.0, 150.0, true))
+	enc.step(Vector2.ZERO)
+	check(enc.hull, 3, "active beam overlap while immune costs no hull")
+	var blocks := events_of(enc.events, &"immune_block")
+	check(blocks.size(), 1, "beam overlap under immunity shows one local reaction")
+	if blocks.size() == 1:
+		check(blocks[0].cause, &"stripe", "beam immune block cause")
+	enc.step(Vector2.ZERO)
+	check(events_of(enc.events, &"immune_block").size(), 0, "stripe immune reaction does not repeat every tick")
+	check(enc.hull, 3, "beam again costs no hull while immune")
+
+
+func test_simultaneous_bullet_body_and_active_beam_cost_one_hull() -> void:
+	var stage := bare_stage()
+	stage.hover_ticks = 0
+	stage.start = Vector2(180, 520)
+	stage.spawns = [{"tick": 0, "kind": &"scout", "move": &"hover", "x": 180.0, "y": 540.0}]
+	var enc := Encounter.new(stage, LATCH)
+	enc.enemies[0].health = 100000
+	_add_static_shot(enc, &"sentry", Vector2(180, 520))
+	enc.stripes.append(_active_stripe(180.0, 150.0, true))
+	enc.step(Vector2.ZERO)
+	check(enc.hull, 2, "bullet + body + active beam cost one hull point")
+	check(enc.immune_ticks, 60, "simultaneous hit grants 60 ticks of immunity")
+	check(events_of(enc.events, &"hull_hit").size(), 1, "one hull_hit event for simultaneous hazards")
+	check(enc.enemies[0].destroyed, false, "the colliding enemy stays intact")
+	enc.step(Vector2.ZERO)
+	check(enc.hull, 2, "the next immune tick loses no more hull")
+
+
+func test_lost_body_frame_keeps_enemy_frozen_and_new_run_is_clean() -> void:
+	var stage := bare_stage()
+	stage.hover_ticks = 0
+	stage.start = Vector2(180, 520)
+	stage.spawns = [{"tick": 0, "kind": &"scout", "move": &"hover", "x": 180.0, "y": 540.0, "leave_tick": 1}]
+	var enc := Encounter.new(stage, LATCH)
+	enc.enemies[0].health = 100000
+	enc.hull = 1
+	enc.step(Vector2.ZERO)
+	check(enc.outcome, Encounter.Outcome.LOST, "fatal body ram loses the run")
+	check(enc.hull, 0, "last hull point is spent")
+	check(enc.enemies.size(), 1, "lethal colliding enemy stays even past its leave tick")
+	if enc.enemies.size() == 1:
+		check(enc.enemies[0].health, 100000, "held enemy is intact")
+	var fatal := events_of(enc.events, &"hull_hit")
+	check(fatal.size(), 1, "one fatal hull_hit")
+	if fatal.size() == 1:
+		check(fatal[0].cause, &"body", "fatal hit names the body cause")
+		check(int(fatal[0].get("enemy_id", -1)), enc.enemies[0].id, "fatal hit names the held enemy")
+	var ended := enc.ticks
+	var frozen_events := enc.events.size()
+	for i in 20:
+		enc.step(Vector2(60, 0))
+	check(enc.ticks, ended, "LOST freezes the clock")
+	check(enc.hull, 0, "LOST never takes phantom hits")
+	check(enc.enemies.size(), 1, "held enemy stays through frozen steps")
+	check(enc.events.size(), frozen_events, "no phantom events after LOST")
+	var fresh := Encounter.new(stage, LATCH)
+	check(fresh.hull, 3, "new encounter restores full hull")
+	check(fresh.immune_ticks, 0, "new encounter clears immunity")
+	check(fresh.prev_ship, fresh.ship, "new encounter resets prev_ship")
+	check(fresh.enemies[0].in_body_contact, false, "new encounter clears body contact")
+
+
+func test_main_holds_body_loss_enemy_and_clears_on_retry() -> void:
+	var main: Node = await start_main()
+	var stage := bare_stage()
+	stage.hover_ticks = 0
+	stage.start = Vector2(180, 520)
+	stage.spawns = [{"tick": 0, "kind": &"scout", "move": &"hover", "x": 180.0, "y": 540.0, "leave_tick": 1}]
+	main._select_fighter(0)
+	main._start_run(LATCH, stage, 1, false, false, 0)
+	await process_frame
+	main.encounter.hull = 1
+	main.advance_tick()
+	check(main.screen, Main.Screen.LOST, "fatal body contact enters LOST")
+	check(main.encounter.outcome, Encounter.Outcome.LOST, "outcome is LOST")
+	check(main.encounter.enemies.size(), 1, "colliding enemy is visible during the loss hold")
+	var held_fx := 0
+	var cause: StringName = &""
+	for fx in main.arena.effects:
+		if fx.kind == &"hull_hit":
+			held_fx += 1
+			cause = fx.get("cause", &"")
+	check(held_fx, 1, "one causal hull_hit spark on the loss frame")
+	check(cause, &"body", "held spark records the body cause")
+	var lost_tick: int = main.encounter.ticks
+	for i in 48:
+		main.advance_tick()
+	check(main.screen, Main.Screen.LOST, "hold stays on the LOST screen")
+	check(main.encounter.ticks, lost_tick, "encounter stays frozen through the hold")
+	check(main.encounter.enemies.size(), 1, "colliding enemy remains on the held frame")
+	check(main.hud.menu.lost_ready, true, "Retry becomes live after the hold")
+	var retry: Vector2 = main.hud.menu.hit_rect(&"retry").get_center()
+	tap(0, retry)
+	check(main.screen, Main.Screen.PLAYING, "Retry starts W1 immediately")
+	check(main.encounter.hull, 3, "Retry restores full hull")
+	check(main.encounter.immune_ticks, 0, "Retry clears immunity")
+	check(main.arena.effects.size(), 0, "Retry drops the held hit effect")
+	check(main.encounter.stripes.size(), 0, "Retry has no leftover stripe")
+	main.free()
+
+
+func test_opening_parked_start_survives_but_ramming_a_scout_loses_before_0_34() -> void:
+	for fighter: Fighter in [LATCH, SWEEPER]:
+		var parked := Encounter.new(null, fighter, 0)
+		var guard := 0
+		while parked.ticks < 2040 and parked.outcome == Encounter.Outcome.RUNNING and guard < 2040:
+			parked.step(Vector2.ZERO)
+			guard += 1
+		check(parked.outcome, Encounter.Outcome.RUNNING, "%s parked at start is alive at 0:34" % fighter.id)
+		check(parked.hull, 1, "%s parked at start takes only the two opening shots" % fighter.id)
+		var ram := Encounter.new(null, fighter, 0)
+		ram.step(Vector2(-90, 0))  # move to x 90 over the crossing scout line
+		var rams := 0
+		guard = 0
+		while ram.outcome == Encounter.Outcome.RUNNING and ram.ticks < 2040 and guard < 2040:
+			ram.step(Vector2.ZERO)
+			guard += 1
+			for event in events_of(ram.events, &"hull_hit"):
+				if event.cause == &"body":
+					rams += 1
+		check(ram.outcome, Encounter.Outcome.LOST, "%s deliberate opening crash can lose before 0:34" % fighter.id)
+		check(ram.ticks < 2040, true, "%s deliberate loss happens before 0:34 (tick %d)" % [fighter.id, ram.ticks])
+		check(rams >= 2, true, "%s opening loss includes body ram damage" % fighter.id)
+
+
+func test_direct_scout_pass_at_x200_through_ship_at_x180_hurts_and_can_lose() -> void:
+	for fighter: Fighter in [LATCH, SWEEPER]:
+		var one_stage := bare_stage()
+		one_stage.start = Vector2(180, 520)
+		one_stage.scout_health = 100000
+		one_stage.spawns = [{"tick": 0, "kind": &"scout", "move": &"drop", "x": 200.0, "y": 0.0}]
+		var one := Encounter.new(one_stage, fighter)
+		var guard := 0
+		var one_hits: Array = []
+		while one.ticks < 240 and one.outcome == Encounter.Outcome.RUNNING and guard < 300:
+			one.step(Vector2.ZERO)
+			guard += 1
+			for event in events_of(one.events, &"hull_hit"):
+				one_hits.append(event.cause)
+		check(one.hull, 2, "%s: scout falling at x 200 through ship x 180 hurts" % fighter.id)
+		check(one_hits, [&"body"], "%s: one direct pass gives exactly one body hit" % fighter.id)
+		check(one.outcome, Encounter.Outcome.RUNNING, "%s: one direct pass costs one hull point" % fighter.id)
+		# Three separated direct passes cost all three hull points and can lose.
+		var stage := bare_stage()
+		stage.start = Vector2(180, 520)
+		stage.scout_health = 100000
+		stage.spawns = [
+			{"tick": 0, "kind": &"scout", "move": &"drop", "x": 200.0, "y": 0.0},
+			{"tick": 250, "kind": &"scout", "move": &"drop", "x": 200.0, "y": 0.0},
+			{"tick": 500, "kind": &"scout", "move": &"drop", "x": 200.0, "y": 0.0},
+		]
+		var enc := Encounter.new(stage, fighter)
+		var causes: Array = []
+		guard = 0
+		while enc.outcome == Encounter.Outcome.RUNNING and enc.ticks < 900 and guard < 900:
+			enc.step(Vector2.ZERO)
+			guard += 1
+			for event in events_of(enc.events, &"hull_hit"):
+				causes.append(event.cause)
+		check(enc.outcome, Encounter.Outcome.LOST, "%s: three scout passes at x 200 can lose the run" % fighter.id)
+		check(enc.hull, 0, "%s: all three hull points are spent by the passes" % fighter.id)
+		check(causes, [&"body", &"body", &"body"], "%s: each pass is a body hit" % fighter.id)
+		check(enc.ticks < 900, true, "%s: loss by direct scout passes is bounded" % fighter.id)
+
+
+func test_prev_positions_reset_on_spawn_and_new_encounter() -> void:
+	var stage := bare_stage()
+	stage.spawns = [
+		{"tick": 0, "kind": &"scout", "move": &"drop", "x": 100.0, "y": 0.0},
+		{"tick": 1, "kind": &"scout", "move": &"drop", "x": 200.0, "y": 0.0},
+	]
+	var enc := Encounter.new(stage, LATCH)
+	check(enc.prev_ship, enc.ship, "prev_ship starts at the ship")
+	var first: Encounter.Enemy = enc.enemies[0]
+	check(first.position, Vector2(100, 0), "first enemy spawns at its entry point")
+	check(first.prev_position, Vector2(100, 0), "spawned enemy prev_position is its position, not zero")
+	enc.step(Vector2.ZERO)
+	check(enc.enemies.size(), 2, "second enemy spawns on tick 1")
+	check(first.prev_position, Vector2(100, 0), "existing enemy swept from its spawn row")
+	check_near(first.position.y, 160.0 / 60.0, 0.001, "existing enemy moved one tick")
+	var second: Encounter.Enemy = enc.enemies[1]
+	check(second.prev_position, Vector2(200, 0), "newly spawned enemy records its own spawn position")
+	check_near(second.position.y, 160.0 / 60.0, 0.001, "newly spawned enemy moved once")
+	var fresh := Encounter.new(stage, LATCH)
+	check(fresh.prev_ship, fresh.ship, "fresh encounter resets prev_ship")
+	check(fresh.enemies[0].prev_position, fresh.enemies[0].position, "fresh encounter resets enemy prev_position")
+	check(fresh.hull, 3, "fresh encounter hull is full")
+	check(fresh.immune_ticks, 0, "fresh encounter immunity is zero")
+
+
+func test_sentry_fire_tick_shot_has_no_origin_sweep_and_hits_swept_muzzle() -> void:
+	# A shot fired on the fire tick stores prev_position = position, not zero.
+	var far_stage := bare_stage()
+	far_stage.hover_ticks = 0
+	far_stage.start = Vector2(330, 300)
+	far_stage.spawns = [{"tick": 0, "kind": &"sentry", "move": &"hover", "x": 180.0, "y": 300.0,
+		"flashes": PackedInt32Array([1])}]
+	var far_enc := Encounter.new(far_stage, LATCH)
+	for i in 37:
+		far_enc.step(Vector2.ZERO)
+	check(far_enc.ticks, 37, "reached the sentry fire tick")
+	check(far_enc.enemy_shots.size(), 1, "sentry fired one shot")
+	if far_enc.enemy_shots.size() == 1:
+		var fired: Encounter.EnemyShot = far_enc.enemy_shots[0]
+		check(fired.prev_position, fired.position, "new shot prev_position equals its spawn position")
+		check(fired.position, Vector2(180, 300), "shot spawns at the sentry muzzle")
+	check(far_enc.hull, 3, "no phantom sweep from the origin on the fire tick")
+	# Same sentry firing at a ship that sweeps across the muzzle on that tick.
+	var sweep_stage := bare_stage()
+	sweep_stage.hover_ticks = 0
+	sweep_stage.start = Vector2(100, 300)
+	sweep_stage.spawns = [{"tick": 0, "kind": &"sentry", "move": &"hover", "x": 180.0, "y": 300.0,
+		"flashes": PackedInt32Array([1])}]
+	var sweep_enc := Encounter.new(sweep_stage, LATCH)
+	for i in 36:
+		sweep_enc.step(Vector2.ZERO)
+	check(sweep_enc.enemy_shots.size(), 0, "no shot before the flash ends")
+	sweep_enc.step(Vector2(65, 0))  # tick 37: ship x 100 -> 165, shot fires at x 180
+	check(sweep_enc.ticks, 37, "fire tick with swept drag")
+	check(sweep_enc.hull, 2, "shot fired at the muzzle hits a ship sweeping across it")
+	var hits := events_of(sweep_enc.events, &"hull_hit")
+	check(hits.size(), 1, "one hull_hit on fire-tick muzzle sweep")
+	if hits.size() == 1:
+		check(hits[0].cause, &"sentry", "muzzle shot wins cause over simultaneous body contact")
+		check(hits[0].at, Vector2(180, 300), "fire-tick causal point is the muzzle")
+
+
+func test_field_log_threats_copy_matches_solid_hull_and_local_charge() -> void:
+	var threats: Array = Array(FIELD_LOG.THREATS)
+	check(threats.size(), 5, "five threat dossier rows remain")
+	var all := ""
+	for entry: Array in threats:
+		var body: String = String(entry[1])
+		all += " " + body
+		check(body.find("CLEAR THE STRIPED LANE") < 0, true, "%s no longer says clear the striped lane" % entry[0])
+		check(body.find("STRIPED") < 0, true, "%s has no striped-lane wording" % entry[0])
+		var lines: PackedStringArray = FIELD_LOG._wrap(body, 13, 234.0)
+		check(lines.size() <= 4, true, "%s copy fits 360px width in <=4 lines at 13px (%d)" % [entry[0], lines.size()])
+	check(all.find("CONTACT") >= 0, true, "threat copy explains solid body contact")
+	check(all.find("GLOWS") >= 0, true, "threat copy explains the local charge glow")
+	check(all.find("BEAM") >= 0, true, "threat copy explains the active lane beam")

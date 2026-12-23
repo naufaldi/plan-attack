@@ -58,7 +58,7 @@ The defense network fields one family of machines with four base roles. Spotters
 
 - **R23.** The briefing on the orbital map is **OPEN THE RAIL. THE FLEET IS RUNNING OUT OF AIR.** It doesn't mention cells, because noticing the upgrade is part of the test. Extra story lives only in the optional Field Log on the map and the two-line dispatch on Stage 1 Clear. Flight has no story text. The air shortage never becomes a timer.
 - **R45.** The map picture says the same thing without the text. It shows Launch Rail's four sectors in the direction the player will fly: Berth Yard at the bottom with the parked transports and their lit windows, then Capacitor Spine, Lockdown Gate and Clamp Head where Deadbolt grips the rail. The rail is dark where Deadbolt grips it. The break in the rail stands out most, then the convoy. **Launch** is the one strong button and works at once. All of this reads in grayscale.
-  - The picture gives away no tactics. It never shows the drive, the warning stripes, the cells or the enemies in the waves.
+  - The picture gives away no tactics. It never shows the drive, the charge cues, the cells or the enemies in the waves.
   - After a clear, Launch Rail keeps the same picture, because launching flies the same rescue again. Only the Scrap Belt marker and its unlocked Field Log entry are added (R40).
 
 ## The first thirty seconds
@@ -74,7 +74,7 @@ The player gets one of everything the stage is about before 0:34: a target to ch
 | 0:20 | Chases the skiff and catches the cell | That made my gun bigger |
 | 0:30 | Watches the side shots hit scouts on both flanks | I want to see what it does next |
 
-- **R46.** The opening offers all six rows before 0:34, in either fighter. A quick pilot can silence a sentry before it flashes, and anyone can miss the cell. The first scouts the side shots can reach arrive at 0:30 (tentative), so a player with a new gun soon has something to use it on. Nobody can lose before 0:34, because only two shots are fired and the fighter has three hull points.
+- **R46.** The opening offers all six rows before 0:34, in either fighter. A quick pilot can silence a sentry before it flashes, and anyone can miss the cell. The first scouts the side shots can reach arrive at 0:30 (tentative), so a player with a new gun soon has something to use it on. A pilot parked at the start through 0:34 is never lost: only two shots are fired and the fighter has three hull points. Because enemy bodies now hurt on contact, a pilot who deliberately rams an opening scout can lose earlier.
 
 These are aims. No one has played it. Step 4 builds this part first, so it can be tried [in plain shapes](implementation-plan.md#4a-fly-the-opening) before the later waves and Deadbolt exist. Showing it to a few new people then is recommended, not required.
 
@@ -117,8 +117,8 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 - **R1.** Dragging anywhere moves the fighter by the distance dragged. Touching down never makes it jump. Only the first finger steers.
 - **R2.** The gun fires by itself. Lifting the finger leaves the fighter in place and firing.
 - **R3.** The fighter stays inside the flight area and above the thumb. Dragging past an edge and back responds at once.
-- **R4.** The fighter has three hull points. Only its bright center can be hit. A hit costs one point, gives one second of visible immunity and never lowers gun rank.
-- **R5.** Shots, lane strikes and boss walls hurt. Touching an enemy body doesn't. Every attack costs the same one hull point, whichever enemy it came from.
+- **R4.** The fighter has three hull points. Its solid central hull — bright center, armored inner pods and nose — can be hit; outer wing tips and exhaust are cosmetic and safe. A hit costs one point, gives one second of visible immunity and never lowers gun rank.
+- **R5.** Shots, active lane beams, boss wall pellets and colliding enemy bodies hurt. Every hit costs the same one hull point, whichever enemy it came from. Ramming an enemy hurts only the fighter, the enemy stays intact, and one continuous contact costs at most one point. Fast drags across a shot, body or active beam cannot tunnel through without the same check.
 
 ### Gun and cells
 
@@ -142,16 +142,16 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 | --- | --- | --- | --- | --- |
 | Scout | A spotter drone that flies ahead of the guns | Gets in the way. It soaks up shots meant for the gun behind it | None | Shoot it, or shoot from another angle |
 | Sentry | A picket that fires at the last place it measured | Punishes staying still | Flash and lock, then one aimed shot | Destroy it before the flash, or move after it |
-| Battery | A rail discharger, controlled by Deadbolt | Closes a lane | One-second filling stripe, then a strike | Leave the stripe, then return and destroy it |
+| Battery | A rail discharger, controlled by Deadbolt | Closes a lane | A local one-second charge, then a solid beam down one lane | Leave the lane during the charge, then return and destroy it |
 | Skiff | Carries charge to the batteries | Offers a cell | None | Chase it or let it go |
-| Deadbolt | The siege ship clamping the rail | Tests both lessons: leave the lane, then find the gap | Clamp stripes, then walls of shots | Break either clamp, then hit the open drive |
+| Deadbolt | The siege ship clamping the rail | Tests both lessons: leave the lane, then find the gap | Clamp lane beams, then walls of shots | Break either clamp, then hit the open drive |
 
 - **R42.** Pressure has a ceiling. At most two armed enemies are on screen at once, and only one of them warns at a time. Destroying an armed enemy cancels any attack it hasn't fired yet.
 - **R49.** Four subtypes and one escort variant join the same four base roles. Base counts and wave spawn times stay the same, and no subtype changes with rank or mode.
   - **Weave Scout:** a scout that weaves side to side as it descends. It never shoots and has 3 health.
-  - **Bulwark:** a slow, heavy scout-role blocker with 6 health. Touching it is harmless. It soaks shots aimed through its lane.
+  - **Bulwark:** a slow, heavy scout-role blocker with 6 health. Ramming its hull hurts the fighter on contact like every enemy body. It soaks shots aimed through its lane.
   - **Twin-Arc Sentry:** a sentry that locks two shots in a symmetric narrow V, 14 degrees either side of its aim line, clamped so both shots head safely down. Both barrels glow during the flash. Destroying it during the flash fires neither shot.
-  - **Carriage Battery:** a battery that glides along the rail to a new position between its strikes. It freezes the moment its warning starts. Destroying it during the warning cancels its stripe.
+  - **Carriage Battery:** a battery that glides along the rail to a new position between its strikes. It freezes the moment its warning starts. Destroying it during the warning cancels its lane beam.
   - **Escort Skiff:** the second skiff pauses briefly mid-rail before continuing down. It still drops its cell and is gone before W8 starts.
 
 ### Waves
@@ -164,20 +164,20 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 | W2 Bait | 0:09 | Draw the sentry's shot to one side, then swing back for the scouts |
 | W3 First skiff | 0:20 | Destroy the skiff and catch the cell in a quiet stretch |
 | W4 Flanks | 0:30 | See the side shots catch scouts while a twin-arc sentry holds the middle, then meet weaving scouts |
-| W5 Battery | 0:52 | Leave the filling stripe, then break the bulwark screen or shoot around it |
+| W5 Battery | 0:52 | Leave the charging battery's lane, then break the bulwark screen or shoot around it |
 | W6 Two batteries | 1:05 | Pick a target while the sides take turns and the right carriage battery slides between shots |
 | W7 Covered skiff | 1:20 | Bait the twin-arc sentry away from the paused skiff drop, or let the cell go |
 | W8 Everything | 1:38 | Choose which threat to silence first among the carriage, twin-arc, bulwark and weavers |
-| W9 Calm | 1:50 | Breathe, see the clamps close and preview the stripes safely |
+| W9 Calm | 1:50 | Breathe, see the clamps close and preview the local clamp charge safely |
 
-- **R11.** Every attack warns first. A sentry locks its aim as its gun lights up. A twin-arc sentry lights both guns. Keep these warnings on the enemy itself, with no projected paths. A lane stripe fills for one second before it strikes.
-- **R12.** No attack starts offscreen, two lane stripes never overlap in time, and every warned attack has a reachable escape at rank 1 in every mode.
+- **R11.** Every attack warns first. A sentry locks its aim as its gun lights up. A twin-arc sentry lights both guns. Batteries and clamps charge locally on their own emitters for one second before firing a solid beam down one lane, and the drive charges locally on its housing. Keep every warning on the enemy itself, with no projected paths, lane fills, outlines, hatching, safe-lane bands or gap markers.
+- **R12.** No attack starts offscreen, two lane attacks never overlap in time, and every warned attack has a reachable escape at rank 1 in every mode.
 - **R43.** W1 mixes at least two crossing scouts with one sentry. Its only attack is that sentry's one warned shot.
 
 ### Deadbolt
 
-- **R13. Phase 1.** Left and right clamps take turns: one second of warning, one strike, two seconds of rest. Either clamp can be damaged. Breaking one stops both lane guns, tilts the hull and exposes the drive. Both fighters can keep hitting a clamp while stepping out of its stripe.
-- **R14. Phase 2.** The drive sends a wall of slow shots with one gap. Each gap is marked before its wall starts. The gap moves between walls, never during one. After each wall leaves, the drive opens for two seconds. Only an open drive takes damage, and a closed one never shows a damage flash.
+- **R13. Phase 1.** Left and right clamps take turns: one second of local charge, one solid beam strike down one lane, two seconds of rest. Either clamp can be damaged. Breaking one stops both lane guns, tilts the hull and exposes the drive. Both fighters can keep hitting a clamp while stepping out of its beam lane.
+- **R14. Phase 2.** The drive charges locally on its housing, then sends a wall of slow red shots with one natural gap. The gap is never marked; read it from the falling pellets. The gap moves between walls, never during one. After each wall leaves, the drive opens for two seconds. Only an open drive takes damage, and a closed one never shows a damage flash.
 - **R15.** The boss has no time limit. Each phase should last about 30 seconds at rank 1 (tentative).
 
 ### Endings and interruption
@@ -196,12 +196,12 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 - **R26. Parallax.** Stars, distant structures and the rail scroll at different speeds.
 - **R27. Shadow.** Flying ships cast an offset shadow on the rail, which puts them above it.
 - **R28. Explosions.** Small for scouts, larger for batteries, layered for Deadbolt. They always draw under enemy shots.
-- **R29. Reading order.** Threats first, then the fighter, cells and scenery. Enemy shots are solid with a dark outline, cells are hollow, warnings are striped, friendly shots are thin. All of it must work in grayscale.
+- **R29. Reading order.** Threats first, then the fighter, cells and scenery. Enemy shots are solid with a dark outline, cells are hollow, local charge cues and active beams are high-contrast, friendly shots are thin. All of it must work in grayscale.
 - **R30. Restraint.** No full-screen flashes and no camera shake while the player is dodging. Nothing large flashes more than three times a second.
 
 ## Sound
 
-- **R31.** Shot sounds follow the gun mode and rank. Spear and Twin keep the rank cues and Slug and Rapid have their own per rank. Add hit, enemy break, sentry lock, stripe warning, cell, hull hit, clamp break, drive open, sector chime, clear, loss and button.
+- **R31.** Shot sounds follow the gun mode and rank. Spear and Twin keep the rank cues and Slug and Rapid have their own per rank. Add hit, enemy break, sentry lock, lane charge warning, cell, hull hit, clamp break, drive open, sector chime, clear, loss and button.
 - **R32.** One stage track and one boss track. The fighter screen and map have no music.
 - **R33.** Warnings stay audible over continuous fire on a phone speaker. The stage stays fully playable muted.
 
@@ -220,7 +220,7 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 | A3 | All nine waves play in order. Each warning can be escaped at rank 1 in every fighter and mode, including the new subtypes | R10 to R12, R42, R49 |
 | A4 | Deadbolt can be beaten from either side, at rank 1 and at rank 3, in either fighter and either mode | R13 to R15, R50 |
 | A5 | Loss, retry, clear and replay work in one sitting. Only the fighter choice, gun modes and the reveal carry over | R16 to R19 |
-| A6 | A call, lock or Back during a stripe warning resumes with the same time left | R20, R21 |
+| A6 | A call, lock or Back during a lane charge warning resumes with the same time left | R20, R21 |
 | A7 | In grayscale and muted, someone new can point out every threat and say who escaped | R22 to R30 |
 | A8 | The stage meets the [frame-rate target](trd.md#performance) on the weakest supported phone | T12 |
 | A9 | Ranks, warnings and endings can be heard on a phone speaker, and a full clear works muted | R31 to R33 |
@@ -233,7 +233,7 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 | A16 | With the briefing text covered, the map shows the convoy, the broken rail and Deadbolt across it, in grayscale | R45 |
 | A17 | The map shows four named sectors and the `~2:00` approach, and the flight backdrop changes at 0:00, 0:20, 1:05 and 1:50. Choosing a sector pin opens the log there | R47, R51 |
 | A18 | The HUD shows the four-segment progress strip through every sector and lights the lock pip at 2:00 without covering Deadbolt, at both screen sizes | R48, T20 |
-| A19 | All four subtypes and the escort skiff play as described inside the T16 ceiling. A rank 1 pilot that dodges only after warnings reaches 2:00 unharmed in every fighter and mode | R49, T16, T21 |
+| A19 | All four subtypes and the escort skiff play as described inside the T16 ceiling. A rank 1 pilot that dodges enemy bodies and reacts after warnings reaches 2:00 unharmed in every fighter and mode | R49, T16, T21 |
 | A20 | Every fighter and mode deals 10 damage a second at rank 1 and 20 at rank 3, displays its live preview, keeps its mode through Retry and Replay, and wins the boss at rank 1 and 3 from either side | R37, R39, R50, T22 |
 | A21 | The Field Log opens from Log or a sector pin, switches tabs, blocks map actions behind it, and closes with Close or Back. It works muted and stays memory-only | R51, T23 |
 | A22 | Stage 1 Clear shows the epilogue and Scrap Belt card, the post-clear log unlocks the Scrap Belt teaser, and a fresh start resets it. All rule tests pass with no network or storage | R40, R52, T24 |
@@ -244,11 +244,11 @@ Five players is enough to find problems. It doesn't prove the game suits a wider
 
 ## Decisions
 
-Naufaldi accepted the first five with the first version of this page. He approved the two about fighters and the full loop on December 23, 2026, and asked for the last one the same day. He also requested more variety, story and a demonstration of the time to Deadbolt. R47 to R52 describe the Stage 1 design for that request. In response to his feedback on missed Slugs and sentry clutter, R50 gives Slug limited aim correction and R11 keeps shot warnings on the guns.
+Naufaldi accepted the first five with the first version of this page. He approved the two about fighters and the full loop on December 23, 2026, and asked for the last one the same day. He also requested more variety, story and a demonstration of the time to Deadbolt. R47 to R52 describe the Stage 1 design for that request. In response to his feedback on missed Slugs and sentry clutter, R50 gives Slug limited aim correction and R11 keeps shot warnings on the guns. Later play feedback on the same day supersedes the harmless-body and tiny-center rules and the remaining projected guides: enemy bodies and active beams damage the solid hull, and every enemy warning stays local to its own emitter (R4, R5, R11, R13, R14, R29, R46, R49).
 
 - **Stage 1 stays the whole game.** The variety pass adds sectors, subtypes, gun modes, the progress strip, the Field Log and the clear epilogue. Scrap Belt stays reveal-only.
 - **No score.** The first question is whether the fight is fun. To add it later, count destroyed targets at the end of a run.
-- **Enemy bodies are harmless.** A thumb drags across enemies to line up shots, so every threat is a visible attack.
+- **Enemy bodies and active beams are solid.** Enemy ships, shots and active lane beams hurt the fighter's solid central hull. Ramming costs one hull point per continuous contact and leaves the enemy intact; warnings stay local to emitters with no projected lanes, paths or gap markers.
 - **Android first.** An iPhone build needs a Mac and is separate work.
 - **No settings or saved data.** Phone volume controls sound. The Scrap Belt reveal follows the same rule.
 - **No radio lines.** Text would weaken the muted-story test.

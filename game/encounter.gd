@@ -22,6 +22,7 @@ class Enemy:
 	var variant: StringName = &""
 	var motion: StringName = &"drop"
 	var position: Vector2 = Vector2.ZERO
+	var prev_position: Vector2 = Vector2.ZERO
 	var size: Vector2 = Vector2.ZERO
 	var health: int = 0
 	var max_health: int = 0
@@ -46,6 +47,7 @@ class Enemy:
 	var rail_xs: PackedFloat32Array = PackedFloat32Array()
 	var rail_lock_until: int = -1
 	var pause_start_m: int = -1
+	var in_body_contact: bool = false
 
 
 class FriendlyShot:
@@ -61,6 +63,7 @@ class FriendlyShot:
 
 class EnemyShot:
 	var position: Vector2 = Vector2.ZERO
+	var prev_position: Vector2 = Vector2.ZERO
 	var velocity: Vector2 = Vector2.ZERO
 	var radius: float = 5.0
 	var passing: bool = false
@@ -80,6 +83,7 @@ class LaneStripe:
 	var source: StringName = &"battery"
 	var owner_id: int = -1
 	var harmful: bool = true
+	var immune_marked: bool = false
 
 
 var stage: LaunchRail
@@ -89,6 +93,7 @@ var ticks: int = 0
 var outcome: Outcome = Outcome.RUNNING
 var phase: Phase = Phase.APPROACH
 var ship: Vector2
+var prev_ship: Vector2
 var hull: int = FULL_HULL
 var immune_ticks: int = 0
 var rank: int = 1
@@ -127,6 +132,7 @@ func _init(launch_rail: LaunchRail = null, chosen_fighter: Fighter = null, chose
 	fighter = chosen_fighter if chosen_fighter != null else load("res://fighters/latch.tres") as Fighter
 	gun_mode = clampi(chosen_mode, 0, 1)
 	ship = stage.start
+	prev_ship = ship
 	clamp_health = PackedInt32Array([stage.clamp_health, stage.clamp_health])
 	drive_health = stage.drive_health
 	_spawn_queue.clear()
@@ -161,7 +167,8 @@ func step(drag: Vector2) -> void:
 	_advance_phase_and_spawns()
 	_schedule_attacks()
 
-	# 2. Move the fighter by the drag and clamp it to the flight area.
+	# 2. Record the start point, move the fighter by the drag and clamp it to the flight area.
+	prev_ship = ship
 	ship = Vector2(
 		clampf(ship.x + drag.x, stage.flight_area.position.x, stage.flight_area.end.x),
 		clampf(ship.y + drag.y, stage.flight_area.position.y, stage.flight_area.end.y))
@@ -174,7 +181,8 @@ func step(drag: Vector2) -> void:
 	if forward_due or diagonal_due:
 		_fire_volley(forward_due, diagonal_due)
 
-	# 4. Move everything and advance attack timers.
+	# 4. Record start points, move everything and advance attack timers.
+	_record_prev_positions()
 	_move_shots()
 	_move_enemies()
 	_advance_attack_timers()
@@ -287,6 +295,7 @@ func _spawn(entry: Dictionary) -> void:
 		_:
 			enemy.move_start = Vector2(x, y)
 			enemy.position = enemy.move_start
+	enemy.prev_position = enemy.position
 	enemies.append(enemy)
 	events.append({
 		"type": &"enemy_entered", "enemy_id": enemy.id, "kind": enemy.kind, "variant": enemy.variant,
@@ -415,6 +424,7 @@ func _spawn_drive_wall() -> void:
 		if absf(x - drive_gap_center) >= exclusion:
 			var shot := EnemyShot.new()
 			shot.position = Vector2(x, stage.drive_wall_start_y)
+			shot.prev_position = shot.position
 			shot.velocity = Vector2(0.0, stage.drive_wall_speed)
 			shot.radius = stage.enemy_shot_radius
 			shot.kind = &"wall"
@@ -616,6 +626,13 @@ func _fire_volley(forward_due: bool, diagonal_due: bool) -> void:
 
 # ---- step 4 ----------------------------------------------------------------
 
+func _record_prev_positions() -> void:
+	for shot in enemy_shots:
+		shot.prev_position = shot.position
+	for enemy in enemies:
+		enemy.prev_position = enemy.position
+
+
 func _move_shots() -> void:
 	for shot in friendly_shots:
 		shot.position += shot.velocity / TICKS_PER_SECOND
@@ -699,6 +716,7 @@ func _advance_attack_timers() -> void:
 			for dir in dirs:
 				var shot := EnemyShot.new()
 				shot.position = enemy.position
+				shot.prev_position = shot.position
 				shot.velocity = dir * stage.sentry_shot_speed
 				shot.radius = stage.enemy_shot_radius
 				shot.kind = &"sentry"
@@ -829,43 +847,204 @@ func _stripe_is_striking(stripe: LaneStripe) -> bool:
 
 
 func _ship_in_stripe(stripe: LaneStripe) -> bool:
-	return absf(ship.x - stripe.center_x) <= stage.lane_width / 2.0 and ship.y >= stripe.top and ship.y <= ARENA.y
+	if absf(ship.x - stripe.center_x) >= stage.lane_width / 2.0 + stage.hit_radius:
+		return false
+	if ship.y + stage.hit_radius <= stripe.top:
+		return false
+	return ship.y - stage.nose_offset - stage.hit_radius < ARENA.y
+
+
+## Swept solid hull vs a full-height lane beam between prev_ship and ship.
+func _ship_swept_in_stripe(prev: Vector2, stripe: LaneStripe) -> bool:
+	var reach: float = stage.lane_width / 2.0 + stage.hit_radius
+	if maxf(prev.x, ship.x) <= stripe.center_x - reach:
+		return false
+	if minf(prev.x, ship.x) >= stripe.center_x + reach:
+		return false
+	var hull_top: float = minf(prev.y, ship.y) - stage.nose_offset - stage.hit_radius
+	var hull_bottom: float = maxf(prev.y, ship.y) + stage.hit_radius
+	if hull_bottom <= stripe.top:
+		return false
+	return hull_top < ARENA.y
+
+
+## Relative shot path against the ship's fixed hull capsule.
+func _shot_hits_ship(shot: EnemyShot) -> bool:
+	var a: Vector2 = shot.prev_position - prev_ship
+	var b: Vector2 = shot.position - ship
+	var reach: float = stage.hit_radius + shot.radius
+	return _segment_segment_dist_sq(a, b, Vector2.ZERO, Vector2(0.0, -stage.nose_offset)) < reach * reach
+
+
+## Relative enemy body path against the ship's fixed hull capsule.
+func _body_swept_hits(enemy: Enemy) -> bool:
+	var a: Vector2 = enemy.prev_position - prev_ship
+	var b: Vector2 = enemy.position - ship
+	var half: Vector2 = enemy.size * 0.5
+	var rmin := Vector2(-half.x, -stage.nose_offset - half.y)
+	var rmax := Vector2(half.x, half.y)
+	return _segment_rect_dist_sq(a, b, rmin, rmax) < stage.hit_radius * stage.hit_radius
+
+
+func _body_at_position_overlaps(enemy: Enemy) -> bool:
+	var rel: Vector2 = enemy.position - ship
+	var half: Vector2 = enemy.size * 0.5
+	var rmin := Vector2(-half.x, -stage.nose_offset - half.y)
+	var rmax := Vector2(half.x, half.y)
+	return _point_rect_dist_sq(rel, rmin, rmax) < stage.hit_radius * stage.hit_radius
+
+
+func _body_contact_point(enemy: Enemy) -> Vector2:
+	var half: Vector2 = enemy.size * 0.5
+	var axis_y: float = clampf(enemy.position.y, ship.y - stage.nose_offset, ship.y)
+	return Vector2(
+		clampf(ship.x, enemy.position.x - half.x, enemy.position.x + half.x),
+		clampf(axis_y, enemy.position.y - half.y, enemy.position.y + half.y))
 
 
 func _resolve_ship_hits() -> void:
 	var hit_cause: StringName = &""
 	var hit_at: Vector2 = ship
-	var hit_stripe: LaneStripe
+	var hit_stripe: LaneStripe = null
+	var hit_enemy: Enemy = null
+	var was_immune: bool = immune_ticks > 0
+
 	var kept: Array[EnemyShot] = []
 	for shot in enemy_shots:
-		var overlaps: bool = not shot.passing and shot.position.distance_to(ship) < stage.hit_radius + shot.radius
-		if overlaps and immune_ticks > 0:
+		if shot.passing:
+			kept.append(shot)
+			continue
+		if not _shot_hits_ship(shot):
+			kept.append(shot)
+		elif was_immune:
 			shot.passing = true
 			kept.append(shot)
-		elif overlaps:
-			if hit_cause == &"":
-				hit_cause = shot.kind
-				hit_at = shot.position
-		else:
-			kept.append(shot)
+			events.append({"type": &"immune_block", "cause": shot.kind, "at": shot.position})
+		elif hit_cause == &"":
+			hit_cause = shot.kind
+			hit_at = shot.position
 	enemy_shots = kept
-	if immune_ticks == 0 and hit_cause == &"":
+
+	for enemy in enemies:
+		if not _enemy_hittable(enemy):
+			enemy.in_body_contact = false
+			continue
+		var overlaps_now: bool = _body_at_position_overlaps(enemy)
+		var touching: bool = overlaps_now or _body_swept_hits(enemy)
+		if touching and not enemy.in_body_contact:
+			var point: Vector2 = _body_contact_point(enemy)
+			if was_immune:
+				events.append({"type": &"immune_block", "cause": &"body", "at": point})
+			elif hit_cause == &"":
+				hit_cause = &"body"
+				hit_at = point
+				hit_enemy = enemy
+		enemy.in_body_contact = overlaps_now
+
+	if was_immune or hit_cause == &"":
 		for stripe in stripes:
-			if stripe.harmful and _stripe_is_striking(stripe) and _ship_in_stripe(stripe):
+			if not stripe.harmful or not _stripe_is_striking(stripe):
+				continue
+			if not _ship_swept_in_stripe(prev_ship, stripe):
+				continue
+			if was_immune:
+				if not stripe.immune_marked:
+					stripe.immune_marked = true
+					events.append({"type": &"immune_block", "cause": &"stripe", "at": ship})
+			elif hit_cause == &"":
 				hit_cause = &"stripe"
 				hit_stripe = stripe
+				hit_at = ship
 				break
+
 	if immune_ticks > 0:
 		immune_ticks -= 1
 	elif hit_cause != &"":
 		hull -= 1
 		immune_ticks = IMMUNITY_TICKS
 		var hit := {"type": &"hull_hit", "hull": hull, "cause": hit_cause, "at": hit_at}
+		if hit_cause == &"body" and hit_enemy != null:
+			hit["enemy_id"] = hit_enemy.id
 		# R17: the battery or clamp may also break this tick. Keep the lane
 		# that hit the ship for the loss frame while still cancelling the attack.
 		if hull == 0 and hit_stripe != null:
 			hit["lethal_stripe"] = hit_stripe
 		events.append(hit)
+
+
+# ---- relative swept distance helpers --------------------------------------
+
+static func _orientation(a: Vector2, b: Vector2, c: Vector2) -> float:
+	return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+
+
+static func _on_segment(a: Vector2, b: Vector2, p: Vector2) -> bool:
+	return p.x >= minf(a.x, b.x) - 0.000001 and p.x <= maxf(a.x, b.x) + 0.000001 \
+		and p.y >= minf(a.y, b.y) - 0.000001 and p.y <= maxf(a.y, b.y) + 0.000001
+
+
+static func _segments_intersect(a: Vector2, b: Vector2, c: Vector2, d: Vector2) -> bool:
+	var o1: float = _orientation(a, b, c)
+	var o2: float = _orientation(a, b, d)
+	var o3: float = _orientation(c, d, a)
+	var o4: float = _orientation(c, d, b)
+	if ((o1 > 0.000001 and o2 < -0.000001) or (o1 < -0.000001 and o2 > 0.000001)) \
+			and ((o3 > 0.000001 and o4 < -0.000001) or (o3 < -0.000001 and o4 > 0.000001)):
+		return true
+	if absf(o1) <= 0.000001 and _on_segment(a, b, c):
+		return true
+	if absf(o2) <= 0.000001 and _on_segment(a, b, d):
+		return true
+	if absf(o3) <= 0.000001 and _on_segment(c, d, a):
+		return true
+	return absf(o4) <= 0.000001 and _on_segment(c, d, b)
+
+
+static func _point_segment_dist_sq(p: Vector2, a: Vector2, b: Vector2) -> float:
+	var ab: Vector2 = b - a
+	var length_sq: float = ab.length_squared()
+	if length_sq <= 0.000001:
+		return p.distance_squared_to(a)
+	var t: float = clampf((p - a).dot(ab) / length_sq, 0.0, 1.0)
+	return p.distance_squared_to(a + ab * t)
+
+
+static func _segment_segment_dist_sq(a: Vector2, b: Vector2, c: Vector2, d: Vector2) -> float:
+	if _segments_intersect(a, b, c, d):
+		return 0.0
+	var best: float = _point_segment_dist_sq(a, c, d)
+	best = minf(best, _point_segment_dist_sq(b, c, d))
+	best = minf(best, _point_segment_dist_sq(c, a, b))
+	return minf(best, _point_segment_dist_sq(d, a, b))
+
+
+static func _point_rect_dist_sq(p: Vector2, rmin: Vector2, rmax: Vector2) -> float:
+	var dx: float = maxf(maxf(rmin.x - p.x, p.x - rmax.x), 0.0)
+	var dy: float = maxf(maxf(rmin.y - p.y, p.y - rmax.y), 0.0)
+	return dx * dx + dy * dy
+
+
+static func _segment_intersects_rect(a: Vector2, b: Vector2, rmin: Vector2, rmax: Vector2) -> bool:
+	var c0 := Vector2(rmin.x, rmin.y)
+	var c1 := Vector2(rmax.x, rmin.y)
+	var c2 := Vector2(rmax.x, rmax.y)
+	var c3 := Vector2(rmin.x, rmax.y)
+	if _segments_intersect(a, b, c0, c1) or _segments_intersect(a, b, c1, c2) \
+			or _segments_intersect(a, b, c2, c3) or _segments_intersect(a, b, c3, c0):
+		return true
+	return (a.x >= rmin.x and a.x <= rmax.x and a.y >= rmin.y and a.y <= rmax.y) \
+		or (b.x >= rmin.x and b.x <= rmax.x and b.y >= rmin.y and b.y <= rmax.y)
+
+
+static func _segment_rect_dist_sq(a: Vector2, b: Vector2, rmin: Vector2, rmax: Vector2) -> float:
+	if _segment_intersects_rect(a, b, rmin, rmax):
+		return 0.0
+	var best: float = _point_rect_dist_sq(a, rmin, rmax)
+	best = minf(best, _point_rect_dist_sq(b, rmin, rmax))
+	best = minf(best, _point_segment_dist_sq(Vector2(rmin.x, rmin.y), a, b))
+	best = minf(best, _point_segment_dist_sq(Vector2(rmax.x, rmin.y), a, b))
+	best = minf(best, _point_segment_dist_sq(Vector2(rmax.x, rmax.y), a, b))
+	return minf(best, _point_segment_dist_sq(Vector2(rmin.x, rmax.y), a, b))
 
 
 # ---- steps 7, 8, 9 ---------------------------------------------------------
@@ -933,9 +1112,14 @@ func _decide_outcome() -> void:
 # ---- step 10 ---------------------------------------------------------------
 
 func _remove_departed() -> void:
+	var lethal_body_id := -1
+	if outcome == Outcome.LOST:
+		for event in events:
+			if event.get("type", &"") == &"hull_hit" and event.get("cause", &"") == &"body":
+				lethal_body_id = int(event.get("enemy_id", -1))
 	var kept_enemies: Array[Enemy] = []
 	for enemy in enemies:
-		if not _enemy_left(enemy):
+		if enemy.id == lethal_body_id or not _enemy_left(enemy):
 			kept_enemies.append(enemy)
 	enemies = kept_enemies
 

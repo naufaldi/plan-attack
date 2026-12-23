@@ -82,9 +82,6 @@ const MINT := Color("64f8cc")
 const SHADOW_TINT := Color(0.012, 0.024, 0.04, 0.86)
 const GOLD := Color("ffd166")
 const GOLD_DARK := Color("14263a")
-const HATCH := Color("ffd98c")
-const FILL := Color("9c5f31")
-const FILL_EDGE := Color("fff1c9")
 const EDGE_LIGHT := Color("ffeec2")
 const EDGE_DARK := Color("140d12")
 const STRIKE := Color("ffe7ae")
@@ -165,6 +162,8 @@ func consume(events: Array[Dictionary], encounter_now: Encounter) -> void:
 					"cause": event.get("cause", &""),
 					"lethal_stripe": event.get("lethal_stripe"),
 				})
+			&"immune_block":
+				effects.append({"kind": &"immune_block", "pos": event.at, "ttl": 6, "max_ttl": 6})
 			&"sentry_fired":
 				effects.append({"kind": &"muzzle_enemy", "pos": event.at, "ttl": 5, "max_ttl": 5, "row": 6})
 			&"clamp_broken":
@@ -457,6 +456,7 @@ func _draw_gameplay() -> void:
 	_draw_effects_layer(&"muzzle")
 	_draw_effects_layer(&"muzzle_enemy")
 	_draw_enemy_shots()
+	_draw_effects_layer(&"immune_block")
 
 
 func _course_scroll() -> float:
@@ -564,48 +564,30 @@ func _draw_stripes() -> void:
 
 
 func _draw_stripe(stripe: Encounter.LaneStripe) -> void:
+	if not stripe.harmful:
+		return
+	var age: int = encounter.ticks - stripe.start_tick
+	var warn_ticks: int = encounter.stage.stripe_warning_ticks
+	var strike_ticks: int = encounter.stage.stripe_strike_ticks
+	if age < warn_ticks or age >= warn_ticks + strike_ticks:
+		return
 	var half: float = encounter.stage.lane_width / 2.0
 	var left: float = stripe.center_x - half
 	var right: float = stripe.center_x + half
 	var top: float = stripe.top
-	var bottom: float = Encounter.ARENA.y
-	var height: float = bottom - top
-	var age: int = encounter.ticks - stripe.start_tick
-	var warn_ticks: int = encounter.stage.stripe_warning_ticks
-	var strike_ticks: int = encounter.stage.stripe_strike_ticks
-	if age < warn_ticks:
-		var fraction: float = clampf(float(age) / float(warn_ticks), 0.0, 1.0)
-		var fill_height: float = height * fraction
-		if fill_height > 0.0:
-			draw_rect(Rect2(left, top, half * 2.0, fill_height), FILL)
-			draw_rect(Rect2(left, top + fill_height - 2.0, half * 2.0, 2.0), FILL_EDGE)
-		# Hatching: 2 units wide, 12 apart, across the whole lane.
-		var span: int = int(half * 2.0)
-		for d in range(-int(height), span + 12, 12):
-			var y0: int = maxi(0, -d)
-			var y1: int = mini(int(height), span - d)
-			if y1 <= y0:
-				continue
-			draw_line(Vector2(left + float(d + y0), top + float(y0)), Vector2(left + float(d + y1), top + float(y1)), HATCH, 2.0)
-		# Complete outline from the first tick: dark outer edge, light inner line.
-		draw_line(Vector2(left, top), Vector2(left, bottom), EDGE_DARK, 5.0)
-		draw_line(Vector2(right, top), Vector2(right, bottom), EDGE_DARK, 5.0)
-		draw_line(Vector2(left, top), Vector2(right, top), EDGE_DARK, 5.0)
-		draw_line(Vector2(left, top), Vector2(left, bottom), EDGE_LIGHT, 2.0)
-		draw_line(Vector2(right, top), Vector2(right, bottom), EDGE_LIGHT, 2.0)
-		draw_line(Vector2(left, top), Vector2(right, top), EDGE_LIGHT, 2.0)
-	elif age < warn_ticks + strike_ticks:
-		draw_rect(Rect2(left - 2.0, top - 2.0, half * 2.0 + 4.0, height + 2.0), EDGE_DARK)
-		draw_rect(Rect2(left, top, half * 2.0, height), STRIKE)
-		draw_rect(Rect2(left, top, 2.0, height), Color(1.0, 1.0, 1.0, 0.55))
-		draw_rect(Rect2(right - 2.0, top, 2.0, height), Color(1.0, 1.0, 1.0, 0.55))
+	var height: float = Encounter.ARENA.y - top
+	# Only the live damaging beam is drawn; charging stays on its emitter.
+	draw_rect(Rect2(left - 2.0, top - 2.0, half * 2.0 + 4.0, height + 2.0), EDGE_DARK)
+	draw_rect(Rect2(left, top, half * 2.0, height), STRIKE)
+	draw_rect(Rect2(left, top, 2.0, height), Color(1.0, 1.0, 1.0, 0.55))
+	draw_rect(Rect2(right - 2.0, top, 2.0, height), Color(1.0, 1.0, 1.0, 0.55))
 
 
 # ---- boss (Deadbolt) -------------------------------------------------------
 
 func _clamp_charge(index: int) -> float:
 	for stripe in encounter.stripes:
-		if stripe.source == &"clamp" and stripe.owner_id == index:
+		if (stripe.source == &"clamp" or stripe.source == &"preview") and stripe.owner_id == index:
 			var age: int = encounter.ticks - stripe.start_tick
 			if age < encounter.stage.stripe_warning_ticks:
 				return clampf(float(age) / float(maxi(encounter.stage.stripe_warning_ticks, 1)), 0.0, 1.0)
@@ -614,7 +596,7 @@ func _clamp_charge(index: int) -> float:
 
 func _clamp_striking(index: int) -> bool:
 	for stripe in encounter.stripes:
-		if stripe.source == &"clamp" and stripe.owner_id == index:
+		if (stripe.source == &"clamp" or stripe.source == &"preview") and stripe.owner_id == index:
 			var age: int = encounter.ticks - stripe.start_tick
 			if age >= encounter.stage.stripe_warning_ticks and age < encounter.stage.stripe_warning_ticks + encounter.stage.stripe_strike_ticks:
 				return true
@@ -721,11 +703,6 @@ func _draw_boss(d: Dictionary) -> void:
 	var stage: LaunchRail = encounter.stage
 	var phase: int = encounter.phase
 	var defeated: bool = encounter.outcome == Encounter.Outcome.WON
-	if phase == Encounter.Phase.DRIVE and not defeated:
-		if encounter.drive_step == Encounter.DriveStep.WARNING:
-			_draw_gap_marker(encounter.drive_gap_center, stage.drive_position.y + stage.drive_size.y / 2.0 - 3.0, stage.drive_gap_width)
-		elif encounter.drive_step == Encounter.DriveStep.WALL:
-			_draw_wall_gap_brackets(encounter.drive_gap_center, stage.drive_gap_width)
 	var drive_pos: Vector2 = d.get("drive_pos", stage.drive_position)
 	var frame_col: int = int(d.get("frame_col", 2))
 	var drive_col: int = int(d.get("drive_col", 0))
@@ -740,8 +717,14 @@ func _draw_boss(d: Dictionary) -> void:
 		var col: int = int(entry.get("col", 0))
 		Art.frame(self, TEX_CLAMPS, CLAMP_FRAME, col, row, CLAMP_PIVOT, pos)
 		if not is_phase2:
+			_draw_clamp_charge_glow(pos, row)
 			_draw_clamp_meter(pos, row)
 	Art.frame(self, TEX_DRIVE, DRIVE_FRAME, drive_col, 0, DRIVE_PIVOT, drive_pos)
+	if phase == Encounter.Phase.DRIVE and not defeated and encounter.drive_step == Encounter.DriveStep.WARNING:
+		var drive_charge: float = clampf(
+			float(encounter.ticks - encounter.drive_step_start_tick) / float(maxi(stage.drive_warning_ticks, 1)),
+			0.0, 1.0)
+		_draw_charge_glow(drive_pos + Vector2(0.0, 14.0), drive_charge)
 	if shutters:
 		var dx: float = 14.0 + 21.0 * open_amount
 		Art.frame(self, TEX_SHUTTERS, SHUTTER_FRAME, 0, 0, SHUTTER_PIVOT, drive_pos + Vector2(-dx, 0.0))
@@ -766,56 +749,30 @@ func _draw_drive_meter(pos: Vector2, core_broken: bool) -> void:
 		draw_rect(Rect2(base.x - 26.0 + float(i) * 6.0, base.y + 32.0, 5.0, 4.0), GOLD if lit else GOLD_DARK)
 
 
-func _draw_gap_marker(center_x: float, top: float, width: float) -> void:
-	var half: float = width / 2.0
-	var bottom: float = Encounter.ARENA.y
-	var left: float = center_x - half
-	# Safe lane: faint mint wash and solid edge lines, never hatched.
-	draw_rect(Rect2(left, top, width, bottom - top), Color(MINT.r, MINT.g, MINT.b, 0.13))
-	draw_line(Vector2(left, top), Vector2(left, bottom), Color(MINT.r, MINT.g, MINT.b, 0.9), 3.0)
-	draw_line(Vector2(left + width, top), Vector2(left + width, bottom), Color(MINT.r, MINT.g, MINT.b, 0.9), 3.0)
-	# Downward chevrons inside the lane mark the safe place to stand.
-	for k in 7:
-		var cy: float = top + 34.0 + float(k) * 70.0
-		if cy > bottom - 12.0:
-			break
-		draw_polyline(PackedVector2Array([
-			Vector2(center_x - 13.0, cy - 7.0), Vector2(center_x, cy + 5.0), Vector2(center_x + 13.0, cy - 7.0),
-		]), Color(MINT.r, MINT.g, MINT.b, 0.85), 3.0)
-	# Cap marker at the top of the zone.
-	draw_line(Vector2(left, top), Vector2(left + width, top), Color(MINT.r, MINT.g, MINT.b, 0.9), 2.0)
+func _draw_clamp_charge_glow(pos: Vector2, index: int) -> void:
+	var mouth: Vector2 = pos + Vector2(0.0, encounter.stage.clamp_size.y / 2.0)
+	var charge: float = _clamp_charge(index)
+	if charge > 0.0:
+		_draw_charge_glow(mouth, charge)
+	elif _clamp_striking(index):
+		_draw_charge_glow(mouth, 1.0)
 
 
-## During the falling wall the safe gap is unhatched mint brackets at the wall's
-## current row: low clutter, and the same safe language as the warning marker.
-func _draw_wall_gap_brackets(center_x: float, width: float) -> void:
-	var wall_y: float = encounter.stage.drive_wall_start_y
-	for shot in encounter.enemy_shots:
-		if shot.kind == &"wall":
-			wall_y = maxf(wall_y, shot.position.y)
-			break
-	var left: float = center_x - width / 2.0
-	var right: float = center_x + width / 2.0
-	var top: float = wall_y - 9.0
-	var bottom: float = wall_y + 9.0
-	var mint := Color(MINT.r, MINT.g, MINT.b, 0.95)
-	var dark := Color(INK.r, INK.g, INK.b, 0.9)
-	for side in 2:
-		var edge_x: float = left if side == 0 else right
-		var tick: float = 7.0 if side == 0 else -7.0
-		var path := PackedVector2Array([
-			Vector2(edge_x + tick, top), Vector2(edge_x, top),
-			Vector2(edge_x, bottom), Vector2(edge_x + tick, bottom),
-		])
-		draw_polyline(path, dark, 4.5)
-		draw_polyline(path, mint, 2.2)
-	# One small downward pip in the gap centre, also unhatched.
-	var pip := PackedVector2Array([
-		Vector2(center_x - 6.0, wall_y - 4.0), Vector2(center_x, wall_y + 3.0),
-		Vector2(center_x + 6.0, wall_y - 4.0),
-	])
-	draw_polyline(pip, dark, 4.5)
-	draw_polyline(pip, mint, 2.2)
+## Small steady emitter charge; only the local gun shows it, never a lane.
+func _draw_charge_glow(center: Vector2, fraction: float) -> void:
+	var f: float = clampf(fraction, 0.0, 1.0)
+	if f <= 0.0:
+		return
+	var c: Vector2 = center.round()
+	var arm: float = 3.0 + floorf(f * 4.0)
+	draw_rect(Rect2(c.x - arm - 1.0, c.y - 3.0, arm * 2.0 + 2.0, 6.0), INK)
+	draw_rect(Rect2(c.x - 3.0, c.y - arm - 1.0, 6.0, arm * 2.0 + 2.0), INK)
+	draw_rect(Rect2(c.x - arm, c.y - 1.0, arm * 2.0, 2.0), ENEMY_SHOT)
+	draw_rect(Rect2(c.x - 1.0, c.y - arm, 2.0, arm * 2.0), ENEMY_SHOT)
+	if f >= 0.35:
+		var core: float = 1.0 + floorf(f * 2.0)
+		draw_rect(Rect2(c.x - core, c.y - core, core * 2.0, core * 2.0), ENEMY_SHOT_HI)
+		draw_rect(Rect2(c.x - 1.0, c.y - 1.0, 2.0, 2.0), Color.WHITE)
 
 
 # ---- enemies ---------------------------------------------------------------
@@ -899,6 +856,10 @@ func _draw_enemies() -> void:
 			_draw_carriage_rail(enemy)
 		Art.frame(self, _enemy_sheet(enemy), ENEMY_FRAME, cell.x, cell.y, ENEMY_PIVOT,
 			enemy.position, _impact_tint(enemy.id))
+		if enemy.kind == &"battery":
+			var charge: float = _battery_charge(enemy)
+			if charge > 0.0:
+				_draw_charge_glow(enemy.position + Vector2(0.0, enemy.size.y / 2.0), charge)
 		if enemy.kind == &"sentry" and enemy.flashing:
 			_draw_sentry_warning(enemy)
 
@@ -1049,6 +1010,8 @@ func _draw_effect(kind: StringName, fx: Dictionary) -> void:
 			_draw_spark(2, ttl, max_ttl, pos)
 		&"hull_hit":
 			_draw_spark(3, ttl, max_ttl, pos)
+		&"immune_block":
+			_draw_immune_block(pos, ttl, max_ttl)
 		&"muzzle":
 			_draw_spark(int(fx.get("row", 4)), ttl, max_ttl, pos)
 		&"muzzle_enemy":
@@ -1057,6 +1020,18 @@ func _draw_effect(kind: StringName, fx: Dictionary) -> void:
 			_draw_burst(int(fx.get("row", 0)), ttl, max_ttl, pos)
 		_:
 			pass
+
+
+func _draw_immune_block(pos: Vector2, ttl: int, max_ttl: int) -> void:
+	var life: float = clampf(float(ttl) / float(maxi(max_ttl, 1)), 0.0, 1.0)
+	var r: float = 4.0 + roundf((1.0 - life) * 4.0)
+	var p: Vector2 = pos.round()
+	var ring := PackedVector2Array([
+		p + Vector2(0.0, -r), p + Vector2(r, 0.0), p + Vector2(0.0, r),
+		p + Vector2(-r, 0.0), p + Vector2(0.0, -r),
+	])
+	draw_polyline(ring, Color(INK.r, INK.g, INK.b, 0.85 * life), 4.0)
+	draw_polyline(ring, Color(MINT.r, MINT.g, MINT.b, 0.9 * life), 2.0)
 
 
 # ---- launch, convoy and clear scenery --------------------------------------

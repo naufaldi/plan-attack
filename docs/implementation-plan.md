@@ -47,7 +47,7 @@ Only steps 9 and 10 can run side by side. Before step 1, try the [paper flight](
 **Proof**
 - Given Latch at rest, when a finger lands anywhere and lifts, then Latch hasn't moved and is still firing.
 - Given Latch at an edge, when a drag goes 100 units past it and 10 back, then Latch moves 10 back.
-- Given two center hits under a second apart, then hull drops from 3 to 2. A wing hit costs nothing.
+- Given two solid-hull hits under a second apart, then hull drops from 3 to 2. A graze outside the solid hull, on the outer wing tips or exhaust, costs nothing.
 - Given the app loses focus with a shot in flight, when it returns, then nothing has moved until Resume.
 - **Phone:** regrip at both edges, dodge with the thumb below the ship, then lock and unlock.
 
@@ -86,7 +86,7 @@ Build this in two parts. The opening needs only scouts, one sentry at a time and
 
 **Recommended early check.** Before starting on Deadbolt, let up to three new people try the opening, using the [opening script](development-guide.md#check-the-opening-early). It is cheap now and expensive after the boss is built. It isn't a gate. If nobody is available, record each question below as not verified and carry on with step 4b. Step 7 still asks five new players about the whole stage.
 
-The opening can't be lost and ends on a single button. Someone who puts the phone down has told us something. Someone who taps Retry hasn't proved they'd come back. If a check does turn up a problem, change one thing from this table.
+The opening cannot be ended by the parked start through 0:34 and ends on a single button; a pilot who deliberately rams an opening scout can now lose earlier. Someone who puts the phone down has told us something. Someone who taps Retry hasn't proved they'd come back. If a check does turn up a problem, change one thing from this table.
 
 | Watch for | Encouraging sign | If not, change this first | Then this |
 | --- | --- | --- | --- |
@@ -103,27 +103,27 @@ A change to the map or the first dodge needs someone new to judge it. The same p
 
 **Result:** the two-minute approach plays the same way every time and is fair with either basic gun. Covers R10 to R12, R41 to R43, T9 and T16.
 
-**Build:** the rest of the spawn list, batteries, lane stripes and the W9 calm, added to the opening from 4a. Build and try each wave alone first. **Needs:** 4a.
+**Build:** the rest of the spawn list, batteries, local charge and lane-beam attacks and the W9 calm, added to the opening from 4a. Build and try each wave alone first. **Needs:** 4a.
 
 **Proof**
 - Stepping through 1:50 produces the listed entries at the listed times, the same at rank 1 and rank 3 and in both fighters.
 - At no tick are more than six enemies or two armed enemies present, and no two warnings overlap, when nothing is destroyed.
 - A battery destroyed mid-warning never strikes. A pause mid-warning resumes with the same ticks left.
-- At 1:50 no enemy, shot, cell or stripe remains, and the previews do no damage.
-- In each fighter, a scripted rank 1 run that dodges only after warnings reaches 2:00 without losing hull.
+- At 1:50 no enemy, shot, cell or lane stripe remains, and the previews do no damage and stay local to the clamps.
+- In each fighter, a scripted rank 1 run that avoids enemy bodies and reacts after warnings reaches 2:00 without losing hull. Fast drags across shots, bodies or active beams cannot tunnel; one continuous ram costs one hull point; a parked opening survives to 0:34 while a deliberate crash can lose earlier.
 - **Phone:** one recorded run from W1 to W9 at rank 1 in each fighter.
 
 ### 5. Build Deadbolt
 
 **Result:** a two-phase boss that can be read without sound and beaten from either side in either fighter. Covers R13 to R16, T6 and T7.
 
-**Build:** clamps first, then the tilt, then the wall and drive. Add debug-only shortcuts for "start at boss" and "rank 1/2/3", absent from release builds. **Needs:** 4, for its stripes.
+**Build:** clamps first, then the tilt, then the wall and drive. Add debug-only shortcuts for "start at boss" and "rank 1/2/3", absent from release builds. **Needs:** 4, for its lane beams.
 
 **Proof**
 - Breaking the left clamp and breaking the right each stop both guns and expose the drive.
 - Hits on the drive in phase 1, or while it is closed, leave its health unchanged.
-- The gap stays put while a wall is falling and has moved by the next one.
-- When the drive and the last hull point go on one tick, the outcome is a win.
+- The gap stays put while a wall is falling and has moved by the next one. The drive warning is local to its housing; the wall gap is read from the red pellets, leaves pellets on both sides for all six gap centers, and keeps at least an 80-unit clear path.
+- When the drive and the last hull point go on one tick, the outcome is a win. Both fighters and all four modes win from either side at ranks 1 and 3; a scripted one-barrel Sweeper still wins at rank 1.
 - Scripted rank 1 and rank 3 fights end in a win in both fighters. Record the four lengths, and the shots landing in each opening from y 220 and y 520, against the TRD's paper numbers.
 - A scripted Sweeper that lands only one barrel still wins at rank 1. Record its length.
 - Captures cover both clamp warnings, the tilt, the wall, and the drive open and closed.
@@ -135,7 +135,7 @@ A change to the map or the first dodge needs someone new to judge it. The same p
 **Build:** fighter screen with live previews, orbital map with the briefing, launch, loss hold, Retry, the convoy sequence, Stage 1 clear with the Scrap Belt reveal, Replay, Map, Back handling. **Needs:** 5.
 
 **Proof**
-- The flow test chooses the Rail Sweeper, then plays launch, both cells, loss, retry, win and replay in the real scene. After each restart it finds the Sweeper, hull 3, rank 1, both skiffs due, the clock at 0:00 and no leftover shot, stripe or touch.
+- The flow test chooses the Rail Sweeper, then plays launch, both cells, loss, retry, win and replay in the real scene. After each restart it finds the Sweeper, hull 3, rank 1, both skiffs due, the clock at 0:00 and no leftover shot, lane attack or touch.
 - From the clear screen, Map then Latch then Launch starts a rank 1 Latch run. Scrap Belt is still revealed and tapping it launches nothing.
 - A fresh start of the app shows Latch selected and Scrap Belt hidden.
 - Double taps on Launch, Retry and Replay start one run.
@@ -155,8 +155,9 @@ A change to the map or the first dodge needs someone new to judge it. The same p
 **Proof:**
 - The spawn list keeps 46 enemies and the base counts of 35 scouts, 5 sentries, 4 batteries and 2 skiffs in every fighter, rank and mode. W1 to W3 and W4's first two pairs keep their old entries.
 - Pressure ceilings and warning spacing hold across W1 to W8 when nothing is destroyed, including twin-arc flashes and carriage warnings.
-- Each subtype behaves as T21 says. Twin-arc aim is symmetric, stays pointed down and matches its fired shots. Destroying a twin-arc sentry mid-flash fires neither shot. Destroying a carriage battery mid-warning cancels its stripe. The W7 escort pauses, drops a collectible cell and is gone before W8.
-- All four modes deal 10 DPS at rank 1 and 20 at rank 3. Diagonal volleys keep their 12-tick cycle in every mode. Scripted rank 1 and 3 boss fights win from both sides in all four modes. A rank 1 pilot that dodges only after warnings reaches 2:00 unharmed in all four.
+- Each subtype behaves as T21 says. Twin-arc aim is symmetric, stays pointed down and matches its fired shots. Destroying a twin-arc sentry mid-flash fires neither shot. Destroying a carriage battery mid-warning cancels its lane beam. The W7 escort pauses, drops a collectible cell and is gone before W8.
+- All four modes deal 10 DPS at rank 1 and 20 at rank 3. Diagonal volleys keep their 12-tick cycle in every mode. Scripted rank 1 and 3 boss fights win from both sides in all four modes. A rank 1 pilot that avoids enemy bodies and reacts after warnings reaches 2:00 unharmed in all four.
+- Enemy warnings stay local to their emitters: no projected lane fill, outline, hatching, safe-lane band, brackets, pip or gap marker is drawn. Harmless calm previews stay local to the clamps, active beams appear only during damage, and immune overlaps show a local glint.
 - `sector_index()` and `sector_entered` follow ticks 1200, 3900 and 6600. The debug boss route starts in Clamp Head. The progress strip stays clear of Deadbolt and cutouts at 360×640 and 360×800.
 - The flow test toggles a mode, opens the log from Log and a sector pin, switches tabs, closes with Close and Back, then launches. Map actions behind the log do nothing. Retry and Replay keep fighter and mode.
 - Clear shows the epilogue and Scrap Belt card. The log unlocks the Scrap Belt teaser until the app closes. A fresh start resets it.
@@ -183,7 +184,7 @@ These are the open questions about two fighters and the new enemy schedule. The 
 | Can Sweeper pilots line up both barrels? | For four of five, at least 60% of the volleys that hit Deadbolt land both shots. The debug build counts them | Make the joined spark clearer, then narrow the barrels toward ±8 |
 | Does the Sweeper drag against Deadbolt? | At the same rank, a player's Sweeper boss time is at most 1.25 times their Latch time, for most players who reach the end in both | Same as above. Don't change boss health for one fighter |
 | Does the drive phase drag? | The middle rank 1 time is 45 seconds or less in each fighter | Speed the wall up toward 180 units/s and recheck the dodge. Keep drive health above 80, or rank 3 skips its third opening |
-| Is each gap marked early enough? | At most one wall in five hits the player | Mark the gap earlier, while the drive is still open |
+| Is the gap readable from the pellets soon enough? | At most one wall in five hits the player | Check pellet contrast, then extend the wall's fall |
 | Do the two drops read? | Four of five see the first cell before collecting it. Three of five meet the second sentry's flash while going for the second cell | Move the skiff or the flash, not the health |
 | Is one fighter plainly safer? | On average, hull lost before 2:00 differs by at most one point between fighters | Check which attack caused it, then tune that warning |
 | Is the choice real? | When asked which they'd fly next, players don't all name the same one | Improve the preview before touching the guns. First picks don't count, because Latch is preselected |
@@ -230,7 +231,7 @@ These are the open questions about two fighters and the new enemy schedule. The 
 **Build:** the PRD's sound list, stage and boss tracks, two buses. Add the mode shot cues and sector chime from step 6b. **Needs:** 8.
 
 **Proof**
-- **Phone:** the sentry and stripe warnings are audible over either fighter's rank 3 fire on the speaker. Pause silences everything. Unplugging headphones and playing another app's music don't break the run.
+- **Phone:** the sentry and lane charge warnings are audible over either fighter's rank 3 fire on the speaker. Pause silences everything. Unplugging headphones and playing another app's music don't break the run.
 - One full clear with the phone muted.
 - `game/CREDITS.md` lists every sound.
 

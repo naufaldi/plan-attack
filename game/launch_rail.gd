@@ -5,7 +5,10 @@ extends Resource
 
 @export var start := Vector2(180, 520)
 @export var flight_area := Rect2(28, 220, 304, 350)
-@export var hit_radius := 8.0
+@export var hit_radius := 15.0
+## Shared solid hull: the core circle at ship, joined to the same radius
+## this far above it for the central nose. Outer tips and exhaust stay safe.
+@export var nose_offset := 14.0
 @export var immunity_ticks := 60
 @export var fire_interval := 12
 @export var friendly_shot_speed := 600.0
