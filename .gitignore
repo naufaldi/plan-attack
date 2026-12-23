@@ -1,2 +1,6 @@
 # SDKs, caches and preferences installed by tools/setup.ps1
 .tools/
+
+# Godot's import cache and exported builds
+.godot/
+/build/

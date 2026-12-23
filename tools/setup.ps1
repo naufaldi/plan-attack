@@ -1,4 +1,4 @@
-# Installs the pinned Godot and Flutter SDKs into .tools in the main checkout.
+# Installs the pinned Godot, Flutter and Java into .tools in the main checkout.
 # Git worktrees of this repository share that one install.
 # Changes nothing outside .tools: no PATH, registry, profile or global SDK edits.
 $ErrorActionPreference = 'Stop'
@@ -16,6 +16,20 @@ $sdks = @(
         Url    = 'https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.50.4-stable.zip'
         Sha256 = 'e0a7cffff696d6ecb906d4d67b1366a2b35889927f833c47aa994266693bece2'
         Inner  = 'flutter'
+    },
+    @{
+        Name   = 'java'
+        Url    = 'https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_x64_windows_hotspot_17.0.21.1_2.zip'
+        Sha256 = 'eafba0944f777abdc74d5aad16049c9b5a1275b6ce99e2939ba9f7f3e6f08c87'
+        Inner  = 'jdk-17.0.21.1+2'
+    },
+    @{
+        Name   = 'godot-templates'
+        Target = 'godot\editor_data\export_templates\4.8.stable'
+        Url    = 'https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz'
+        Sha256 = 'b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78'
+        Inner  = 'templates'
+        Only   = 'templates/android_debug.apk', 'templates/android_release.apk', 'templates/version.txt'
     }
 )
 
@@ -33,7 +47,7 @@ $telemetry = Join-Path $tools 'home\AppData\Roaming\.dart-tool\dart-flutter-tele
 if (-not (Test-Path $telemetry)) { Set-Content $telemetry 'reporting=0' -Encoding Ascii }
 
 foreach ($sdk in $sdks) {
-    $target = Join-Path $tools $sdk.Name
+    $target = Join-Path $tools $(if ($sdk.Target) { $sdk.Target } else { $sdk.Name })
     $stamp = Join-Path $target '.plan-attack-sha256'
     if (Test-Path $target) {
         if ((Test-Path $stamp) -and (Get-Content $stamp) -eq $sdk.Sha256) {
@@ -45,7 +59,7 @@ foreach ($sdk in $sdks) {
 
     $archive = Join-Path $tools "downloads\$($sdk.Name).zip"
     Write-Host "$($sdk.Name): downloading $($sdk.Url)"
-    & "$env:SystemRoot\System32\curl.exe" -fsSL --retry 3 -o $archive $sdk.Url
+    & "$env:SystemRoot\System32\curl.exe" -fsSL --retry 3 -C - -o $archive $sdk.Url
     if ($LASTEXITCODE -ne 0) { throw "Download failed: $($sdk.Url)" }
 
     $actual = (Get-FileHash $archive -Algorithm SHA256).Hash
@@ -57,13 +71,14 @@ foreach ($sdk in $sdks) {
     $unpacked = Join-Path $tools "downloads\$($sdk.Name)"
     if (Test-Path $unpacked) { Remove-Item $unpacked -Recurse -Force }
     New-Item -ItemType Directory $unpacked | Out-Null
-    & "$env:SystemRoot\System32\tar.exe" -xf $archive -C $unpacked
+    & "$env:SystemRoot\System32\tar.exe" -xf $archive -C $unpacked $sdk.Only
     if ($LASTEXITCODE -ne 0) { throw "Could not unpack $archive" }
 
     $source = (Resolve-Path (Join-Path $unpacked $sdk.Inner)).Path
     # Self-contained mode: Godot keeps editor settings and templates beside the program.
     if ($sdk.Name -eq 'godot') { New-Item -ItemType File (Join-Path $source '_sc_') | Out-Null }
     Set-Content (Join-Path $source '.plan-attack-sha256') $sdk.Sha256 -Encoding Ascii
+    New-Item -ItemType Directory -Force (Split-Path $target) | Out-Null
     Move-Item $source $target
     Remove-Item $archive
     if (Test-Path $unpacked) { Remove-Item $unpacked -Recurse -Force }
