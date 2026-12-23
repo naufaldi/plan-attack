@@ -13,7 +13,7 @@ tools\godot.cmd --headless --path game --import
 tools\godot.cmd --path game
 ```
 
-Pick a fighter and its gun mode with the mode pill, press **Choose**, then **Launch**. On the map, **Log** or a sector pin opens the optional Field Log. Drag with one finger or the left mouse button on Windows. The gun fires automatically. A new touch starts a new drag without moving the ship. Use **Pause** and **Resume** to stop and continue.
+Pick a fighter and its gun mode with the mode switch, press **Choose**, then **Launch**. On the map, **Field Log** or a sector pin opens the optional Field Log. Drag with one finger or the left mouse button on Windows. The gun fires automatically. A new touch starts a new drag without moving the ship. Use **Pause** and **Resume** to stop and continue.
 
 For a short debug session, run one of these instead of the second command.
 
@@ -79,7 +79,7 @@ Check the second drop with both basic guns. If the skiff leaves before a pilot w
 
 At 1:50, stop spawning, remove wave enemies, bullets and cells, and cancel pending attacks. Spend ten seconds showing the clamps and harmless warnings. Start the fight at 2:00 with the player's current hull and gun.
 
-Add the four subtypes as variants on the existing base kinds so counts and T16 ceilings stay in one budget. Keep the W1 to W3 entries and W4's first two pairs unchanged. Twin-arc sentries store two aim directions at flash start, draw both lines through the flash and fire those same stored directions. Clamp the base angle before spreading it so the pair stays symmetric and points down at lane edges. Carriage batteries lock their x on the warning tick, hold still through warning and strike, then glide on. Give the W7 escort skiff a short pause that still leaves time to break it, collect the cell and clear the screen before 1:38. Put sector boundaries and names in `LaunchRail`, not in the view. Emit a `sector_entered` event only on the boundary ticks and have `sfx.gd` play the chime from that event.
+Add the four subtypes as variants on the existing base kinds so counts and T16 ceilings stay in one budget. Keep the W1 to W3 entries and W4's first two pairs unchanged. Twin-arc sentries store two aim directions at flash start, light both guns without drawing the paths and fire those same stored directions. Clamp the base angle before spreading it so the pair stays symmetric and points down at lane edges. Carriage batteries lock their x on the warning tick, hold still through warning and strike, then glide on. Give the W7 escort skiff a short pause that still leaves time to break it, collect the cell and clear the screen before 1:38. Put sector boundaries and names in `LaunchRail`, not in the view. Emit a `sector_entered` event only on the boundary ticks and have `sfx.gd` play the chime from that event.
 
 ### Check the opening early
 
@@ -115,13 +115,13 @@ Tune health with rank 1 first, in both fighters. Count how many forward shots la
 
 Resolve damage together at the end of each simulation tick. Check for a destroyed drive before checking for zero hull so a simultaneous finish awards the clear. Trigger only one ending.
 
-- **Before launch:** Show both fighters firing in their selected modes, then the map with its four-sector picture, the briefing, **Launch**, **Back**, **Log** and sector pins. The optional log opens over the map on Route, Craft or Threats. A sector pin opens Route on that sector. Close and Back return to the map, and the log never lets a tap through to Launch or Back behind it. Back on the plain map returns to the fighters.
+- **Before launch:** Show both fighters firing in their selected modes, then the map with its four-sector picture, the briefing, **Launch**, **Back**, **Field Log** and sector pins. The optional log opens over the map on Route, Craft or Threats. A sector pin opens Route on that sector. Close and Back return to the map, and the log never lets a tap through to Launch or Back behind it. Back on the plain map returns to the fighters.
 - **During flight:** Keep the four-sector backdrop changes and HUD progress strip driven by encounter state. The strip fills over 0:00 to 1:50 and lights the lock pip at 2:00.
 - **Win:** Stop attacks, remove shots, release the second clamp and light the rails. Let the transport pass before showing **Stage 1 clear**, the two-line epilogue, the Scrap Belt reveal, **Replay** and **Map**. Unlock the Scrap Belt teaser in the log until the app closes.
 - **Loss:** Freeze the final hit and show **Retry** and **Map**.
 - **Either restart:** Discard the old encounter, including pending timers and touches. Restore the parked convoy, both clamps, closed drive, two future drops, three hull points and rank 1. Keep the chosen fighter and its gun mode. Reset Rapid parity and close the log overlay. Start the first wave immediately.
 
-Lose after collecting both cells, retry, win and replay. Look for stale bullets, missing drops or a rail that lights too soon. Interrupt a lane warning and check that it resumes with the same time left. Check the mode pill keeps each craft's choice and that Retry and Replay start the same craft and mode. Open every log tab from both Log and a sector pin, then confirm Launch still works after Close and Back. Check a fresh app start clears the log overlay, mode memory and Scrap Belt teaser.
+Lose after collecting both cells, retry, win and replay. Look for stale bullets, missing drops or a rail that lights too soon. Interrupt a lane warning and check that it resumes with the same time left. Check the mode switch keeps each craft's choice and that Retry and Replay start the same craft and mode. Open every log tab from both Log and a sector pin, then confirm Launch still works after Close and Back. Check a fresh app start clears the log overlay, mode memory and Scrap Belt teaser.
 
 ## 8. Hand over the phone
 

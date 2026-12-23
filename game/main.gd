@@ -130,6 +130,10 @@ func _select_fighter(index: int) -> void:
 	_refresh_view()
 
 
+func mode_for(index: int) -> int:
+	return gun_mode if index == fighter_index else _fighter_modes[index]
+
+
 func _toggle_gun_mode() -> void:
 	if screen != Screen.FIGHTER:
 		return

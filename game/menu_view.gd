@@ -2,6 +2,13 @@ extends Control
 ## Draws the menu and result screens and keeps their touch rects. Text and
 ## crisp chrome live here; the world behind them is drawn by arena_view.
 
+const LogBook := preload("res://field_log.gd")
+const MODE_ICONS: Texture2D = preload("res://art/gun_select.png")
+const PILOT_LOG: Texture2D = preload("res://art/logbook.png")
+const PIN_ACTIONS := [&"sector_0", &"sector_1", &"sector_2", &"sector_3"]
+const LOG_ACTIONS := [&"route", &"craft", &"threats"]
+const PIN_ANCHORS := [Vector2(-111, 62), Vector2(111, 19), Vector2(-111, -48), Vector2(116, -101)]
+
 const Art := preload("res://pixel_art.gd")
 
 const LATCH_FIGHTER: Fighter = preload("res://fighters/latch.tres")
@@ -22,6 +29,17 @@ const MINT := Color("64f8cc")
 const AMBER := Color("f6a938")
 const MUTED := Color("b9c7d4")
 const DEEP_SHADOW := Color("020810")
+
+var _stage: LaunchRail = preload("res://launch_rail.tres")
+var gun_mode := 0
+var other_mode := 0
+var log_open := false
+var log_tab := 0
+var log_sector := 0
+var _log_box := Rect2()
+var _page := Rect2()
+var _brief := Rect2()
+var _layout_key: Array = []
 
 var screen: int = 0
 var selected_fighter: int = 0
@@ -52,6 +70,21 @@ func _ready() -> void:
 
 ## Called by HUD every refresh with read-only state from Main.
 func update(state: Dictionary) -> void:
+	# The shooting previews live in ArenaView. Static log text needs layout only
+	# on a page, selection or viewport change, never for every physics tick.
+	var key: Array = [
+		state.screen, state.fighter_index, state.scrap_belt_revealed,
+		state.state_ticks >= lost_hold_ticks, state.opening_mode, state.visible_size,
+		state.area, state.min_touch, state.gun_mode, state.other_mode, state.log_open, state.log_tab, state.log_sector,
+	]
+	if _layout_key == key:
+		return
+	_layout_key = key
+	gun_mode = state.gun_mode
+	other_mode = state.get("other_mode", 0)
+	log_open = state.log_open
+	log_tab = state.log_tab
+	log_sector = state.log_sector
 	screen = int(state.screen)
 	selected_fighter = int(state.fighter_index)
 	scrap_belt_revealed = bool(state.scrap_belt_revealed)
@@ -92,42 +125,80 @@ func _register(action: StringName, rect: Rect2) -> void:
 	_order.append(action)
 
 
+func _menu_bounds() -> Rect2:
+	# Center the optional pages in the usable height, leaving room for the
+	# sky above and below on tall phones.
+	var size := area.size.min(Vector2(360.0, 724.0))
+	return Rect2((area.get_center() - size / 2.0).round(), size)
+
+
 func _layout_fighter() -> void:
-	var gap: float = 10.0
-	var margin: float = 12.0
-	var card_w: float = (area.size.x - margin * 2.0 - gap) / 2.0
-	var choose_h: float = 56.0
-	var choose_w: float = minf(228.0, area.size.x - 48.0)
-	var choose_y: float = area.end.y - 44.0 - choose_h
-	_register(&"choose", Rect2(area.position.x + (area.size.x - choose_w) / 2.0, choose_y, choose_w, choose_h))
-	var avail_top: float = area.position.y + 48.0
-	var avail_bottom: float = choose_y - 30.0
-	var card_h: float = minf(464.0, avail_bottom - avail_top)
-	var cards_top: float = avail_top + maxf((avail_bottom - avail_top - card_h) * 0.5, 0.0)
+	var frame := _menu_bounds()
+	var gap := 10.0
+	var margin := 12.0
+	var w := floorf((frame.size.x - 2.0 * margin - gap) / 2.0)
+	var choose_h := maxf(min_touch, 56.0)
+	var choose_w := minf(236.0, frame.size.x - 48.0)
+	var choose_y := frame.end.y - 28.0 - choose_h
+	_register(&"choose", Rect2(roundf(frame.get_center().x - choose_w / 2.0), choose_y, choose_w, choose_h))
+	var modes_h := maxf(min_touch, 50.0)
+	var mode_y := choose_y - 16.0 - modes_h
+	var top := frame.position.y + 46.0
+	var card_h := mode_y - 32.0 - top
 	for i in 2:
-		var r := Rect2(area.position.x + margin + float(i) * (card_w + gap), cards_top, card_w, card_h)
-		card_rects.append(r)
-		preview_rects.append(Rect2(r.position.x + 8.0, r.position.y + 46.0, r.size.x - 16.0, r.size.y - 134.0))
-		_register(&"card_0" if i == 0 else &"card_1", r)
+		var x := frame.position.x + margin + i * (w + gap)
+		var card := Rect2(x, top, w, card_h)
+		card_rects.append(card)
+		preview_rects.append(Rect2(x + 8.0, top + 46.0, w - 16.0, card_h - 122.0))
+		_register(&"card_0" if i == 0 else &"card_1", card)
+		# Tapping the selected gun a second time leaves it selected.
+		var mode_rect := Rect2(x, mode_y, w, modes_h)
+		if i != gun_mode:
+			_register(&"mode", mode_rect)
+		else:
+			_visual[&"current_mode"] = mode_rect
 
 
 func _layout_map() -> void:
-	# Back sits at the top-left and Launch stays above the fighter screen's
-	# Choose spot, so a double tap never lands on a second action.
-	_register(&"back", Rect2(area.position.x + 12.0, area.position.y + 15.0, 78.0, 40.0))
-	var launch_h: float = 56.0
-	var launch_y: float = area.end.y - 168.0
-	var launch_w: float = minf(228.0, area.size.x - 48.0)
-	_register(&"launch", Rect2(area.position.x + (area.size.x - launch_w) / 2.0, launch_y, launch_w, launch_h))
-	var top: float = area.position.y + 132.0
-	var bottom: float = launch_y - 12.0
-	if bottom - top < 160.0:
-		bottom = top + 160.0
-	map_scope = Rect2(area.position.x, top, area.size.x, bottom - top)
+	var frame := _menu_bounds()
+	var y := frame.position.y
+	var edge := frame.position.x + 12.0
+	var width := frame.size.x - 24.0
+	var h := maxf(min_touch, 56.0)
+	# Keep Launch above the previous Choose target so a double tap cannot launch.
+	var actions_y := frame.end.y - h - 101.0
+	var top := y + (124.0 if frame.size.y > 600 else 108.0)
+	_brief = Rect2(edge, y + 61.0, width, top - y - 64.0)
+	map_scope = Rect2(frame.position.x, top, frame.size.x, actions_y - top - 34.0)
+	if log_open:
+		_layout_log(frame)
+		return
+	_register(&"back", Rect2(edge, y + 10.0, 74.0, 42.0))
+	var log_w := floorf(width * 0.32)
+	_register(&"log", Rect2(edge, actions_y, log_w, h))
+	_register(&"launch", Rect2(edge + log_w + 10, actions_y, width - log_w - 10, h))
+	for i in PIN_ACTIONS.size():
+		var pin: Vector2 = map_scope.get_center().round() + PIN_ANCHORS[i]
+		var size := Vector2(84 if i < 3 else 76, 44)
+		_register(PIN_ACTIONS[i], Rect2(pin - size * 0.5, size))
+
+
+func _layout_log(frame: Rect2) -> void:
+	_log_box = frame.grow(-9.0)
+	var edge := _log_box.position + Vector2(10, 11)
+	var tab_h := maxf(min_touch, 48.0)
+	_register(&"close", Rect2(_log_box.end.x - 98.0, edge.y, 86.0, tab_h))
+	var tab_w := floorf((_log_box.size.x - 32.0) / 3.0)
+	var top := edge.y + tab_h + 10
+	for i in LOG_ACTIONS.size():
+		_register(LOG_ACTIONS[i], Rect2(edge.x + (tab_w + 6.0) * i, top, tab_w, tab_h))
+	var content_y := top + tab_h + 10.0
+	_page = Rect2(edge.x, content_y, _log_box.size.x - 20, _log_box.end.y - content_y - 9)
 
 
 func scrap_tag_rect() -> Rect2:
-	return Rect2(area.end.x - 12.0 - 138.0, area.position.y + 14.0, 138.0, 42.0)
+	var frame := _menu_bounds()
+	return Rect2(frame.end.x - 150.0, frame.position.y + 10.0, 138.0, 42.0)
 
 
 func _layout_lost() -> void:
@@ -144,13 +215,13 @@ func _layout_lost() -> void:
 
 func _layout_clear() -> void:
 	var panel_w: float = minf(304.0, area.size.x - 28.0)
-	var panel_h: float = 364.0
+	var panel_h: float = 416.0
 	var cy: float = area.position.y + area.size.y * 0.5
 	var top: float = clampf(cy - panel_h / 2.0, area.position.y + 12.0, maxf(area.position.y + 12.0, area.end.y - panel_h - 12.0))
 	var panel := Rect2(area.position.x + (area.size.x - panel_w) / 2.0, top, panel_w, panel_h)
 	_hit[&"_panel"] = panel
-	_register(&"replay", Rect2(panel.position.x + (panel_w - 220.0) / 2.0, panel.position.y + 200.0, 220.0, 56.0))
-	_register(&"map", Rect2(panel.position.x + (panel_w - 120.0) / 2.0, panel.position.y + 272.0, 120.0, 46.0))
+	_register(&"replay", Rect2(panel.position.x + (panel_w - 220.0) / 2.0, panel.position.y + 254.0, 220.0, 56.0))
+	_register(&"map", Rect2(panel.position.x + (panel_w - 120.0) / 2.0, panel.position.y + 328.0, 120.0, 46.0))
 
 
 ## Returns the action whose touch rect contains at (viewport units), or &"".
@@ -248,44 +319,121 @@ func _draw_fighter() -> void:
 		_text_in(fighter.title, name_rect, name_size, IVORY if selected else MUTED)
 		if selected:
 			_text_in("SELECTED", Rect2(card.position.x, card.position.y + 31.0, card.size.x, 12.0), 10, AMBER)
-		# R37 line comes from the Fighter resource; split at its sentence break
+		# Split each pattern description at the sentence break
 		# for the narrow card so the preview can never disagree with the fight.
 		var lines: Array[String] = []
-		var cut: int = fighter.line.find(". ")
+		var firing_line := fighter.line
+		if (gun_mode if selected else other_mode) == 1:
+			firing_line = "ONE SLUG. ONE SCOUT." if i == 0 else "ALTERNATE FIRE. SWEEP ACROSS."
+		var cut: int = firing_line.find(". ")
 		if cut >= 0:
-			lines = [fighter.line.substr(0, cut + 1), fighter.line.substr(cut + 2)]
+			lines = [firing_line.substr(0, cut + 1), firing_line.substr(cut + 2)]
 		else:
-			lines = [fighter.line]
+			lines = [firing_line]
 		for line_i in lines.size():
-			var line_rect := Rect2(card.position.x + 6.0, card.end.y - 68.0 + float(line_i) * 18.0, card.size.x - 12.0, 16.0)
+			var line_rect := Rect2(card.position.x + 6.0, card.end.y - 58.0 + float(line_i) * 18.0, card.size.x - 12.0, 16.0)
 			var line_size := Art.fit_size(FONT, lines[line_i], 13, line_rect.size.x)
 			_text_in(lines[line_i], line_rect, line_size, IVORY if selected else MUTED)
+	_draw_modes()
 	_draw_button(&"choose", "CHOOSE", true, 20)
+
+
+func _draw_modes() -> void:
+	var fighter := LATCH_FIGHTER if selected_fighter == 0 else SWEEPER_FIGHTER
+	var y := card_rects[0].end.y + 7.0
+	var left := card_rects[0].position.x
+	var right := card_rects[1].end.x
+	var center := (left + right) / 2.0
+	var caption := fighter.title + "  /  GUN MODE"
+	var pad := ceilf(Art.text_width(FONT, caption, 12) / 2.0) + 11.0
+	_text_in(caption, Rect2(left, y, right - left, 18), 12, MUTED)
+	draw_rect(Rect2(left, y + 9, center - left - pad, 1), STEEL_LINE)
+	draw_rect(Rect2(center + pad, y + 9, right - center - pad, 1), STEEL_LINE)
+	for mode in 2:
+		var chosen := mode == gun_mode
+		var r := visual_rect(&"current_mode" if chosen else &"mode")
+		Art.fill_cut(self, r, 6, Color("0b3437") if chosen else PANEL_DARK)
+		Art.stroke_cut(self, r, 6, MINT if chosen else STEEL, 2)
+		var icon := selected_fighter * 2 + mode
+		var c := r.get_center()
+		Art.frame(self, MODE_ICONS, Vector2i(24, 24), icon, 0, Vector2(12, 12), c + Vector2(-39, 0))
+		_text_in(fighter.mode_title(mode), Rect2(r.position.x + 28, r.position.y, r.size.x - 28, r.size.y), 15, MINT if chosen else IVORY)
+		if chosen:
+			draw_rect(Rect2(r.end.x - 16, r.position.y + 6, 9, 3), MINT)
 
 
 # ---- MAP -------------------------------------------------------------------
 
 func _draw_map() -> void:
-	# Top row: Back, title, and (after a clear) the Scrap Belt tag.
+	if log_open:
+		_draw_log()
+		return
+	var frame := _menu_bounds()
 	_draw_button(&"back", "BACK", false, 14)
-	var title_x: float = area.position.x + 98.0
-	var title_right: float = area.end.x - 12.0
-	if scrap_belt_revealed:
-		title_right = scrap_tag_rect().position.x - 8.0
-	var title_rect := Rect2(title_x, area.position.y + 15.0, maxf(title_right - title_x, 60.0), 40.0)
-	var title_size := Art.fit_size(FONT, "LAUNCH RAIL", 15, title_rect.size.x)
-	_text_in("LAUNCH RAIL", title_rect, title_size, IVORY, false)
+	var title_x := frame.position.x + 94.0
+	var title_right := scrap_tag_rect().position.x - 8.0 if scrap_belt_revealed else frame.end.x - 12.0
+	var title := Rect2(title_x, frame.position.y + 12.0, title_right - title_x, 40.0)
+	_text_in("LAUNCH RAIL", title, Art.fit_size(FONT, "LAUNCH RAIL", 17, title.size.x), IVORY, false)
 	if scrap_belt_revealed:
 		_draw_scrap_belt_tag(scrap_tag_rect())
-	var brief := Rect2(area.position.x + 14.0, area.position.y + 64.0, area.size.x - 28.0, 60.0)
-	_draw_panel(brief, 6.0, STEEL)
-	var line1 := "OPEN THE RAIL."
-	var line2 := "THE FLEET IS RUNNING OUT OF AIR."
-	var max_w: float = brief.size.x - 30.0
-	var brief_size: int = mini(Art.fit_size(FONT, line1, 14, max_w), Art.fit_size(FONT, line2, 14, max_w))
-	_text_in(line1, Rect2(brief.position.x + 10.0, brief.position.y + 8.0, brief.size.x - 20.0, 20.0), brief_size, IVORY)
-	_text_in(line2, Rect2(brief.position.x + 10.0, brief.position.y + 31.0, brief.size.x - 20.0, 20.0), brief_size, IVORY)
+	_draw_panel(_brief, 6.0, STEEL)
+	var line := "THE FLEET IS RUNNING OUT OF AIR."
+	var size := Art.fit_size(FONT, line, 14, _brief.size.x - 26.0)
+	var y := _brief.get_center().y
+	_text_in("OPEN THE RAIL.", Rect2(_brief.position.x, y - 20, _brief.size.x, 19), size, MINT)
+	_text_in(line, Rect2(_brief.position.x, y, _brief.size.x, 19), size, IVORY)
+
+	for i in PIN_ACTIONS.size():
+		var tag := visual_rect(PIN_ACTIONS[i])
+		var ink: Color = LogBook.COLORS[i]
+		var words := _stage.sector_names[i].split(" ")
+		Art.fill_cut(self, tag, 5, Color("041224"))
+		Art.stroke_cut(self, tag, 5, ink, 1.0)
+		var side := 1 if i % 2 == 0 else -1
+		var marker := tag.get_center() + Vector2((tag.size.x / 2.0 + 5.0) * side, 0)
+		draw_rect(Rect2(marker - Vector2(2, 2), Vector2(5, 5)), ink)
+		_text_in(_stage.sector_labels[i], Rect2(tag.position.x + 18, tag.position.y + 28,
+			tag.size.x - 20, 12), 11, ink, false)
+		_text_in(str(i + 1), Rect2(tag.position.x + 3, tag.position.y + 1, 14, 27), 13, ink)
+		for j in 2:
+			var r := Rect2(tag.position + Vector2(18, 3 + 12 * j), Vector2(tag.size.x - 20, 12))
+			_text_in(words[j], r, Art.fit_size(FONT, words[j], 11, r.size.x), IVORY, false)
+
+	var mid := frame.get_center().x
+	var eta_y := visual_rect(&"launch").position.y - 29
+	_text_in("DEADBOLT " + _stage.sector_labels[3], Rect2(mid - 157, eta_y, 144, 21), 13, MUTED)
+	draw_rect(Rect2(mid - 2, eta_y + 9, 4, 4), STEEL)
+	_text_in("FIGHT %d:%02d" % [_stage.clamps_tick / 3600, _stage.clamps_tick / 60 % 60], Rect2(mid + 13, eta_y, 144, 21), 13, AMBER)
+	_draw_button(&"log", "FIELD LOG", false, 13)
 	_draw_button(&"launch", "LAUNCH", true, 20)
+
+	var row_y := visual_rect(&"launch").end.y + 20.0
+	var x := frame.position.x + 18.0
+	Art.frame(self, PILOT_LOG, Vector2i(64, 64), 4, 0, Vector2.ZERO, Vector2(x, row_y))
+	var ship := LATCH_FIGHTER if selected_fighter == 0 else SWEEPER_FIGHTER
+	var loadout: String = ship.title + "  /  " + ship.mode_title(gun_mode)
+	var width := frame.size.x - 104
+	_text_in("IRI VALE  /  PILOT", Rect2(x + 74, row_y + 2, width, 17), 12, MINT, false)
+	_text_in(loadout, Rect2(x + 74, row_y + 22, width, 19), Art.fit_size(FONT, loadout, 15, width), IVORY, false)
+	_text_in("MY SISTER NELL IS ON SABLE-4.", Rect2(x + 74, row_y + 44, width, 16), 11, MUTED, false)
+
+
+func _draw_log() -> void:
+	draw_rect(Rect2(Vector2.ZERO, visible_size), Color(0, 0.02, 0.07, 0.87))
+	_draw_panel(_log_box, 8.0, STEEL)
+	var h := visual_rect(&"close")
+	_text_in("FIELD LOG", Rect2(_page.position.x + 10, h.position.y, _page.size.x - 105, h.size.y), 21, IVORY, false)
+	_draw_button(&"close", "CLOSE", false, 13)
+	for i in LOG_ACTIONS.size():
+		var action: StringName = LOG_ACTIONS[i]
+		var label := str(action).to_upper()
+		if log_tab != i:
+			_draw_button(action, label, false, 13)
+		else:
+			var rect := visual_rect(action)
+			Art.fill_cut(self, rect, 5, MINT)
+			_text_in(label, rect, 13, INK)
+	LogBook.draw_page(self, _page, _stage, log_tab, log_sector, scrap_belt_revealed)
 
 
 func _draw_scrap_belt_tag(rect: Rect2) -> void:
@@ -327,7 +475,10 @@ func _draw_clear() -> void:
 	_draw_panel(panel, 10.0, Color("6f8db0"))
 	_text_in("STAGE 1 CLEAR", Rect2(panel.position.x, panel.position.y + 20.0, panel.size.x, 36.0), 24, IVORY)
 	# Scrap Belt reveal card (R40): marked NOT AVAILABLE YET and no Launch button.
-	var card := Rect2(panel.position.x + 18.0, panel.position.y + 76.0, panel.size.x - 36.0, 96.0)
+	var w := panel.size.x
+	_text_in("TWO BLINKS FROM SABLE-4.", Rect2(panel.position.x, panel.position.y + 63, w, 18), 13, MINT)
+	_text_in("NELL IS SAFE. IRI BLINKS BACK.", Rect2(panel.position.x, panel.position.y + 84, w, 18), 12, IVORY)
+	var card := Rect2(panel.position.x + 18.0, panel.position.y + 119.0, w - 36.0, 112.0)
 	Art.fill_cut(self, Rect2(card.position.x, card.position.y + 3.0, card.size.x, card.size.y), 6.0, DEEP_SHADOW)
 	Art.fill_cut(self, card, 6.0, Color("0b2036"))
 	Art.stroke_cut(self, card, 6.0, Color("6f8db0"), 2.0)
@@ -339,5 +490,6 @@ func _draw_clear() -> void:
 	Art.stroke_cut(self, pill, 4.0, AMBER, 1.0)
 	var pill_size := Art.fit_size(FONT, "NOT AVAILABLE YET", 10, pill.size.x - 14.0)
 	_text_in("NOT AVAILABLE YET", pill, pill_size, AMBER)
+	_text_in("SIGNAL FOUND. CHECK FIELD LOG.", Rect2(card.position.x, card.position.y + 83, card.size.x, 20), 11, MINT)
 	_draw_button(&"replay", "REPLAY", true, 20)
 	_draw_button(&"map", "MAP", false, 14)

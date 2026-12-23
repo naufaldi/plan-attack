@@ -3105,7 +3105,49 @@ func test_bulwark_health_size_slow_drop_and_harmless_body() -> void:
 	check(hit_enc.hull, 3, "touching a bulwark for 25 ticks costs no hull")
 
 
-func test_twin_arc_lock_pair_symmetry_warning_lines_and_fire_match() -> void:
+func test_slug_can_land_the_two_w2_edge_shots_without_a_lane_change() -> void:
+	# The two firing positions from the original recorded flight.
+	var enc := Encounter.new(null, LATCH, 1)
+	var entered: Dictionary = {}
+	var kills: Array = []
+	var damage := 0
+	while enc.ticks < 1000 and enc.outcome == Encounter.Outcome.RUNNING:
+		var aim := 160.5 if enc.ticks < 732 else 141.0
+		enc.step(Vector2(aim - enc.ship.x, 0))
+		for event in enc.events:
+			if event.type == &"enemy_entered":
+				entered[event.enemy_id] = event.tick
+			elif event.type == &"shot_hit" and entered.get(event.enemy_id) == 570:
+				damage += event.damage
+			elif event.type == &"enemy_destroyed" and entered.get(event.enemy_id, 0) >= 570:
+				kills.append(entered[event.enemy_id])
+		if enc.ticks == 720:
+			check(damage, 12, "four Slugs reach the 10 HP sentry before its flash, 30.5 off center")
+	check(kills, [570, 798], "31 off center hits the scout, both scouts 61 away stay out of reach")
+
+
+func test_slug_corrects_once_and_keeps_the_rank_three_pair_parallel() -> void:
+	for side in [-1, 1]:
+		var stage := target_stage(&"sentry", Vector2(180 + side * 36, 300))
+		var enc := Encounter.new(stage, LATCH, 1)
+		enc.rank = 3
+		enc.step(Vector2.ZERO)
+		var heading := enc.friendly_shots[0].velocity
+		check(heading.x * side > 0, true, "Slug banks toward the near target on either side")
+		check_near(heading.length(), 600.0, 0.01, "banking preserves speed")
+		check(absf(Vector2.UP.angle_to(heading)) <= deg_to_rad(8.01), true, "limited to eight degrees")
+		enc.step(Vector2(-90 * side, 0))
+		check(enc.friendly_shots[0].velocity, heading, "steering cannot redirect an old shot")
+		check(enc.friendly_shots[1].velocity, heading, "second barrel stays parallel")
+		check_near(enc.friendly_shots[1].position.x - enc.friendly_shots[0].position.x, 10, 0.01, "barrel spacing")
+		check_near(rad_to_deg(absf(Vector2.UP.angle_to(enc.friendly_shots[2].velocity))), 16.0, 0.01, "diagonal unaffected")
+	for p in [Vector2(217, 200), Vector2(150, 550), Vector2(180, 150)]:
+		var enc := Encounter.new(target_stage(&"sentry", p), LATCH, 1)
+		enc.step(Vector2.ZERO)
+		check(enc.friendly_shots[0].velocity, Vector2(0, -600), "straight for distant, behind or centered " + str(p))
+
+
+func test_twin_arc_lock_pair_symmetry_and_fire_match() -> void:
 	var stage := bare_stage()
 	stage.hover_ticks = 0
 	stage.start = Vector2(230, 520)
@@ -3127,32 +3169,32 @@ func test_twin_arc_lock_pair_symmetry_warning_lines_and_fire_match() -> void:
 	check_near(sentry.lock_directions[0].y, d0.y, 0.001, "left twin direction y")
 	check_near(sentry.lock_directions[1].x, d1.x, 0.001, "right twin direction x")
 	check_near(sentry.lock_directions[1].y, d1.y, 0.001, "right twin direction y")
-	check_near(rad_to_deg(atan2(d0.x, d0.y) - base_angle), -14.0, 0.001, "first line is -14 deg from base")
-	check_near(rad_to_deg(atan2(d1.x, d1.y) - base_angle), 14.0, 0.001, "second line is +14 deg from base")
+	check_near(rad_to_deg(atan2(d0.x, d0.y) - base_angle), -14.0, 0.001, "first shot is -14 deg from base")
+	check_near(rad_to_deg(atan2(d1.x, d1.y) - base_angle), 14.0, 0.001, "second shot is +14 deg from base")
 	check_near(sentry.lock_direction.x, sin(base_angle), 0.001, "base lock direction x")
 	check_near(sentry.lock_direction.y, cos(base_angle), 0.001, "base lock direction y")
-	check(Array(enc.sentry_aim_directions(sentry)), Array(sentry.lock_directions), "helper exposes exact twin lines")
+	check(Array(enc.sentry_aim_directions(sentry)), Array(sentry.lock_directions), "helper exposes both locked directions")
 	var flash_events := events_of(enc.events, &"sentry_flash")
 	check(flash_events.size(), 1, "one twin flash event")
 	check(bool(flash_events[0].twin), true, "flash event marks twin")
 	check(int(flash_events[0].fires_tick), 46, "twin fires 36 ticks after flash")
 	check(Array(flash_events[0].directions), Array(sentry.lock_directions), "flash event carries both directions")
 	step_until(enc, 45)
-	check(sentry.flashing, true, "warning lines stay through the flash")
+	check(sentry.flashing, true, "guns keep glowing until release")
 	check(enc.enemy_shots.size(), 0, "no shot before flash ends")
-	check(Array(enc.sentry_aim_directions(sentry)), Array(sentry.lock_directions), "lines unchanged during flash")
+	check(Array(enc.sentry_aim_directions(sentry)), Array(sentry.lock_directions), "directions unchanged during flash")
 	enc.step(Vector2.ZERO)
 	check(sentry.flashing, false, "flash ends at tick 46")
 	check(enc.enemy_shots.size(), 2, "twin fires two shots at flash end")
 	var fired_events := events_of(enc.events, &"sentry_fired")
 	check(fired_events.size(), 1, "one twin fired event")
 	check(int(fired_events[0].count), 2, "fired event count 2")
-	check(Array(fired_events[0].directions), Array(sentry.lock_directions), "fired event directions match warning lines")
+	check(Array(fired_events[0].directions), Array(sentry.lock_directions), "fired event matches the locked directions")
 	if enc.enemy_shots.size() == 2:
-		check_near(enc.enemy_shots[0].velocity.x, d0.x * 240.0, 0.01, "left shot vx matches line")
-		check_near(enc.enemy_shots[0].velocity.y, d0.y * 240.0, 0.01, "left shot vy matches line")
-		check_near(enc.enemy_shots[1].velocity.x, d1.x * 240.0, 0.01, "right shot vx matches line")
-		check_near(enc.enemy_shots[1].velocity.y, d1.y * 240.0, 0.01, "right shot vy matches line")
+		check_near(enc.enemy_shots[0].velocity.x, d0.x * 240.0, 0.01, "left shot vx matches lock")
+		check_near(enc.enemy_shots[0].velocity.y, d0.y * 240.0, 0.01, "left shot vy matches lock")
+		check_near(enc.enemy_shots[1].velocity.x, d1.x * 240.0, 0.01, "right shot vx matches lock")
+		check_near(enc.enemy_shots[1].velocity.y, d1.y * 240.0, 0.01, "right shot vy matches lock")
 	step_until(enc, 200)
 	check(enc.hull, 3, "symmetric V misses a ship on the locked base line")
 	check(enc.sentry_aim_directions(sentry), PackedVector2Array(), "helper empty after flash")
@@ -3520,4 +3562,112 @@ func test_sfx_has_mode_and_route_cues() -> void:
 		if player.stream == streams.get(&"sector_chime"):
 			saw_chime = true
 	check(saw_chime, true, "sector_entered plays sector_chime")
+	main.free()
+
+
+func test_gun_selector_touches_update_both_live_previews() -> void:
+	var main: Node = await start_main()
+	var menu: Control = main.hud.menu
+	var alternate: Rect2 = menu.hit_rect(&"mode")
+	check(alternate.size.y >= 48, true, "gun mode is a thumb-sized control")
+	tap(0, alternate.get_center())
+	tap(0, alternate.get_center())
+	check(main.screen, Main.Screen.FIGHTER, "double tap on a mode never chooses the ship")
+	check(menu.gun_mode, 1, "second tap on the selected gun keeps the choice")
+	tap(0, menu.hit_rect(&"card_1").get_center())
+	check([menu.gun_mode, menu.other_mode], [0, 1], "the inactive Latch still previews Slug")
+	tap(0, menu.hit_rect(&"mode").get_center())
+	tap(0, menu.hit_rect(&"card_0").get_center())
+	check([menu.gun_mode, menu.other_mode], [1, 1], "both previews reflect the last choice")
+	check(main.encounter, null, "a preview never starts a run")
+	tap(0, menu.hit_rect(&"choose").get_center())
+	tap(0, menu.hit_rect(&"launch").get_center())
+	check(main.encounter.gun_mode, 1, "Launch equips the gun shown in the hangar")
+	main.free()
+
+
+func test_map_pins_log_and_back_never_launch_under_an_open_page() -> void:
+	var main: Node = await start_main()
+	var menu: Control = main.hud.menu
+	main._choose()
+	var launch: Vector2 = menu.hit_rect(&"launch").get_center()
+	for i in 4:
+		var pin: Rect2 = menu.hit_rect(StringName("sector_%d" % i))
+		check(pin.size.x >= 48 and pin.size.y >= 48, true, "sector pin %d has a full hit target" % i)
+		tap(0, pin.get_center())
+		check(menu.log_open, true, "pin opens log")
+		check(menu.log_sector, i, "pin focuses the right place in the story")
+		check(menu.log_tab, 0, "sector defaults to Route")
+		check(menu.hit_rect(&"launch"), Rect2(), "no Launch hit target under the log")
+		tap(0, launch)
+		check(main.encounter, null, "tap on the old Launch area cannot start a run")
+		main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+		check(main.screen, Main.Screen.MAP, "Back from the log only closes it")
+		check(menu.log_open, false, "Back returns to the map")
+	tap(0, menu.hit_rect(&"log").get_center())
+	for i in [1, 2, 0]:
+		var action: StringName = [&"route", &"craft", &"threats"][i]
+		tap(0, menu.hit_rect(action).get_center())
+		check(menu.log_tab, i, "log switches to " + str(action))
+		check(menu.scrap_belt_revealed, false, "a page change cannot reveal the ending")
+	tap(0, menu.hit_rect(&"close").get_center())
+	check(menu.log_open, false, "Close returns to map")
+	tap(0, launch)
+	check(main.screen, Main.Screen.LAUNCH, "launch works in one tap after leaving the log")
+	main._enter_clear()
+	tap(0, menu.hit_rect(&"map").get_center())
+	tap(0, menu.hit_rect(&"log").get_center())
+	check(menu.log_open and menu.scrap_belt_revealed, true, "clearing adds the recorder to the log")
+	main.free()
+
+
+func test_log_controls_clear_cutouts_and_neighboring_buttons() -> void:
+	for h in [640, 800]:
+		var main: Node = await start_main()
+		root.size = Vector2i(720, h * 2)
+		await process_frame
+		await process_frame
+		var safe_area := Rect2(4, 30, 352, h - 46)
+		main.hud.fit(safe_area, 1.25)
+		main._choose()
+		_check_menu_targets(main.hud.menu, safe_area, [&"log", &"launch", &"back",
+			&"sector_0", &"sector_1", &"sector_2", &"sector_3"])
+		tap(0, main.hud.menu.hit_rect(&"log").get_center())
+		_check_menu_targets(main.hud.menu, safe_area, [&"close", &"craft", &"route", &"threats"])
+		main.free()
+
+
+func _check_menu_targets(menu: Control, safe_area: Rect2, actions: Array[StringName]) -> void:
+	var neighbors: Array[Rect2] = []
+	for action in actions:
+		var rect: Rect2 = menu.hit_rect(action)
+		check(rect.size.x >= 60 and rect.size.y >= 60, true, "%s >= 48 dp at 1.25 scale" % action)
+		check(safe_area.encloses(rect), true, "%s clear of cutout" % action)
+		for other in neighbors:
+			check(rect.intersects(other), false, "no overlapping tap target for %s" % action)
+		neighbors.append(rect)
+
+
+func test_alternate_muzzle_and_sound_match_the_actual_ports() -> void:
+	var main: Node = await start_main()
+	main._toggle_gun_mode()
+	main._choose()
+	main._launch()
+	tick_main(main, main.LAUNCH_TICKS)
+	main.encounter.rank = 2
+	tick_main(main, 13)
+	# Tick 13 is a side-only volley. The heavy Slug is still reloading.
+	var ports := PackedFloat32Array()
+	for fx: Dictionary in main.arena.effects:
+		if fx.kind == &"muzzle":
+			ports.append(fx.pos.x - main.encounter.ship.x)
+	check(ports, PackedFloat32Array([-20, 20]), "only the two diagonal ports light on tick 13")
+	var player: AudioStreamPlayer = main.sfx._players[posmod(main.sfx._next_voice - 1, main.sfx._players.size())]
+	check(player.stream, main.sfx._streams[&"shot_side"], "a side-only tick has no heavy Slug sound")
+	tick_main(main, 6)
+	ports.clear()
+	for fx: Dictionary in main.arena.effects:
+		if fx.kind == &"muzzle":
+			ports.append(fx.pos.x - main.encounter.ship.x)
+	check(ports, PackedFloat32Array([0]), "only the center port fires at tick 19")
 	main.free()

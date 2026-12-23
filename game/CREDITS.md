@@ -18,28 +18,37 @@ no third-party or external redistribution licence applies.
 | File | Size (px) | Used for |
 | --- | --- | --- |
 | `ark.png` | 240x128 | Lead transport during launch and the convoy escape |
+| `baffles.png` | 128x864 | Copper capacitor banks, shutter fans and blast pipes along the approach |
 | `bursts.png` | 1024x640 | Explosion bursts: scout, sentry, skiff/battery, clamp, drive |
 | `carriers.png` | 112x1024 | Parked side transports (hulls and lit-window overlay) |
 | `charge.png` | 352x128 | Latch rank 2+ launcher arc and Sweeper rank 2+ side flames |
 | `clamps.png` | 960x192 | Deadbolt left and right clamps: charge, strike, dark gun, wrecked |
+| `core_flare.png` | 288x192 | Slug and Rapid muzzle flashes and impacts |
 | `crane.png` | 192x288 | Parked left and right loading cranes |
 | `crossbar.png` | 1120x72 | Deadbolt crossbar at five tilt positions |
 | `drive.png` | 288x96 | Deadbolt closed cowl, revealed drive and cracked dead drive |
 | `emblems.png` | 192x56 | Ringed violet planet emblem, small Scrap Belt mark, broken core |
 | `enemies.png` | 320x256 | Scout, sentry idle/locked, battery charge frames and skiff |
 | `fighters.png` | 560x768 | Latch and Rail Sweeper: five bank frames and dark/three-rank rows |
+| `fire_modes.png` | 192x448 | Slug projectiles and alternating Rapid bolts at all ranks |
+| `gantries.png` | 720x1408 | One continuous middle layer of piers, relay coils, dishes and clamp pylons |
+| `gun_select.png` | 96x24 | Spear, Slug, Twin and Rapid control icons |
 | `hangar.png` | 320x40 | Fighter-screen hangar window bay, selected and dim frames |
+| `horizons.png` | 1440x1120 | Berth city, ringed planet, debris field and eclipse behind the four sectors |
 | `hull.png` | 32x10 | HUD slanted hull pips, empty and full frames |
 | `immune.png` | 560x192 | Hollow Latch and Rail Sweeper outlines while immune |
+| `logbook.png` | 448x64 | Four sectors, pilot Iri Vale, Shear recorder and Mk-IV Gun Core |
+| `mounts.png` | 192x288 | Alternate barrels and illuminated reload chambers for Latch and Rail Sweeper |
 | `objects.png` | 320x144 | Engine exhaust frames, spinning cell frames, enemy shot |
 | `orbit.png` | 432x432 | Application icon (also the original project icon art) |
-| `orbital.png` | 320x280 | Orbital map illustration of Launch Rail and Deadbolt |
+| `orbital.png` | 320x280 | Four-sector map with the five transports, broken rail and Deadbolt |
 | `ordnance.png` | 192x1008 | Friendly shot frames: ion spears, rocket, lances, diagonal darts |
 | `rail.png` | 224x544 | Launch Rail tiles: coils unlit/lit, rails and cross ties |
 | `shutters.png` | 64x56 | Deadbolt drive shutters, left and right halves |
 | `sparks.png` | 528x704 | Hit, joined hit, pickup, hull damage and muzzle effects |
 | `stars.png` | 360x960 | Opaque deep-navy starfield layer |
 | `trusses.png` | 360x1080 | Transparent distant truss layer |
+| `variants.png` | 320x320 | Weaver, Bulwark, twin-arc sentry, carriage battery and escort skiff frames |
 
 ## Font (`game/art/`)
 
@@ -61,6 +70,11 @@ placeholders; no external recordings or licences apply.
 | `shot1` | Rank 1 volley |
 | `shot2` | Rank 2 volley |
 | `shot3` | Rank 3 volley |
+| `shot_twin1` to `shot_twin3` | Twin paired barrels by rank |
+| `shot_side` | Diagonals on a tick without a forward shot |
+| `shot_slug1` to `shot_slug3` | Heavy breech by rank |
+| `shot_rapid1` to `shot_rapid3` | Alternating pulse by rank |
+| `sector_chime` | Flight crosses into the next sector |
 | `hit` | Friendly shot lands |
 | `break` | Enemy destroyed |
 | `warn` | Sentry flash starts |

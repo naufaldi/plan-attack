@@ -11,6 +11,7 @@ const ARENA := Vector2(360, 640)
 const TICKS_PER_SECOND := 60
 const FULL_HULL := 3
 const IMMUNITY_TICKS := 60
+const MAX_LAUNCH_ANGLE := deg_to_rad(8.0)
 const LEFT_LANES: Array[int] = [0, 1, 2]
 const RIGHT_LANES: Array[int] = [2, 3, 4]
 
@@ -488,8 +489,7 @@ func _start_battery_warning(enemy: Enemy) -> void:
 
 
 ## Locked aim directions of a flashing sentry. Empty when it is not flashing.
-## Twin-arc sentries return both directions. The view draws warning lines from
-## these and firing uses the same values (T21).
+## A twin-arc sentry holds both directions until it fires (T21).
 func sentry_aim_directions(enemy: Enemy) -> PackedVector2Array:
 	if enemy.kind == &"sentry" and enemy.flashing:
 		return enemy.lock_directions
@@ -521,6 +521,47 @@ func _start_stripe(source: StringName, owner_id: int, side: int, top: float, har
 	})
 
 
+## Shared with the hangar. ZERO means the target is outside the firing cone.
+static func assisted_direction(dx: float, distance: float, half_width: float, reach: float) -> Vector2:
+	if reach <= 0.0 or distance <= 0.0 or absf(dx) > reach:
+		return Vector2.ZERO
+	if absf(dx) > distance * tan(MAX_LAUNCH_ANGLE) + half_width:
+		return Vector2.ZERO
+	return Vector2.UP.rotated(clampf(atan2(dx, distance), -MAX_LAUNCH_ANGLE, MAX_LAUNCH_ANGLE))
+
+
+## Choose one direction for the whole volley. Once released a round never
+## tracks a target and must physically reach the normal hit box.
+func _forward_velocity() -> Vector2:
+	var speed := stage.friendly_shot_speed
+	var width := fighter.aim_width(gun_mode)
+	if width <= 0.0 or speed <= 0.0 or phase != Phase.APPROACH:
+		return Vector2.UP * speed
+	var closest := INF
+	var direction := Vector2.UP
+	for enemy in enemies:
+		var distance := ship.y - enemy.position.y
+		if distance <= 0.0 or not _enemy_hittable(enemy):
+			continue
+		var dx := enemy.position.x - ship.x
+		# Lead a straight crossing. Weavers can still evade by changing course.
+		match enemy.motion:
+			&"cross_left", &"cross_right":
+				var side := 1.0 if enemy.motion == &"cross_left" else -1.0
+				var flight := distance / (speed + stage.scout_descend_speed)
+				dx += side * stage.scout_cross_speed * flight
+				distance = flight * speed
+			&"skiff_cross":
+				dx += stage.skiff_cross_speed * distance / speed
+		if distance >= closest:
+			continue
+		var aim := assisted_direction(dx, distance, enemy.size.x * 0.5, width)
+		if aim != Vector2.ZERO:
+			closest = distance
+			direction = aim
+	return direction * speed
+
+
 func _fire_volley(forward_due: bool, diagonal_due: bool) -> void:
 	var volley: int = next_volley
 	next_volley += 1
@@ -528,10 +569,11 @@ func _fire_volley(forward_due: bool, diagonal_due: bool) -> void:
 	var forward_offsets := PackedFloat32Array()
 	var diagonal_offsets := PackedFloat32Array()
 	if forward_due:
+		var velocity := _forward_velocity()
 		for v: Vector3 in fighter.forward_shots(rank, gun_mode, forward_parity):
 			var shot := FriendlyShot.new()
 			shot.position = ship + Vector2(v.x, 0.0)
-			shot.velocity = Vector2(0.0, -stage.friendly_shot_speed)
+			shot.velocity = velocity
 			shot.damage = int(roundf(v.y))
 			shot.group = int(roundf(v.z))
 			shot.volley = volley

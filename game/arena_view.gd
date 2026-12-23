@@ -5,6 +5,20 @@ extends Node2D
 
 const Art := preload("res://pixel_art.gd")
 
+const TEX_HORIZONS: Texture2D = preload("res://art/horizons.png")
+const TEX_BAFFLES: Texture2D = preload("res://art/baffles.png")
+const TEX_GANTRIES: Texture2D = preload("res://art/gantries.png")
+const TEX_VARIANTS: Texture2D = preload("res://art/variants.png")
+const TEX_MODES: Texture2D = preload("res://art/fire_modes.png")
+const TEX_MOUNTS: Texture2D = preload("res://art/mounts.png")
+const TEX_FLARES: Texture2D = preload("res://art/core_flare.png")
+const FLARE_FRAME := Vector2i(48, 48)
+const FLARE_PIVOT := Vector2(24, 24)
+const SKY_FRAME := Vector2i(360, 1120)
+const GANTRY_FRAME := Vector2i(360, 1408)
+const SKY_CENTER_SCROLL := [480.0, 1780.0, 3580.0, 4480.0]
+const DAWN_TICKS := 120
+
 const TEX_FIGHTERS: Texture2D = preload("res://art/fighters.png")
 const TEX_IMMUNE: Texture2D = preload("res://art/immune.png")
 const TEX_OBJECTS: Texture2D = preload("res://art/objects.png")
@@ -161,14 +175,17 @@ func consume(events: Array[Dictionary], encounter_now: Encounter) -> void:
 				pass
 	for key: String in groups:
 		var list: Array = groups[key]
+		var new_flare: bool = encounter_now.gun_mode == 1 and int(list[0].group) >= 0
 		if list.size() >= 2:
 			var sum := Vector2.ZERO
 			for event: Dictionary in list:
 				sum += Vector2(event.at)
-			effects.append({"kind": &"spark_joined", "pos": sum / float(list.size()), "ttl": 12, "max_ttl": 12})
+			effects.append({"kind": &"spark_joined", "pos": sum / float(list.size()), "ttl": 12, "max_ttl": 12,
+				"flare": new_flare, "enemy_id": list[0].get("enemy_id", 0)})
 		else:
 			var shot: Dictionary = list[0]
-			effects.append({"kind": &"spark", "pos": shot.at, "ttl": 9, "max_ttl": 9})
+			effects.append({"kind": &"spark", "pos": shot.at, "ttl": 9, "max_ttl": 9,
+				"flare": new_flare, "enemy_id": shot.get("enemy_id", 0)})
 
 
 func _track_bank(e: Encounter) -> void:
@@ -205,16 +222,18 @@ func _spawn_muzzles(event: Dictionary, encounter_now: Encounter) -> void:
 		if id < oldest:
 			_launches.erase(id)
 	_launches[volley] = {"rank": rank, "y": encounter_now.ship.y}
-	var forward_row: int = 4 if shape == &"latch" else 5
-	for v: Vector3 in encounter_now.fighter.forward_shots(rank):
+	# A Slug sees side-only volleys. Rapid alternates ports and can fire
+	# twice between diagonals. Use the exact emitted set for this tick.
+	for dx: float in event.forward_offsets:
 		effects.append({
-			"kind": &"muzzle", "pos": encounter_now.ship + Vector2(v.x, -36.0),
-			"ttl": 3, "max_ttl": 3, "row": forward_row,
+			"kind": &"muzzle", "pos": encounter_now.ship + Vector2(dx, -36.0),
+			"ttl": 3, "max_ttl": 3, "row": 4 if shape == &"latch" else 5, "flare": event.mode == 1,
 		})
-	if rank >= 2:
-		var side_row: int = 7 if shape == &"latch" else 5
-		effects.append({"kind": &"muzzle", "pos": encounter_now.ship + Vector2(-25.0, -18.0), "ttl": 3, "max_ttl": 3, "row": side_row})
-		effects.append({"kind": &"muzzle", "pos": encounter_now.ship + Vector2(25.0, -18.0), "ttl": 3, "max_ttl": 3, "row": side_row})
+	for dx: float in event.diagonal_offsets:
+		effects.append({
+			"kind": &"muzzle", "pos": encounter_now.ship + Vector2(dx, -18.0),
+			"ttl": 3, "max_ttl": 3, "row": 7 if shape == &"latch" else 5,
+		})
 
 
 func _visible_rect() -> Rect2:
@@ -276,11 +295,13 @@ func _draw_trusses(rail_scroll: float, visible: Rect2) -> void:
 		if ty >= int(visible.end.y):
 			break
 		if ty + 1080 > int(visible.position.y):
-			Art.frame_clipped(self, TEX_TRUSSES, Vector2i(360, 1080), 0, 0, Vector2.ZERO, Vector2(0.0, float(ty)), visible)
+			Art.frame_clipped(self, TEX_TRUSSES, Vector2i(360, 1080), 0, 0, Vector2.ZERO, Vector2(0.0, float(ty)), visible, Color(1, 1, 1, 0.38))
 		k += 1
 
 
 func _draw_carriers(rail_scroll: float, window_dim: float, visible: Rect2) -> void:
+	# Keep the loading cranes in the berths. Their last arms scroll off
+	# the foot of the screen as the capacitor banks come into view.
 	var period := 880.0
 	var base_left := fposmod(rail_scroll + 472.0, period) - period
 	for side in 2:
@@ -301,8 +322,20 @@ func _draw_carriers(rail_scroll: float, window_dim: float, visible: Rect2) -> vo
 					var hull_x := carrier_x if side == 0 else carrier_x + 56.0 - span.size.x
 					_add_receiver(Rect2(Vector2(hull_x, cy + span.position.y), span.size), visible)
 			var ty: int = int(roundf(crane_base + float(n) * period))
-			if ty < int(visible.end.y) and ty + 288 > int(visible.position.y):
-				Art.frame_clipped(self, TEX_CRANE, Vector2i(96, 288), side, 0, Vector2.ZERO, Vector2(crane_x, float(ty)), visible)
+			if ty >= int(visible.end.y) or ty + 288 <= int(visible.position.y):
+				continue
+			# Tie each structure to its position along the rail. A change of
+			# sector must never repaint a building that is still on screen.
+			var distance := rail_scroll - ty
+			if distance < 660:
+				Art.frame_clipped(self, TEX_CRANE, Vector2i(96, 288), side, 0, Vector2.ZERO,
+					Vector2(crane_x, float(ty)), visible)
+			else:
+				var row := 0 if distance < 2380 else (1 if distance < 4050 else 2)
+				var x := -4 if side == 0 else 300
+				Art.frame_clipped(self, TEX_BAFFLES, Vector2i(64, 288), side, row, Vector2.ZERO,
+					Vector2(x, ty), visible, Color(0.74, 0.79, 0.84, 1))
+				_add_receiver(Rect2(0 if side == 0 else 326, ty + 50, 34, 177), visible)
 
 
 func _draw_rail(rail_scroll: float, coils_lit_from_y: float, visible: Rect2) -> void:
@@ -335,12 +368,38 @@ func _add_receiver(rect: Rect2, visible: Rect2) -> void:
 		_receivers.append(clipped)
 
 
+func _draw_horizon(sector: int, rail_scroll: float, clip: Rect2, opacity: float) -> void:
+	var offset: float = rail_scroll - SKY_CENTER_SCROLL[sector]
+	var origin := Vector2(0, roundf(-240.0 + offset * 0.1))
+	Art.frame_clipped(self, TEX_HORIZONS, SKY_FRAME, sector, 0, Vector2.ZERO,
+		origin, clip, Color(1, 1, 1, opacity))
+
+
+func _draw_route(rail_scroll: float, visible: Rect2) -> void:
+	var sector: int = encounter.sector_index()
+	# Use the encounter clock here. Rail movement stops at the clamps
+	# but the last two seconds of the sky transition still have to finish.
+	var elapsed: int = encounter.ticks - encounter.stage.sector_ticks[sector]
+	var blend := 1.0
+	if sector > 0 and elapsed >= 0 and elapsed < DAWN_TICKS:
+		blend = smoothstep(0.0, float(DAWN_TICKS), float(elapsed))
+		_draw_horizon(sector - 1, rail_scroll, visible, 1.0)
+	_draw_horizon(sector, rail_scroll, visible, blend)
+	_draw_trusses(rail_scroll, visible)
+	# These two frames are a continuous 2816-unit mural from the evacuation
+	# berths to the blockade. It moves past the camera exactly once.
+	var y := roundf(rail_scroll * 0.4) - 1936.0
+	for i in 2:
+		Art.frame_clipped(self, TEX_GANTRIES, GANTRY_FRAME, i, 0, Vector2.ZERO,
+			Vector2(0, y + i * GANTRY_FRAME.y), visible, Color(0.78, 0.82, 0.90, 0.88))
+
+
 func _draw_scenery(rail_scroll: float, window_dim: float, show_transports: bool, coils_lit_from_y: float) -> void:
 	var visible := _visible_int()
 	_receivers.clear()
 	draw_rect(visible, SPACE)
 	_draw_stars(rail_scroll, visible)
-	_draw_trusses(rail_scroll, visible)
+	_draw_route(rail_scroll, visible)
 	if show_transports:
 		_draw_carriers(rail_scroll, window_dim, visible)
 	_draw_rail(rail_scroll, coils_lit_from_y, visible)
@@ -361,7 +420,7 @@ func _draw_gameplay() -> void:
 		victory_v = clampf(float(main.state_ticks) / float(main.VICTORY_TICKS), 0.0, 1.0)
 		_victory_progress = victory_v
 		coils_lit_from_y = lerpf(720.0, -80.0, clampf(victory_v / 0.65, 0.0, 1.0))
-		window_dim = 0.35
+		window_dim = lerpf(0.35, 1.0, smoothstep(0.18, 0.58, victory_v))
 	elif phase == Encounter.Phase.APPROACH:
 		elapsed = clampf(float(encounter.ticks) / maxf(float(encounter.stage.calm_tick), 1.0), 0.0, 1.0)
 		window_dim = lerpf(1.0, 0.42, elapsed)
@@ -401,7 +460,11 @@ func _draw_gameplay() -> void:
 
 
 func _course_scroll() -> float:
-	return (int(main.LAUNCH_TICKS) + mini(encounter.ticks, encounter.stage.calm_tick)) * SCROLL_PER_TICK
+	var progress := mini(encounter.ticks, encounter.stage.calm_tick)
+	if encounter.stage.calm_tick <= 0:
+		# Boss practice skips the approach. Start at the end of its mural.
+		progress = encounter.stage.sector_ticks[3]
+	return (int(main.LAUNCH_TICKS) + progress) * SCROLL_PER_TICK
 
 
 # ---- fighter, engines and charge -------------------------------------------
@@ -433,6 +496,16 @@ func _draw_engine_pair(at: Vector2, bank_col: int, ticks: int, separation: float
 
 ## Draws one craft at game scale. lit=false uses the dark docked frame; lit
 ## craft get animated engine exhausts. Menus pass bank_col 2.
+## The retrofit rides on the rigid center chassis. Both wings can bank
+## independently without moving the muzzle or changing the hit area.
+func _draw_mount(at: Vector2, fighter: Fighter, rank: int, lit: bool, tick: int, clip: Rect2) -> void:
+	var slug := fighter.shape == &"latch"
+	var row := (0 if slug else 3) + (0 if not lit else (2 if rank == 3 else 1))
+	var cycle := fighter.forward_interval(1) * (1 if slug else 2)
+	var frame := int(posmod(tick, cycle) * 4 / cycle)
+	Art.frame_clipped(self, TEX_MOUNTS, Vector2i(48, 48), frame, row, Vector2(24, 41), at, clip)
+
+
 func _draw_ship(at: Vector2, fighter: Fighter, gun_rank: int, immune: bool, lit: bool,
 		bank_col: int, ticks: int) -> void:
 	if immune:
@@ -441,6 +514,8 @@ func _draw_ship(at: Vector2, fighter: Fighter, gun_rank: int, immune: bool, lit:
 	if lit:
 		_draw_engine_pair(at, bank_col, ticks)
 	Art.frame(self, TEX_FIGHTERS, FIGHTER_FRAME, bank_col, _fighter_row(fighter, gun_rank, lit), FIGHTER_PIVOT, at)
+	if lit and encounter.gun_mode == 1:
+		_draw_mount(at, fighter, gun_rank, true, ticks - 1, _visible_int())
 
 
 func _draw_fighter_shadow() -> void:
@@ -462,6 +537,12 @@ func _draw_fighter() -> void:
 	if encounter.outcome == Encounter.Outcome.WON:
 		ticks += int(main.state_ticks)
 	_draw_ship(ship, fighter, encounter.rank, immune, true, _bank_col, ticks)
+	if encounter.outcome == Encounter.Outcome.WON and _signal_on(int(main.state_ticks) - 213):
+		for direction in [-1, 1]:
+			var lamp := ship.round() + Vector2(26 * direction, -5)
+			draw_rect(Rect2(lamp - Vector2(7, 7), Vector2(14, 14)), Color(0.27, 1.0, 0.85, 0.23))
+			draw_rect(Rect2(lamp - Vector2(4, 4), Vector2(8, 8)), MINT)
+			draw_rect(Rect2(lamp - Vector2(2, 2), Vector2(4, 4)), Color.WHITE)
 	if immune:
 		return
 	if encounter.rank >= 2 and encounter.outcome == Encounter.Outcome.RUNNING:
@@ -758,28 +839,66 @@ func _battery_striking(enemy: Encounter.Enemy) -> bool:
 
 
 ## Returns (column, row) in enemies.png for the enemy's current state.
+func _enemy_sheet(enemy: Encounter.Enemy) -> Texture2D:
+	return TEX_VARIANTS if enemy.variant != &"" else TEX_ENEMIES
+
+
 func _enemy_cell(enemy: Encounter.Enemy) -> Vector2i:
+	match enemy.variant:
+		&"weaver":
+			# Match the sign of the horizontal velocity, flattening at the extrema.
+			var dx := cos(float(enemy.move_ticks) * TAU / maxi(1, encounter.stage.weaver_period_ticks))
+			return Vector2i(1 if absf(dx) < 0.23 else (0 if dx < 0.0 else 2), 0)
+		&"bulwark":
+			return Vector2i(1 if enemy.health * 2 <= enemy.max_health else 0, 1)
+		&"twin_sentry":
+			return Vector2i(1 if enemy.flashing else 0, 2)
+		&"escort":
+			return Vector2i(posmod(int(encounter.ticks / 8) + enemy.id, 2), 4)
 	match enemy.kind:
-		&"scout":
-			return Vector2i(0, 0)
 		&"sentry":
 			return Vector2i(1 if enemy.flashing else 0, 1)
 		&"battery":
+			var row := 3 if enemy.variant == &"carriage_battery" else 2
 			if _battery_striking(enemy):
-				return Vector2i(4, 2)
+				return Vector2i(4, row)
 			var charge := _battery_charge(enemy)
-			if charge > 0.0:
-				return Vector2i(1 + clampi(int(charge * 4.0), 0, 3), 2)
-			return Vector2i(0, 2)
+			return Vector2i(1 + clampi(int(charge * 4.0), 0, 3) if charge > 0.0 else 0, row)
 		&"skiff":
 			return Vector2i(posmod(int(encounter.ticks / 8) + enemy.id, 2), 3)
-	return Vector2i(0, 0)
+	return Vector2i.ZERO
+
+
+func _draw_carriage_rail(enemy: Encounter.Enemy) -> void:
+	if enemy.rail_xs.is_empty():
+		return
+	var front := mini(enemy.next_warning, enemy.rail_xs.size() - 1)
+	var dx := enemy.rail_xs[front] - enemy.position.x
+	for side in [-1, 1]:
+		var anchor := enemy.position.round() + Vector2(26 * side, 0)
+		draw_rect(Rect2(anchor - Vector2(6, 3), Vector2(13, 6)), INK)
+		draw_rect(Rect2(anchor - Vector2(5, 1), Vector2(11, 2)), Color("89a3aa"))
+		if encounter.ticks >= enemy.rail_lock_until and dx * side < 0:
+			var spray := posmod(encounter.ticks, 9)
+			draw_rect(Rect2(anchor + Vector2(side * spray, spray), Vector2(2, 2)), GOLD)
+			draw_rect(Rect2(anchor + Vector2(side * (4 + spray), -4), Vector2(2, 1)), EDGE_LIGHT)
+
+
+## Follow the hull, even if it has already moved away from the impact spark.
+func _impact_tint(enemy_id: int) -> Color:
+	for fx in effects:
+		if fx.get("enemy_id", 0) == enemy_id and fx.max_ttl - fx.ttl < 4:
+			return Color(2.6, 2.3, 1.8)
+	return Color.WHITE
 
 
 func _draw_enemies() -> void:
 	for enemy in encounter.enemies:
 		var cell := _enemy_cell(enemy)
-		Art.frame(self, TEX_ENEMIES, ENEMY_FRAME, cell.x, cell.y, ENEMY_PIVOT, enemy.position)
+		if enemy.variant == &"carriage_battery" and cell.x == 0:
+			_draw_carriage_rail(enemy)
+		Art.frame(self, _enemy_sheet(enemy), ENEMY_FRAME, cell.x, cell.y, ENEMY_PIVOT,
+			enemy.position, _impact_tint(enemy.id))
 		if enemy.kind == &"sentry" and enemy.flashing:
 			_draw_sentry_warning(enemy)
 
@@ -787,39 +906,32 @@ func _draw_enemies() -> void:
 func _draw_enemy_shadows() -> void:
 	for enemy in encounter.enemies:
 		var cell := _enemy_cell(enemy)
-		Art.shadow(self, TEX_ENEMIES, ENEMY_FRAME, cell.x, cell.y, ENEMY_PIVOT,
+		Art.shadow(self, _enemy_sheet(enemy), ENEMY_FRAME, cell.x, cell.y, ENEMY_PIVOT,
 			enemy.position, Vector2(6.0, 8.0), _receivers, SHADOW_TINT)
 
 
 func _draw_sentry_warning(enemy: Encounter.Enemy) -> void:
-	var c: Vector2 = enemy.position
+	var c := enemy.position.round()
 	var total: int = encounter.stage.sentry_flash_ticks
 	var elapsed: int = clampi(encounter.ticks - enemy.flash_start_tick, 0, total)
 	var fraction: float = float(elapsed) / float(maxi(total, 1))
-	# Locked aim line (dashed) from the sentry along the locked direction.
-	var direction: Vector2 = enemy.lock_direction
-	if direction.length_squared() > 0.0001:
-		var reach: float = 760.0
-		_draw_dashed(c + direction * 14.0, c + direction * reach, Color(ENEMY_SHOT.r, ENEMY_SHOT.g, ENEMY_SHOT.b, 0.65), 2.0, 8.0, 7.0)
-	# Charge arc around the body grows through the 0.6 s flash.
-	draw_arc(c, 24.0, -PI / 2.0, -PI / 2.0 + TAU, 40, Color(INK.r, INK.g, INK.b, 0.7), 5.0)
-	draw_arc(c, 24.0, -PI / 2.0, -PI / 2.0 + TAU * fraction, 40, FILL_EDGE, 3.0)
-	var muzzle: Vector2 = c + Vector2(0.0, enemy.size.y / 2.0 + 2.0)
-	draw_circle(muzzle, 2.0 + 4.0 * fraction, ENEMY_SHOT)
-	draw_circle(muzzle, 1.0 + 2.0 * fraction, ENEMY_SHOT_HI)
+	# Keep the warning on the gun. Each bright port fires one shot.
+	if enemy.variant == &"twin_sentry":
+		_draw_flash(c + Vector2(-12, 21), fraction)
+		_draw_flash(c + Vector2(12, 21), fraction)
+	else:
+		_draw_flash(c + Vector2(0, 22), fraction)
 
 
-func _draw_dashed(from: Vector2, to: Vector2, color: Color, width: float, dash: float, gap: float) -> void:
-	var delta: Vector2 = to - from
-	var length: float = delta.length()
-	if length <= 0.001:
-		return
-	var dir: Vector2 = delta / length
-	var pos: float = 0.0
-	while pos < length:
-		var end: float = minf(pos + dash, length)
-		draw_line(from + dir * pos, from + dir * end, color, width)
-		pos += dash + gap
+func _draw_flash(muzzle: Vector2, fraction: float) -> void:
+	var r := 3 + int(fraction * 4.0)
+	draw_rect(Rect2(muzzle - Vector2(r + 1, r - 1), Vector2(2 * r + 3, 2 * r - 1)), INK)
+	draw_rect(Rect2(muzzle - Vector2(r - 1, r + 1), Vector2(2 * r - 1, 2 * r + 3)), INK)
+	draw_rect(Rect2(muzzle - Vector2(r, r - 2), Vector2(2 * r + 1, 2 * r - 3)), ENEMY_SHOT)
+	draw_rect(Rect2(muzzle - Vector2(r - 2, r), Vector2(2 * r - 3, 2 * r + 1)), ENEMY_SHOT)
+	draw_rect(Rect2(muzzle - Vector2(r - 2, r - 2), Vector2.ONE * (2 * r - 3)), ENEMY_SHOT_HI)
+	draw_rect(Rect2(muzzle - Vector2(r - 1, 1), Vector2(2 * r - 1, 3)), Color.WHITE)
+	draw_rect(Rect2(muzzle - Vector2(1, r - 1), Vector2(3, 2 * r - 1)), Color.WHITE)
 
 
 # ---- friendly shots, cells, enemy shots ------------------------------------
@@ -838,11 +950,12 @@ func _draw_friendly_shots() -> void:
 				continue
 			if top + ORDNANCE_FRAME.y > port_y:
 				clip = Rect2(shot.position.x - ORDNANCE_PIVOT.x, top, ORDNANCE_FRAME.x, port_y - top)
-		_draw_friendly_shot_sprite(shape, rank, shot.diagonal, shot.position, shot.velocity, shot.slot, ticks, clip)
+		_draw_friendly_shot_sprite(shape, rank, shot.diagonal, shot.position, shot.velocity, shot.slot, ticks, clip, encounter.gun_mode)
 
 
 func _draw_friendly_shot_sprite(shape: StringName, rank: int, diagonal: bool, at: Vector2,
-		velocity: Vector2, slot: int, ticks: int, clip: Rect2 = Rect2()) -> void:
+		velocity: Vector2, slot: int, ticks: int, clip: Rect2, mode: int) -> void:
+	var sheet := TEX_ORDNANCE
 	var row := 0
 	if diagonal:
 		var leftward: bool = velocity.x < 0.0
@@ -850,15 +963,22 @@ func _draw_friendly_shot_sprite(shape: StringName, rank: int, diagonal: bool, at
 			row = 5 if leftward else 6
 		else:
 			row = 7 if leftward else 8
+	elif mode == 1:
+		sheet = TEX_MODES
+		row = 0 if shape == &"latch" else 2
+		if shape == &"latch" and absf(velocity.x) > 24.0:
+			row = 4 if velocity.x < 0.0 else 6
+		if rank >= 3:
+			row += 1
 	elif shape == &"latch":
 		row = 0 if rank <= 1 else (1 if rank == 2 else 2)
 	else:
 		row = 4 if rank >= 3 else 3
 	var col: int = posmod(int(ticks / 3) + slot, 4)
 	if clip.size.x > 0.0 and clip.size.y > 0.0:
-		Art.frame_clipped(self, TEX_ORDNANCE, ORDNANCE_FRAME, col, row, ORDNANCE_PIVOT, at, clip)
+		Art.frame_clipped(self, sheet, ORDNANCE_FRAME, col, row, ORDNANCE_PIVOT, at, clip)
 	else:
-		Art.frame(self, TEX_ORDNANCE, ORDNANCE_FRAME, col, row, ORDNANCE_PIVOT, at)
+		Art.frame(self, sheet, ORDNANCE_FRAME, col, row, ORDNANCE_PIVOT, at)
 
 
 func _draw_cells() -> void:
@@ -912,6 +1032,14 @@ func _draw_effect(kind: StringName, fx: Dictionary) -> void:
 	var pos: Vector2 = fx.get("pos", Vector2.ZERO)
 	var ttl: int = int(fx.get("ttl", 1))
 	var max_ttl: int = int(fx.get("max_ttl", 1))
+	if fx.get("flare", false):
+		var index := 0 if encounter.fighter.shape == &"latch" else 1
+		var col := clampi(int(6.0 * (max_ttl - ttl) / max_ttl), 0, 5)
+		if kind == &"muzzle":
+			index += 2
+		Art.frame(self, TEX_FLARES, FLARE_FRAME, col, index, FLARE_PIVOT, pos)
+		if kind != &"spark_joined":
+			return
 	match kind:
 		&"spark":
 			_draw_spark(0, ttl, max_ttl, pos)
@@ -933,6 +1061,25 @@ func _draw_effect(kind: StringName, fx: Dictionary) -> void:
 
 # ---- launch, convoy and clear scenery --------------------------------------
 
+func _signal_on(tick: int) -> bool:
+	return (tick >= 0 and tick < 12) or (tick >= 23 and tick < 35)
+
+
+## Iri's sister signals from the same cabin before launch and on escape.
+## The two short blinks work even when the phone is muted.
+func _draw_cabin(center: Vector2, tick: int) -> void:
+	var window := Rect2(center.round() + Vector2(-5, -12), Vector2(11, 8))
+	var lit := _signal_on(tick)
+	if lit:
+		draw_rect(window.grow(6), Color(0.16, 1.0, 0.75, 0.12))
+		draw_rect(window.grow(3), Color(0.16, 1.0, 0.75, 0.26))
+		draw_rect(window, MINT)
+		draw_rect(window.grow(-1), Color.WHITE)
+	else:
+		draw_rect(window, Color("142a39"))
+		draw_rect(Rect2(window.position, Vector2(11, 2)), Color("335064"))
+
+
 func _draw_launch_screen() -> void:
 	var total: float = float(main.LAUNCH_TICKS)
 	var p: float = clampf(float(main.state_ticks) / total, 0.0, 1.0)
@@ -942,6 +1089,7 @@ func _draw_launch_screen() -> void:
 	_draw_scenery(float(main.state_ticks) * SCROLL_PER_TICK, 1.0, true, -1000.0)
 	var ark_center := Vector2(180.0, 86.0 - 250.0 * leave_e)
 	Art.frame(self, TEX_ARK, ARK_FRAME, 0, 0, ARK_PIVOT, ark_center)
+	_draw_cabin(ark_center, int(main.state_ticks) - 7)
 	var chosen: Fighter = encounter.fighter
 	var other: Fighter = SWEEPER_FIGHTER if chosen == LATCH_FIGHTER else LATCH_FIGHTER
 	var dock_other := ark_center + Vector2(-53.0, 90.0)
@@ -961,6 +1109,7 @@ func _draw_victory_convoy(v: float) -> void:
 	Art.frame(self, TEX_OBJECTS, OBJECT_FRAME, col_left, 0, Vector2(20.0, 8.0), ark_center + Vector2(-90.0, 52.0))
 	Art.frame(self, TEX_OBJECTS, OBJECT_FRAME, col_right, 0, Vector2(20.0, 8.0), ark_center + Vector2(90.0, 52.0))
 	Art.frame(self, TEX_ARK, ARK_FRAME, 0, 0, ARK_PIVOT, ark_center)
+	_draw_cabin(ark_center, ticks - 147)
 	var chosen: Fighter = encounter.fighter
 	var other: Fighter = SWEEPER_FIGHTER if chosen == LATCH_FIGHTER else LATCH_FIGHTER
 	_draw_ship(ark_center + Vector2(0.0, 90.0), other, 1, false, false, 2, ticks)
@@ -995,67 +1144,96 @@ func _draw_fighter_screen() -> void:
 
 
 func _draw_fighter_preview(fighter: Fighter, clip: Rect2, selected: bool, pt: int) -> void:
-	var center_x: float = clip.get_center().x
-	var craft := Vector2(center_x, clip.end.y - 68.0)
-	var scout_y: float = craft.y - 120.0
-	var speed: float = 80.0 / 60.0
-	# The same crossing scout in each column: fully inside the preview card,
-	# crossing the center at tick 75 of every 240-tick cycle at fight speed.
-	# Shots fire every 12 ticks (volley ticks 3, 15, ...) at 10 px per tick; the
-	# volley fired at tick 63 lands on the scout at tick 75 and stops there.
-	var t: int = pt % 240
-	var span_ticks: int = int(floor(minf(56.0, clip.size.x * 0.5 - 16.0) / speed))
-	var finish_tick: int = 63
-	var hit_tick: int = 75
-	var shots: PackedVector3Array = fighter.forward_shots(1)
-	# Plain dark menu preview: flat shadow under the craft, clipped to the preview.
-	var shadow_row := _fighter_row(fighter, 1, selected)
-	Art.frame_clipped(self, TEX_FIGHTERS, FIGHTER_FRAME, 2, shadow_row, FIGHTER_PIVOT,
+	var mode: int = main.mode_for(0 if fighter == LATCH_FIGHTER else 1)
+	var craft := Vector2(clip.get_center().x, clip.end.y - 68.0)
+	var row := _fighter_row(fighter, 1, selected)
+	Art.frame_clipped(self, TEX_FIGHTERS, FIGHTER_FRAME, 2, row, FIGHTER_PIVOT,
 		craft + Vector2(8.0, 12.0), clip, Color(0.0, 0.0, 0.0, 0.6))
-	var scout_visible: bool = t >= hit_tick - span_ticks and t <= hit_tick + span_ticks
-	var scout_pos := Vector2(center_x + float(t - hit_tick) * speed, scout_y)
-	if scout_visible:
-		Art.frame_clipped(self, TEX_ENEMIES, ENEMY_FRAME, 0, 0, ENEMY_PIVOT, scout_pos, clip)
-	# Flying rank 1 forward shots, clipped to the card; the landed volley stops.
-	for back in range(0, 46):
-		var f: int = pt - back
-		if f < 0 or f % 12 != 3:
+	# Use a common loop divisible by all gun intervals. At the center
+	# crossing (tick 75), the volley from tick 63 has travelled 120 units.
+	var t := pt % 216
+	var interval := fighter.forward_interval(mode)
+	var offset := 63 % interval
+	var scout_y := craft.y - 120.0
+	var scout_dx := (t - 75) * (80.0 / 60.0)
+	var scout_at := Vector2(craft.x + scout_dx, scout_y)
+	var target_hp := 3 if t <= 144 else 0
+	var broken := -1
+	var burst_at := Vector2.ZERO
+	var muzzle_ports := PackedVector3Array()
+	var muzzle_age := 0
+	# Resolve only the short intersection of the scout path with the ports.
+	# Travel from the previous loop continues above the ship after wrap.
+	var first := mini(t - 48, 36) if t <= 144 else t - 48
+	var impact_age := -1
+	var impact_at := Vector2.ZERO
+	var both := false
+	for fired in range(first + posmod(offset - first, interval), t + 1, interval):
+		if pt < t - fired:
 			continue
-		if t >= hit_tick and back == t - finish_tick:
-			continue
-		var y: float = craft.y - 10.0 * float(back)
-		for slot_i in shots.size():
-			var v: Vector3 = shots[slot_i]
-			_draw_friendly_shot_sprite(fighter.shape, 1, false, Vector2(craft.x + v.x, y), Vector2.UP, slot_i, pt, clip)
-	# The hit tick: one heavy spear at center or two gold lances at +-12 strike
-	# the scout; they sink for two ticks while the sparks land on top.
-	var impact_i: int = t - hit_tick
-	if impact_i >= 0 and impact_i <= 2:
-		for slot_i in shots.size():
-			var v2: Vector3 = shots[slot_i]
-			_draw_friendly_shot_sprite(fighter.shape, 1, false,
-				Vector2(center_x + v2.x, scout_y + float(impact_i) * 1.5), Vector2.UP, slot_i, pt, clip)
-	if t >= hit_tick and t <= hit_tick + 5:
-		var ttl: int = 6 - (t - hit_tick)
-		var spark_row: int = 0 if fighter.shape == &"latch" else 1
-		var col: int = clampi(int((1.0 - float(ttl) / 6.0) * 6.0), 0, 5)
-		Art.frame_clipped(self, TEX_SPARKS, SPARKS_FRAME, col, spark_row, SPARKS_PIVOT,
-			Vector2(center_x, scout_y), clip)
+		var index := posmod(int((fired - offset) / interval), 2)
+		var ports := fighter.forward_shots(1, mode, index)
+		var age := t - fired
+		var impact := fired + 12
+		var dx := (impact - 75) * (80.0 / 60.0)
+		var landed := 0
+		var sum := 0.0
+		if age < 3:
+			muzzle_ports = ports
+			muzzle_age = age
+		var alive := target_hp > 0
+		var direction := Vector2.UP
+		if alive and fighter.aim_width(mode) > 0.0:
+			var aim := Encounter.assisted_direction(dx, 120.0, 14.0, fighter.aim_width(mode))
+			if aim != Vector2.ZERO:
+				direction = aim
+		for slot in ports.size():
+			var port := ports[slot]
+			var contact_x := port.x + direction.x * 120.0
+			if alive and age >= 12 and absf(contact_x - dx) <= 14.0:
+				target_hp -= int(port.y)
+				landed += 1
+				sum += contact_x
+				continue
+			if age <= 48:
+				var velocity := direction * 600.0
+				var at := craft + Vector2(port.x, 0) + velocity * (age / 60.0)
+				_draw_friendly_shot_sprite(fighter.shape, 1, false, at, velocity, slot, pt, clip, mode)
+		if landed > 0:
+			var hit := Vector2(craft.x + sum / landed, scout_y)
+			if t - impact < 6:
+				impact_age = t - impact
+				impact_at = hit
+				both = landed == 2
+			if target_hp <= 0:
+				broken = impact
+				burst_at = Vector2(craft.x + dx, scout_y)
+	if broken >= 0:
+		if t - broken < 15:
+			Art.frame_clipped(self, TEX_BURSTS, BURSTS_FRAME, int((t - broken) * 8 / 15.0), 0,
+				BURSTS_PIVOT, burst_at, clip)
+	elif t <= 144 and absf(scout_dx) < clip.size.x * 0.5 + 32:
+		Art.frame_clipped(self, TEX_ENEMIES, ENEMY_FRAME, 0, 0, ENEMY_PIVOT, scout_at, clip)
+	if impact_age >= 0:
+		_preview_spark(fighter, mode, false, both, impact_age, impact_at, clip)
 	if selected:
 		_draw_engine_pair(craft, 2, pt)
-	Art.frame_clipped(self, TEX_FIGHTERS, FIGHTER_FRAME, 2, _fighter_row(fighter, 1, selected), FIGHTER_PIVOT, craft, clip)
-	# Muzzle flashes at the real forward ports (y - 36).
-	for back in range(0, 3):
-		var f2: int = pt - back
-		if f2 < 0 or f2 % 12 != 3:
-			continue
-		var muzzle_ttl: int = 3 - back
-		var muzzle_row: int = 4 if fighter.shape == &"latch" else 5
-		var mcol: int = clampi(int((1.0 - float(muzzle_ttl) / 3.0) * 6.0), 0, 5)
-		for slot_i in shots.size():
-			var v3: Vector3 = shots[slot_i]
-			Art.frame_clipped(self, TEX_SPARKS, SPARKS_FRAME, mcol, muzzle_row, SPARKS_PIVOT,
-				Vector2(craft.x + v3.x, craft.y - 36.0), clip)
+	Art.frame_clipped(self, TEX_FIGHTERS, FIGHTER_FRAME, 2, row, FIGHTER_PIVOT, craft, clip)
+	if mode == 1:
+		_draw_mount(craft, fighter, 1, selected, t - offset, clip)
+	for port in muzzle_ports:
+		_preview_spark(fighter, mode, true, false, 2 * muzzle_age, craft + Vector2(port.x, -36), clip)
+
+
+func _preview_spark(fighter: Fighter, mode: int, muzzle: bool, joined: bool, col: int,
+		at: Vector2, clip: Rect2) -> void:
+	var family := 0 if fighter.shape == &"latch" else 1
+	if mode == 1:
+		var row := family + 2 if muzzle else family
+		Art.frame_clipped(self, TEX_FLARES, FLARE_FRAME, col, row, FLARE_PIVOT, at, clip)
+	else:
+		var row := 4 + family if muzzle else int(joined)
+		Art.frame_clipped(self, TEX_SPARKS, SPARKS_FRAME, col, row, SPARKS_PIVOT, at, clip)
 
 
 # ---- orbital map screen ----------------------------------------------------
@@ -1071,5 +1249,19 @@ func _draw_map_screen() -> void:
 	if scope_view.size.y <= 1.0:
 		return
 	var scope := Rect2(scope_view.position - position, scope_view.size)
-	var center := scope.get_center()
-	Art.frame(self, TEX_ORBITAL, ORBITAL_FRAME, 0, 0, Vector2.ZERO, center - Vector2(160.0, 140.0))
+	var origin := scope.get_center().round() - Vector2(160, 140)
+	Art.frame(self, TEX_ORBITAL, ORBITAL_FRAME, 0, 0, Vector2.ZERO, origin)
+	if menu.log_open:
+		return
+	# A single lit cabin answers on the map as well as at launch. The
+	# navigation marks stop at the break, leaving the upper track dark.
+	var tick := posmod(int(main.scroll_ticks), 210)
+	if _signal_on(tick - 15):
+		draw_rect(Rect2(origin + Vector2(162, 209), Vector2(12, 7)), MINT)
+		draw_rect(Rect2(origin + Vector2(163, 210), Vector2(10, 5)), Color.WHITE)
+	var arrow := int(posmod(int(main.scroll_ticks), 120) / 20)
+	if arrow < 3:
+		var tip := origin + Vector2(160, 171 - arrow * 23)
+		for k in 5:
+			draw_rect(Rect2(tip + Vector2(k, k), Vector2(2, 2)), MINT)
+			draw_rect(Rect2(tip + Vector2(-k, k), Vector2(2, 2)), MINT)

@@ -101,13 +101,13 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 
 ### Fighter and orbital map
 
-- **R37.** The app opens on the fighter screen. It shows *Latch* and the *Rail Sweeper* side by side, each firing its real rank 1 gun at the same crossing scout in the selected mode. *Latch* is selected first with **Spear** selected. Each craft has its one line: **ONE HEAVY SHOT. LINE IT UP.** and **TWO LIGHT SHOTS. LAND BOTH.** A compact mode pill under the selected craft toggles its two modes and the live preview switches at once. The fighter choice and each craft's selected mode last until the player changes them or the app closes.
-- **R38.** The orbital map comes next. It shows the four-sector Launch Rail picture, the briefing, **Launch**, **Back** and an optional **Log** button, plus tappable sector pins. Launch Rail is the only place the player can launch. **Launch** stays the one strong button and works in one tap without opening the log.
+- **R37.** The app opens on the fighter screen. It shows *Latch* and the *Rail Sweeper* side by side, each firing its real rank 1 gun at the same crossing scout in the selected mode. *Latch* is selected first with **Spear** selected. In the default modes the two lines are **ONE HEAVY SHOT. LINE IT UP.** and **TWO LIGHT SHOTS. LAND BOTH.** A two-position switch below the previews names the selected craft. Choosing a mode changes that preview and its firing tip at once. The fighter choice and each craft's selected mode last until the player changes them or the app closes.
+- **R38.** The orbital map comes next. It shows the four-sector Launch Rail picture, the briefing, **Launch**, **Back** and an optional **Field Log** button, plus tappable sector pins. Launch Rail is the only place the player can launch. **Launch** stays the one strong button and works in one tap without opening the log.
 - **R39.** The fighters differ in one way: how the forward gun fires. Each craft has two selectable modes. Latch fires one heavy shot in Spear or a slower three-damage Slug round. The Rail Sweeper fires two parallel half-damage shots in Twin or a fast alternating one-damage stream in Rapid. Both craft have 10 damage a second at rank 1 and 20 at rank 3 in either mode. Hull, hit area, speed, cells, ranks and enemies are the same. Every fighter and mode can clear the stage at rank 1.
 - **R40.** The first clear reveals **SCRAP BELT** on the clear screen and the map, marked **NOT AVAILABLE YET**. It has no Launch button. The same reveal unlocks the Scrap Belt teaser entry in the Field Log. The reveal and teaser last until the app closes.
-- **R47.** Launch Rail runs through four named sectors in order: **Berth Yard** (0:00), **Capacitor Spine** (0:20), **Lockdown Gate** (1:05) and **Clamp Head** (1:50). The map and Field Log show those names with their arrival times and the `~2:00` boss approach. During flight the scenery changes at those same four times to match. Later sectors darken toward Deadbolt's clamp head. All four backdrops stay darker and lower in contrast than threats, shots and cells.
+- **R47.** Launch Rail runs through four named sectors in order: **Berth Yard** (0:00), **Capacitor Spine** (0:20), **Lockdown Gate** (1:05) and **Clamp Head** (1:50). The map and Field Log show the four names and arrival times. The map shows first contact at 1:50 and the fight at 2:00. During flight the scenery changes at those same four times to match. Later sectors darken toward Deadbolt's clamp head. All four backdrops stay darker and lower in contrast than threats, shots and cells.
 - **R48.** During launch, flight and victory the HUD adds a slim Rail Progress Strip inside the status band. It shows four sector segments and a Deadbolt lock pip, fills from 0:00 to 1:50 and lights the lock pip at 2:00. It has no digits or countdown. It never covers Deadbolt's clamps or drive, stays inside the safe area, and keeps at least 4.5:1 contrast.
-- **R51.** The **Log** button or any sector pin opens an optional Field Log over the map with three tabs: **Route** (four sectors with arrival times), **Craft** (Iri Vale, the gun core, both craft and their modes) and **Threats** (enemy dossiers with sprites). A sector pin opens Route with that sector selected. **Close** or Android Back closes the log back to the map. While the log is open, taps on the map behind it, including Launch and Back, do nothing. Buttons are at least 48 dp and text contrast is at least 4.5:1. The log never opens during flight and holds no state on disk.
+- **R51.** The **Field Log** button or any sector pin opens an optional Field Log over the map with three tabs: **Route** (four sectors with arrival times), **Craft** (Iri Vale, the gun core, both craft and their modes) and **Threats** (enemy dossiers with sprites). A sector pin opens Route with that sector selected. **Close** or Android Back closes the log back to the map. While the log is open, taps on the map behind it, including Launch and Back, do nothing. Buttons are at least 48 dp and text contrast is at least 4.5:1. The log never opens during flight and holds no state on disk.
 - **R52.** Stage 1 Clear shows a two-line epilogue dispatch beside the Scrap Belt reveal. After the first clear, the Field Log's Route tab adds the locked Scrap Belt teaser until the app closes. Neither line interrupts flight.
 
 ### Flight and damage
@@ -129,7 +129,7 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 - **R44.** Every friendly shot that lands makes a small spark where it hits. When both Sweeper shots land, the two sparks join into one larger spark. A single shot leaves one small spark on its own side, so the player can see which way to move. This must read muted and in grayscale.
 - **R50.** Each fighter has two gun modes with the same damage a second at every rank:
   - **Latch Spear:** one 2-damage shot every 12 ticks. At rank 3, two 2-damage shots.
-  - **Latch Slug:** one 3-damage shot every 18 ticks. At rank 3, two 3-damage shots. A Slug round breaks a scout in one hit.
+  - **Latch Slug:** one 3-damage shot every 18 ticks. At rank 3, two 3-damage shots. A Slug round breaks a scout in one hit. Each forward volley angles slightly toward a nearby target on release. Pilots still steer between lanes and aim at Deadbolt.
   - **Rail Sweeper Twin:** two 1-damage shots every 12 ticks, one on each side. At rank 3, two shots per side.
   - **Rail Sweeper Rapid:** one 1-damage shot every 6 ticks, alternating sides. At rank 3, two 1-damage shots on one side, alternating sides each volley.
   - The mode is chosen on the fighter screen and stays on Retry and Replay. It cannot be changed during flight. Defaults are Spear and Twin.
@@ -150,7 +150,7 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 - **R49.** Four subtypes and one escort variant join the same four base roles. Base counts and wave spawn times stay the same, and no subtype changes with rank or mode.
   - **Weave Scout:** a scout that weaves side to side as it descends. It never shoots and has 3 health.
   - **Bulwark:** a slow, heavy scout-role blocker with 6 health. Touching it is harmless. It soaks shots aimed through its lane.
-  - **Twin-Arc Sentry:** a sentry that locks two shots in a symmetric narrow V, 14 degrees either side of its aim line, clamped so both shots head safely down. Both warning lines show during the flash. Destroying it during the flash fires neither shot.
+  - **Twin-Arc Sentry:** a sentry that locks two shots in a symmetric narrow V, 14 degrees either side of its aim line, clamped so both shots head safely down. Both barrels glow during the flash. Destroying it during the flash fires neither shot.
   - **Carriage Battery:** a battery that glides along the rail to a new position between its strikes. It freezes the moment its warning starts. Destroying it during the warning cancels its stripe.
   - **Escort Skiff:** the second skiff pauses briefly mid-rail before continuing down. It still drops its cell and is gone before W8 starts.
 
@@ -170,7 +170,7 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 | W8 Everything | 1:38 | Choose which threat to silence first among the carriage, twin-arc, bulwark and weavers |
 | W9 Calm | 1:50 | Breathe, see the clamps close and preview the stripes safely |
 
-- **R11.** Every attack warns first. A sentry flashes and locks its aim. A twin-arc sentry shows both locked lines. A lane stripe fills for one second before it strikes.
+- **R11.** Every attack warns first. A sentry locks its aim as its gun lights up. A twin-arc sentry lights both guns. Keep these warnings on the enemy itself, with no projected paths. A lane stripe fills for one second before it strikes.
 - **R12.** No attack starts offscreen, two lane stripes never overlap in time, and every warned attack has a reachable escape at rank 1 in every mode.
 - **R43.** W1 mixes at least two crossing scouts with one sentry. Its only attack is that sentry's one warned shot.
 
@@ -229,7 +229,7 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 | A12 | After flying both, at least four of five players can say how the guns differ, muted | R37, R39, R44 |
 | A13 | A player gets from opening the app to flight in either fighter, and after a clear can say that Scrap Belt is next and can't be played yet | R38, R40 |
 | A14 | After W1, at least four of five players can describe two enemies that behave differently | R41, R43 |
-| A15 | The opening to 0:34 can be played and retried on its own in plain shapes, in either fighter. In W2 a parked Rail Sweeper can hit all three scouts and a parked Latch can't, and a rank 2 gun's side shots reach W4's first pair | R46 |
+| A15 | The opening to 0:34 can be played and retried on its own in plain shapes, in either fighter. In W2 a parked Rail Sweeper with Twin can hit all three scouts and a parked Latch with Spear can't, and a rank 2 gun's side shots reach W4's first pair | R46 |
 | A16 | With the briefing text covered, the map shows the convoy, the broken rail and Deadbolt across it, in grayscale | R45 |
 | A17 | The map shows four named sectors and the `~2:00` approach, and the flight backdrop changes at 0:00, 0:20, 1:05 and 1:50. Choosing a sector pin opens the log there | R47, R51 |
 | A18 | The HUD shows the four-segment progress strip through every sector and lights the lock pip at 2:00 without covering Deadbolt, at both screen sizes | R48, T20 |
@@ -244,7 +244,7 @@ Five players is enough to find problems. It doesn't prove the game suits a wider
 
 ## Decisions
 
-Naufaldi accepted the first five with the first version of this page. He approved the two about fighters and the full loop on December 23, 2026, and asked for the last one the same day. On the same day he asked to expand Stage 1 with four route sectors, enemy and gun variants, a boss progress strip and optional Field Log lore. That work stays inside Stage 1 and adds R47 to R52. All are fixed like everything else.
+Naufaldi accepted the first five with the first version of this page. He approved the two about fighters and the full loop on December 23, 2026, and asked for the last one the same day. He also requested more variety, story and a demonstration of the time to Deadbolt. R47 to R52 describe the Stage 1 design for that request. In response to his feedback on missed Slugs and sentry clutter, R50 gives Slug limited aim correction and R11 keeps shot warnings on the guns.
 
 - **Stage 1 stays the whole game.** The variety pass adds sectors, subtypes, gun modes, the progress strip, the Field Log and the clear epilogue. Scrap Belt stays reveal-only.
 - **No score.** The first question is whether the fight is fun. To add it later, count destroyed targets at the end of a run.

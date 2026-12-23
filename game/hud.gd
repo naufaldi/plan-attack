@@ -29,6 +29,7 @@ var _pip_empty: AtlasTexture
 
 
 func _ready() -> void:
+	band.draw.connect(_draw_rail_progress)
 	_pip_full = AtlasTexture.new()
 	_pip_full.atlas = HULL_TEX
 	_pip_full.region = Rect2(16, 0, 16, 10)
@@ -49,6 +50,7 @@ func refresh(main: Node) -> void:
 	var hud_active: bool = main.hud_active()
 	status.visible = hud_active and encounter != null
 	if encounter != null:
+		band.queue_redraw()
 		for i in pips.size():
 			pips[i].texture = _pip_full if i < encounter.hull else _pip_empty
 		gun_label.text = "GUN %d" % encounter.rank
@@ -66,6 +68,7 @@ func _sync_menu() -> void:
 		"screen": _main.screen,
 		"fighter_index": _main.fighter_index,
 		"gun_mode": _main.gun_mode,
+		"other_mode": _main.mode_for(1 - _main.fighter_index),
 		"scrap_belt_revealed": _main.scrap_belt_revealed,
 		"log_open": _main.log_open,
 		"log_tab": _main.log_tab,
@@ -134,3 +137,35 @@ func _touch_rect(button: Button) -> Rect2:
 	var size := rect.size.max(Vector2(_min_touch, _min_touch))
 	var screen := safe.get_global_rect()
 	return Rect2((rect.get_center() - size / 2).clamp(screen.position, screen.end - size), size)
+
+
+## Time to Deadbolt, measured from the first interactive tick. Keep the
+## lock inside the same 28-unit band so it follows cutout avoidance.
+func _draw_rail_progress() -> void:
+	if _main == null or _main.encounter == null:
+		return
+	var flight: Encounter = _main.encounter
+	var stage := flight.stage
+	var width := band.size.x - 32.0
+	var arrival := maxi(1, stage.calm_tick)
+	# The fourth short segment is the physical stop at Clamp Head. The
+	# separate lock stays hollow through both harmless practice stripes.
+	var travel := width - 18.0
+	var progress := clampf(float(flight.ticks) / arrival, 0.0, 1.0)
+	var playhead := 9.0 + floorf(travel * progress)
+	if flight.sector_index() == 3:
+		playhead = 9.0 + width
+	for i in 4:
+		var start := 9.0 + floorf(travel * stage.sector_ticks[i] / stage.sector_ticks[3])
+		var next := 9.0 + width if i == 3 else 9.0 + floorf(travel * stage.sector_ticks[i + 1] / stage.sector_ticks[3])
+		var stop := next - 3.0
+		band.draw_rect(Rect2(start, 25, stop - start, 1), Color("7592aa"))
+		var filled := clampf(playhead - start, 0.0, stop - start)
+		if filled > 0:
+			band.draw_rect(Rect2(start, 24, filled, 3), Color("64f8cc"))
+	if flight.sector_index() < 3:
+		band.draw_rect(Rect2(playhead - 1, 23, 3, 5), Color("ffeed0"))
+	var lock := Vector2(11 + width, 23)
+	band.draw_rect(Rect2(lock, Vector2(8, 5)), Color("ffca74"))
+	if flight.ticks < stage.clamps_tick:
+		band.draw_rect(Rect2(lock + Vector2(2, 0), Vector2(4, 3)), Color("040e1b"))

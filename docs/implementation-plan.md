@@ -78,7 +78,7 @@ Build this in two parts. The opening needs only scouts, one sentry at a time and
 
 **Proof**
 - W1 shows crossing scouts and a sentry together. A sentry destroyed before or during its flash never fires.
-- Parked at x 95, y 520 through W2 with hits ignored, the Sweeper destroys all three scouts and Latch destroys none.
+- Parked at x 95, y 520 through W2 with hits ignored, the Sweeper with Twin destroys all three scouts and Latch with Spear destroys none. Slug can correct its launch angle under T22.
 - A rank 2 fighter parked at the starting position destroys both scouts of W4's first pair with its side shots before 0:34, in either fighter.
 - Retry at 0:34 starts at W1 with the same fighter, hull 3, rank 1, the skiff due and nothing left over. The finger that tapped Retry doesn't steer.
 - The map sketch shows the convoy, the broken rail and Deadbolt without any text.
@@ -92,7 +92,7 @@ The opening can't be lost and ends on a single button. Someone who puts the phon
 | --- | --- | --- | --- |
 | Do they know what the map is about? | Most say people are stuck and a ship is in the way | Make the break in the rail bigger and darken everything else | Move the convoy closer to the rail. Don't add words |
 | Can they steer? | Everyone moves on purpose before the first shot lands, at about 0:07 | Check for lost touches (T8) | Bring Naufaldi a drag hint. It is new screen text, so it's a scope change |
-| Do they learn the flash? | Most avoid or silence the W2 sentry and say the flash is the warning. If someone destroyed both sentries before they flashed, judge their next run | Draw the locked aim as a line during the flash | Lengthen the flash to 0.8 s, then slow the shot |
+| Do they learn the flash? | Most avoid or silence the W2 sentry and say the flash is the warning. If someone destroyed both sentries before they flashed, judge their next run | Brighten the muzzle as the shot charges | Lengthen the flash to 0.8 s, then slow the shot |
 | Do the guns feel different? | Most describe it after flying both, without the words from the fighter screen | Make the trails and hit sparks clearer | Adjust W2's columns within [their limits](trd.md#spawn-list) |
 | Do they notice the upgrade? | Most say their gun changed and what caused it | Make the cell and the new barrels clearer | Slow the skiff, or bring W4's first pair closer to the pickup |
 | Do they lose interest? | Most start again before anyone speaks. Weak evidence, for the reason above | Ask why, then fix the reason. If they were bored, close the gap where they stopped steering. If they felt cheated, fix that warning | Shorten the opening's quiet moments. Don't reach for art |

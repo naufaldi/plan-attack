@@ -30,6 +30,10 @@ func _ready() -> void:
 	_build_stream(&"clear", [[523.0, 0.16, 0.2], [659.0, 0.16, 0.2], [784.0, 0.18, 0.2], [1047.0, 0.30, 0.22]])
 	_build_stream(&"loss", [[320.0, 0.22, 0.22], [180.0, 0.28, 0.22]])
 	_build_stream(&"button", [[740.0, 0.045, 0.16]])
+	_build_stream(&"shot_twin1", [[460.0, 0.035, 0.13], [580.0, 0.035, 0.12]])
+	_build_stream(&"shot_twin2", [[535.0, 0.035, 0.14], [710.0, 0.045, 0.12]])
+	_build_stream(&"shot_twin3", [[575.0, 0.04, 0.14], [860.0, 0.05, 0.13]])
+	_build_stream(&"shot_side", [[990.0, 0.035, 0.08], [740.0, 0.035, 0.07]])
 	_build_stream(&"shot_slug1", [[190.0, 0.09, 0.16], [120.0, 0.07, 0.12]])
 	_build_stream(&"shot_slug2", [[200.0, 0.09, 0.16], [130.0, 0.07, 0.12], [260.0, 0.03, 0.08]])
 	_build_stream(&"shot_slug3", [[180.0, 0.09, 0.16], [240.0, 0.08, 0.13], [110.0, 0.08, 0.12]])
@@ -76,7 +80,12 @@ func play_events(events: Array[Dictionary]) -> void:
 		match event.get("type", &""):
 			&"volley_fired":
 				var style: StringName = event.get("style", &"")
-				if style == &"slug":
+				# A side-only event must not sound like the heavy gun reloaded.
+				if not event.get("forward", true):
+					play(&"shot_side")
+				elif style == &"twin":
+					play(StringName("shot_twin%d" % int(event.rank)))
+				elif style == &"slug":
 					play(StringName("shot_slug%d" % int(event.rank)))
 				elif style == &"rapid":
 					play(StringName("shot_rapid%d" % int(event.rank)))

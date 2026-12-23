@@ -26,6 +26,8 @@ extends Resource
 @export var mode_titles: PackedStringArray = PackedStringArray(["SPEAR", "SLUG"])
 ## Forward fire interval in ticks for each mode, index 0 then 1.
 @export var forward_intervals: PackedInt32Array = PackedInt32Array([12, 18])
+## How far to either side the forward volley can aim on release, in arena units.
+@export var aim_widths := PackedFloat32Array([0.0, 0.0])
 ## Art data for the placeholder shapes; the view draws from these values.
 @export var shape: StringName = &"latch"
 @export var hull_color: Color = Color("efe2c2")
@@ -55,6 +57,11 @@ func forward_interval(gun_mode: int = 0) -> int:
 	if index < forward_intervals.size() and forward_intervals[index] > 0:
 		return forward_intervals[index]
 	return 12
+
+
+func aim_width(gun_mode: int) -> float:
+	var index := clampi(gun_mode, 0, 1)
+	return aim_widths[index] if index < aim_widths.size() else 0.0
 
 
 func alternates_forward(gun_mode: int) -> bool:

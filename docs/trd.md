@@ -166,11 +166,11 @@ Forward damage per volley is 2 at ranks 1 and 2 and 4 at rank 3 for Spear and Tw
 | Clamp, each | 64×80 | 160 | Within 32, 16 s | Within 32, 16.1 s | Within 20, 16 s | Within 44, 32 s | Within 22, 16.1 s |
 | Drive, open time | 72×56 | 90 | Within 36, 9 s | Within 36, 8.9 s | Within 24, 9 s | Within 48, 18 s | Within 26, 9.1 s |
 
-Every target's hit box is a full rectangle, listed as width × height, and a friendly shot counts as a point at its center. Don't shrink a box to flatter the art. The table is for rank 1. "Within" is how far the fighter's center can be from the target's. Rapid only keeps both sides on target inside its narrow "within" window. Outside it, one side hits at half the forward rate, like Twin with one barrel. Rank 3 doubles forward damage in every mode. A scout much narrower than 28 would slip between the Twin barrels. That gives each gun its own aiming window.
+Every target's hit box is a full rectangle, listed as width × height, and a friendly shot counts as a point at its center. Don't shrink a box to flatter the art. The table gives the straight-ahead hit window at rank 1. The Slug launch correction in T22 can land shots from farther off center on the approach. "Within" is how far the fighter's center can be from the target's. Rapid only keeps both sides on target inside its narrow "within" window. Outside it, one side hits at half the forward rate, like Twin with one barrel. Rank 3 doubles forward damage in every mode. A scout much narrower than 28 would slip between the Twin barrels. That gives each gun its own aiming window.
 
 Scout health is 3, not 4, on purpose. Spear needs two volleys and Twin's single barrel needs three hits instead of four. Slug breaks a scout in one hit. At 4 health Twin would match or trail every other mode against a scout.
 
-**Sentry.** Locks aim at the start of a 0.6 s flash, then fires one shot at 240 units/s. The shot has a 5-unit hit radius, so a center 13 units off its line is safe. A twin-arc sentry locks its base angle within 70° of straight down, then stores two directions 14° either side of that base. Both lines show through the 0.6 s flash, and both shots leave at its end with the same speed and radius. Both locked directions always have a downward component.
+**Sentry.** Locks aim at the start of a 0.6 s flash, then fires one shot at 240 units/s. The shot has a 5-unit hit radius, so a center 13 units off its line is safe. A twin-arc sentry locks its base angle within 70° of straight down, then stores two directions 14° either side of that base. One gun lights on a standard sentry and two on a twin during the 0.6 s flash. Show no projected trajectory. Both twin shots leave at the end with the same speed and radius. Both locked directions always have a downward component.
 
 **Lane stripe, shared by batteries and clamps.** [T19](#lane-warnings) says how it is drawn. Five 60-unit lanes are centered at x = 60, 120, 180, 240 and 300. A left strike uses lanes 1 to 3, a right strike 3 to 5. It takes the one nearest the fighter when the warning starts, then stays there. The warning lasts 60 ticks†, the strike 15. Deadbolt then rests 120 ticks†. A lone battery starts on the fighter's side and alternates.
 
@@ -343,10 +343,13 @@ Depth comes from four drawn cues, the same on every object:
 | `forward_interval(mode)` | 12 for Spear and Twin, 18 for Slug, 6 for Rapid |
 | `forward_shots(rank, mode = 0, parity = 0)` | PackedVector3Array of (x offset, damage, group) |
 | `alternates_forward(mode)` | true for Rapid, false for the others |
+| `aim_width(mode)` | Maximum horizontal correction at launch, 36 units for Slug, zero for all other modes |
 
 - `Encounter.new(stage, fighter, gun_mode = 0)` clamps `gun_mode` to 0 or 1 and stores it on `encounter.gun_mode`. It never changes during a run.
 - Forward fire is due when `(ticks - 1) % fighter.forward_interval(gun_mode) == 0`. Diagonal fire is due when rank is at least 2 and `(ticks - 1) % stage.fire_interval == 0`. `stage.fire_interval` stays 12 for every mode.
 - If either is due, `Encounter` opens one volley id and one `volley_fired` event. The event carries `volley`, `rank`, `count`, `mode`, `style` (the mode id), `forward`, `diagonal`, `forward_offsets`, `diagonal_offsets` and `offsets`. `offsets` holds every shot fired on that tick in slot order. A tick where both are due has both flags true and still one event.
+- On release, Slug checks visible approach enemies in front of the fighter. Pick the nearest reachable one within 36 horizontal units of the firing axis. Lead straight crossings by their travel during flight. Angle the whole forward volley at most 8° from vertical, preserving speed and barrel spacing. Keep the vector fixed until impact. Use normal point collisions. No correction for Deadbolt, other modes or diagonals.
+- A hit briefly lights the damaged hull alongside the existing spark. Empty space never produces an impact.
 - Diagonals are unchanged for every mode: 1 damage, 16° from straight up, starting at x −20 and +20, velocity 600 units/s, groups −1 and −2. A diagonal-only tick opens a new volley id without forward shots.
 - When the mode alternates, `Encounter` toggles its forward parity after each forward volley, starting at parity 0. Collecting a cell does not reset parity. A new encounter starts at parity 0.
 - `Main.gun_mode` holds the selected craft's mode (0 or 1). `Main` keeps one remembered mode per fighter, starting at 0. Selecting a card loads that craft's mode. The `mode` action on `FIGHTER` toggles it. Launch, Retry and Replay pass the kept mode to the new `Encounter`.
@@ -354,7 +357,7 @@ Depth comes from four drawn cues, the same on every object:
 
 ### Field Log and map actions
 
-**T23.** `Main` owns the overlay state passed to the menu through `HUD.refresh`. `HUD` adds `gun_mode`, `log_open`, `log_tab` and `log_sector` to the dictionary passed to `Menu.update(state)`. `Menu` never feeds state back into rules.
+**T23.** `Main` owns the overlay state passed to the menu through `HUD.refresh`. `HUD` adds `gun_mode`, `other_mode` (the other craft’s stored preview), `log_open`, `log_tab` and `log_sector` to the dictionary passed to `Menu.update(state)`. `Menu` never feeds state back into rules.
 
 | Screen and state | Action | Result |
 | --- | --- | --- |
@@ -381,7 +384,9 @@ Sound cues added to the procedural `sfx.gd` placeholders keep the same event-dri
 
 | Event | Cue id | When |
 | --- | --- | --- |
-| `volley_fired` with style `spear` or `twin` | `shot1`, `shot2`, `shot3` | By rank, as before |
+| `volley_fired` with style `spear` | `shot1`, `shot2`, `shot3` | By rank, as before |
+| `volley_fired` with style `twin` | `shot_twin1`, `shot_twin2`, `shot_twin3` | By rank |
+| `volley_fired` with `forward` false | `shot_side` | Only the diagonal pair fired, so skip the forward cue |
 | `volley_fired` with style `slug` | `shot_slug1`, `shot_slug2`, `shot_slug3` | By rank |
 | `volley_fired` with style `rapid` | `shot_rapid1`, `shot_rapid2`, `shot_rapid3` | By rank |
 | `sector_entered` | `sector_chime` | Only at ticks 1200, 3900, 6600 |
@@ -429,7 +434,7 @@ New shot cues stay below the warning level in amplitude. The route chime is brie
 | Cell or attack still active at 1:50 | Removed, no upgrade, no damage | 4 |
 | Battery destroyed mid-warning | Its strike never lands | 4 |
 | Carriage battery destroyed mid-warning | Stripe canceled, no strike, no further movement | 4 |
-| Twin-arc sentry destroyed during flash | Neither shot fires, no lines remain | 4, 5 |
+| Twin-arc sentry destroyed during flash | Neither shot fires and both lights disappear | 4, 5 |
 | Twin-arc sentry at a lane edge | Base aim clamped to 70° from down, pair stays symmetric ±14°, both directions point down | 4, 5 |
 | Twin-arc sentry lock and fire | Warning directions equal both spawned shot velocities, one fire tick | 4, 5 |
 | Bulwark takes damage | 6 health, dies on 6 damage, never hurts on contact | 3, 4 |
@@ -477,9 +482,9 @@ godot --headless --path game --script res://test/run_tests.gd
 | Enemy shot and cell over the rail, a stripe and an explosion | The shot reads first and the cell looks hollow | 9 |
 | Drive wall with its gap marked | The gap reads as safe, not as another warning | 5 |
 | Each fighter, level and fully banked both ways, over the lightest and darkest scenery | Its outline and bright center stand out, and light and shadow keep their direction | 8, 9 |
-| Fighter screen with each craft selected and each mode shown | The outlines differ, the mode pill is clear and the selected one is obvious | 6, again in 9 |
+| Fighter screen with each craft selected and each mode shown | The outlines differ, the mode switch is clear and the selected one is obvious | 6, again in 9 |
 | HUD over the lightest scenery, and with Deadbolt on screen | Text is sharp, meets 4.5:1, covers no clamp or drive, and the progress strip reads across all four sectors | 5, again in 9 |
-| Four sector backdrops with the new subtypes and twin-arc warning lines | Threats, twin lines, shots and cells read first over every sector | 6, again in 9 |
+| Four sector backdrops with the new subtypes and twin-arc muzzle flashes | Threats, lit barrels, shots and cells read first over every sector | 6, again in 9 |
 | Field Log tabs and selected sector pin | Active tab, selected sector and Close stay clear, with text at 4.5:1 | 6, again in 9 |
 | Clear epilogue and post-clear map teaser | Dispatch, Scrap Belt card and log teaser read muted | 6, again in 9 |
 
