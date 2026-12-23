@@ -1078,6 +1078,105 @@ func test_battery_destroyed_on_strike_tick_does_not_undo_that_hit() -> void:
 	check(encounter.hull, 2, "no further strike damage")
 
 
+## R17/T7: at one hull, a battery that dies on the tick its stripe lands
+## still costs the last hull point (damage resolves before cancellation). The
+## view keeps the lethal lane on the frozen hit through the loss hold while
+## the canceled attack is gone from live state, and Retry drops it. A clamp
+## break on the same tick keeps the same lane reference.
+func test_lethal_stripe_on_battery_break_holds_lane_through_hold_and_clears_on_retry() -> void:
+	var stage := bare_stage()
+	stage.hover_ticks = 0
+	stage.start = Vector2(300.0, 520.0)
+	stage.spawns = [{"tick": 0, "kind": &"battery", "move": &"hover", "x": 300.0, "y": 130.0,
+		"strike_side": &"right", "warnings": PackedInt32Array([61])}]
+	var main: Node = await start_main()
+	main._select_fighter(0)
+	main._start_run(LATCH, stage, 1, false, false)
+	await process_frame
+	main.encounter.hull = 1
+	var warning_center := -1.0
+	var warning_top := -1.0
+	var fatal_events: Array[Dictionary] = []
+	for i in 121:
+		main.advance_tick()
+		for event in main.encounter.events:
+			if event.type == &"stripe_warning" and int(event.get("strike_tick", 0)) == 121:
+				warning_center = float(event.center_x)
+				warning_top = float(event.top)
+		if main.encounter.ticks == 121:
+			fatal_events = collect_events(main.encounter)
+	check([warning_center, warning_top], [300.0, 150.0], "battery warning uses lane 300 from y 150")
+	check(main.screen, Main.Screen.LOST, "the lethal strike and battery break enter LOST")
+	check(main.encounter.outcome, Encounter.Outcome.LOST, "outcome LOST")
+	check(main.encounter.hull, 0, "last hull point lost on the battery's break tick")
+	check(events_of(fatal_events, &"enemy_destroyed").size(), 1, "battery destroyed on tick 121")
+	check(events_of(fatal_events, &"stripe_strike").size(), 1, "strike began on tick 121")
+	check(main.encounter.stripes.size(), 0, "destroyed battery cancels the live stripe")
+	check(main.encounter.enemies.size(), 0, "destroyed battery leaves the arena")
+	var lost_hit: Dictionary = {}
+	for fx in main.arena.effects:
+		if fx.kind == &"hull_hit":
+			lost_hit = fx
+	check(lost_hit.get("cause", &""), &"stripe", "hull effect records the stripe cause")
+	var lethal: Encounter.LaneStripe = lost_hit.get("lethal_stripe")
+	check(lethal != null, true, "hull effect keeps the lethal stripe reference")
+	if lethal != null:
+		check([lethal.center_x, lethal.top], [warning_center, warning_top], "lethal stripe keeps the warning's center and top")
+		check(main.encounter.stripes.has(lethal), false, "lethal lane is only a held reference, not a live stripe")
+	var lost_enc: Encounter = main.encounter
+	for hold_tick in 48:
+		main.advance_tick()
+		check(main.screen, Main.Screen.LOST, "hold tick %d keeps LOST" % (hold_tick + 1))
+		check(main.encounter.ticks, 121, "hold tick %d freezes the encounter" % (hold_tick + 1))
+		check(main.encounter.stripes.size(), 0, "hold tick %d has no live stripe" % (hold_tick + 1))
+		var held: Dictionary = {}
+		for fx in main.arena.effects:
+			if fx.kind == &"hull_hit":
+				held = fx
+		var held_stripe: Encounter.LaneStripe = held.get("lethal_stripe")
+		check(held_stripe != null and held_stripe.center_x == warning_center and held_stripe.top == warning_top,
+			true, "hold tick %d keeps the lethal lane center/top on the hull effect" % (hold_tick + 1))
+	check(main.state_ticks, 48, "hold lasts 48 ticks (0.8 s)")
+	check(main.hud.menu.lost_ready, true, "Retry is live after the hold")
+	var retry: Vector2 = main.hud.menu.hit_rect(&"retry").get_center()
+	tap(0, retry)
+	check(main.screen, Main.Screen.PLAYING, "Retry starts W1 immediately")
+	var fresh: Encounter = main.encounter
+	check(fresh != lost_enc, true, "Retry drops the lost encounter")
+	check_fresh_run(main, LATCH, "retry after lethal stripe loss")
+	check(main.arena.effects.size(), 0, "Retry clears the held hull effect")
+	check(main.encounter.stripes.size(), 0, "Retry has no carried-over stripe")
+	tick_main(main, 1)
+	check(main.encounter.stripes.size(), 0, "fresh W1 has no inherited stripe")
+	for fx in main.arena.effects:
+		check(fx.kind != &"hull_hit", true, "fresh W1 has no inherited hull effect")
+	main.free()
+	# Clamp path: clamp and stripe warn from tick 1; five rank 1 volleys land
+	# on tick 61, breaking the clamp on the same tick its stripe strikes.
+	var clamp_stage: LaunchRail = PILOT.boss_stage(270.0, 0)
+	clamp_stage.clamp_health = 10
+	var clamp_run := Encounter.new(clamp_stage, LATCH)
+	clamp_run.hull = 1
+	var clamp_fatal: Array[Dictionary] = []
+	for i in 61:
+		clamp_run.step(Vector2.ZERO)
+		if clamp_run.ticks == 61:
+			clamp_fatal = collect_events(clamp_run)
+	check(clamp_run.ticks, 61, "clamp fixture reaches the shared tick")
+	check(events_of(clamp_fatal, &"clamp_broken").size(), 1, "clamp breaks on the strike tick")
+	check(events_of(clamp_fatal, &"stripe_strike").size(), 1, "clamp stripe strikes on the break tick")
+	var clamp_hit_events := events_of(clamp_fatal, &"hull_hit")
+	check(clamp_hit_events.size(), 1, "lethal clamp stripe costs the last hull point")
+	if clamp_hit_events.size() == 1:
+		var clamp_lethal: Encounter.LaneStripe = clamp_hit_events[0].get("lethal_stripe")
+		check(clamp_lethal != null, true, "clamp-break hit keeps the lethal stripe reference")
+		if clamp_lethal != null:
+			check([clamp_lethal.center_x, clamp_lethal.top], [60.0, 140.0], "lethal clamp lane keeps center 60 and top 140")
+	check(clamp_run.outcome, Encounter.Outcome.LOST, "clamp break and last hull on one tick loses")
+	check(clamp_run.phase, Encounter.Phase.TILT, "clamp still breaks into TILT")
+	check(clamp_run.stripes.size(), 0, "clamp break clears the live stripe")
+
+
 func test_calm_clears_active_attack_and_cell_without_upgrade_or_damage() -> void:
 	var stage := bare_stage()
 	stage.hover_ticks = 0
