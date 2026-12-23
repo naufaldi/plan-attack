@@ -2,7 +2,7 @@
 
 How the first playable works. It implements the [product requirements](prd.md) in the order set by the [implementation plan](implementation-plan.md). Nothing here has been built or measured.
 
-Both specs are [the agreement](prd.md#the-agreement). T1 to T18 are fixed, and so are values marked †. Values marked *tentative* are for playtests to tune. Changing anything fixed needs Naufaldi's agreement, plus a matching update to the spec and its issues.
+Both specs are [the agreement](prd.md#the-agreement). T1 to T19 are fixed, and so are values marked †. Values marked *tentative* are for playtests to tune. Changing anything fixed needs Naufaldi's agreement, plus a matching update to the spec and its issues.
 
 ## Stack
 
@@ -25,6 +25,8 @@ Both specs are [the agreement](prd.md#the-agreement). T1 to T18 are fixed, and s
 - Stretch mode `canvas_items`, aspect `expand`, [scale mode `integer`](https://docs.godotengine.org/en/stable/tutorials/rendering/multiple_resolutions.html), default texture filter *Nearest*. Sprites keep even pixels while the fighter can move in single screen pixels. Godot recommends `viewport` mode for pixel art, but that would move the fighter in steps of two to four screen pixels.
 - The 360×640 arena is centered in the visible area. Spawns, movement limits and removal use arena coordinates, so a tall phone shows more scenery and no extra warning.
 - Integer scaling can leave a black margin on unusual widths. Step 1 checks this on the real phone.
+- Draw HUD, button and map text with a smooth font at screen resolution, not on the pixel grid. Place it on whole screen pixels so its edges stay sharp.
+- HUD text keeps R36's contrast over whatever scrolls behind it. Give it a solid dark plate or outline instead of relying on dark scenery. The HUD never covers Deadbolt's clamps or drive.
 - Place the HUD inside [`get_display_safe_area()`](https://docs.godotengine.org/en/stable/classes/class_displayserver.html), converted from screen pixels to viewport units.
 - Phones narrower than 720 pixels, tablets and landscape are unsupported.
 
@@ -82,7 +84,7 @@ Pause is a flag allowed only in `LAUNCH`, `PLAYING` and `VICTORY`. While it is s
 - `Main` keeps the chosen fighter, starting with Latch, and `scrap_belt_revealed`, starting false. Entering `CLEAR` sets the flag.
 - Both live in memory and are never written to disk. If Android closes the app, both return to their starting values.
 - A new `Encounter` receives only the fighter. The flag changes what `CLEAR` and `MAP` draw, never the fight.
-- The fighter screen draws both guns from the same `Fighter` data the fight uses, so the preview can't disagree with the game. It plays no shot sounds.
+- The fighter screen draws both guns from the same `Fighter` data the fight uses, so the preview can't disagree with the game. It plays no shot sounds. [T10](#art-and-depth) says how it looks.
 
 ### Fight, owned by `Encounter`
 
@@ -164,7 +166,7 @@ Scout health is 3, not 4, on purpose. Latch needs two volleys either way, but on
 
 **Sentry.** Locks aim at the start of a 0.6 s flash, then fires one shot at 240 units/s. The shot has a 5-unit hit radius, so a center 13 units off its line is safe.
 
-**Lane stripe, shared by batteries and clamps.** Five 60-unit lanes are centered at x = 60, 120, 180, 240 and 300. A left strike uses lanes 1 to 3, a right strike 3 to 5. It takes the one nearest the fighter when the warning starts, then stays there. The warning lasts 60 ticks†, the strike 15. Deadbolt then rests 120 ticks†. A lone battery starts on the fighter's side and alternates.
+**Lane stripe, shared by batteries and clamps.** [T19](#lane-warnings) says how it is drawn. Five 60-unit lanes are centered at x = 60, 120, 180, 240 and 300. A left strike uses lanes 1 to 3, a right strike 3 to 5. It takes the one nearest the fighter when the warning starts, then stays there. The warning lasts 60 ticks†, the strike 15. Deadbolt then rests 120 ticks†. A lone battery starts on the fighter's side and alternates.
 
 **Deadbolt's parts.** Clamps are centered at (90, 100) and (270, 100), the drive at (180, 110). A stripe edge runs under each clamp, so stepping between x 82 and x 98 escapes the left clamp's stripes while every forward shot of either gun still lands. The right side mirrors it.
 
@@ -241,13 +243,44 @@ This budget is worked out from the spawn list and health table. Update it when t
 
 **T10.** Art never changes the rules.
 
-- Draw at one art pixel per unit. Don't rotate or scale sprites at runtime. Draw the frames instead.
+- Every sprite is original pixel art, drawn by hand in 2D. The game contains no 3D scene, model, camera or live light. Don't trace, import or generate art from another game or a reference video. Rendering sprites from an offline 3D model would need Naufaldi's agreement first.
+- Draw at one art pixel per unit. Don't rotate, flip or scale sprites at runtime. Draw the frames instead.
 - Back to front: stars, distant structures, rail and parked transports, ship shadows, stripes, enemies, explosions, friendly shots, the fighter, cells, enemy shots, HUD.
 - Background layers scroll at 0.1, 0.4 and 1.0 of rail speed (tentative) and never affect the rules.
 - Each fighter has five banking frames chosen from sideways speed, with separate lit-barrel art for each rank. Its shadow is the same silhouette at a fixed offset.
 - Tell the fighters apart by outline, not color. Latch is short with a forked nose. The Sweeper is blunt with two barrels set apart. Both show the same bright center, because the hit area is the same.
 - Approximate sizes in units: each fighter 56, scout 28, sentry 36, battery 40, skiff 48, cell 24, enemy shot 10, clamp 64×80, drive 72×56 (tentative).
 - Keep one shared palette of about 32 colors. Record every image, sound and font in `game/CREDITS.md` with its creator, source and license.
+
+Depth comes from four drawn cues, the same on every object:
+
+| Cue | Rule |
+| --- | --- |
+| Light | From the upper left. Top faces are lightest, and lower and right edges are darkest. A banked or mirrored part is lit again by hand, because a flipped sprite would move the light |
+| Thickness | Ships, clamps and rail parts show a dark side edge, 2 to 4 units wide (tentative), along the bottom and right when level |
+| Shadow | One flat dark tone with hard edges, falling down and to the right. It matches the frame being shown and appears only on the rail and transports, not on empty space. A bigger offset means higher up: scouts 6 right and 8 down, fighters 8 and 12, Deadbolt's hull 12 and 18 (tentative). A closed clamp's shadow touches the rail, because the clamp does |
+| Banking | Both wings get narrower as the craft leans, and the rising side shows its hull edge. Leaning left turns the top toward the light, so it gets lighter. Leaning right makes it darker. The bright center stays in the same place in all five frames |
+
+- Dither only large, dark scenery. Never dither ships, shots, cells or warnings. If it shimmers while scrolling on the phone, use flat tones.
+- Scenery stays darker and lower in contrast than anything the player has to read. Lit windows and rail coils are the exceptions, and they stay small.
+- **Fighter screen.** Show both craft at game size, using the level frame, rank 1 barrels, light and shadow from the fight, over a plain dark background. Each has its one line from R37 and no stat table. The selected craft has a lit gun core and a frame around it. The other one's lamps are out, but its outline still reads and its gun still fires in the preview. **Choose** is the one strong button.
+
+### Lane warnings
+
+**T19.** A lane warning shows where the strike lands and how much time is left, without color or sound. [Step 4b](implementation-plan.md#4b-join-the-rest) builds it in plain shapes, and step 9 only restyles it.
+
+| Part | What it shows | Drawing |
+| --- | --- | --- |
+| Outline | Where. Complete from the first tick | Light line with a dark outer edge, inside the exact 60-unit lane, from the gun to the bottom of the arena |
+| Hatching | Danger, not yet landed | Diagonal lines, 2 units wide and 12 apart (tentative), across the whole lane from the first tick. The scenery shows between them |
+| Fill | Time left | A flat mid-tone under the hatching. It grows from the gun toward the bottom, with a bright line along its leading edge. Full means the strike lands |
+| Strike | It hurts now | Hatching gone. The whole lane is solid and lighter than the fill for the strike's 15 ticks, then gone |
+
+- The fill's length is elapsed warning ticks divided by 60, read from `Encounter`. It never runs on its own timer or animation, so a pause freezes it. A canceled warning disappears on that tick.
+- Nothing in a warning blinks, pulses or slides except the fill's edge. The strike appears once and doesn't flicker (R30).
+- Hatching always means danger. The drive's gap marker is never hatched, because the gap is the safe place.
+- Stripes keep their place in the drawing order, so enemies, the fighter and enemy shots stay visible over them.
+- The fill grows downward (tentative). A thumb may hide its last stretch, so check that on the phone.
 
 ## Audio
 
@@ -309,7 +342,20 @@ godot --headless --path game --script res://test/run_tests.gd
 - **One flow test** loads the real `Main` scene and sends touch events and lifecycle notifications: choose, launch, lose, retry, clear, replay, map.
 - **Both fighters.** Tests about damage, aim, or beating a wave or boss run once per fighter. Tests about hull, pause and endings run with one, because those rules are shared.
 - **Screens** are inspected in the running game at 360×640 and 360×800.
+- **Readability captures** come from the running game at both sizes, in color and in grayscale. Look at them at phone size, not zoomed in. They pass when every row does.
 - **Phone checks** cover what tests can't: thumb feel, readability, sound, heat and frame rate.
+
+| Capture | Passes in grayscale when | From step |
+| --- | --- | --- |
+| Lane warning at ticks 15 and 45, with rank 3 fire crossing it | The lane's edges are clear, and someone shown both can say which strikes sooner | 4b |
+| The same lane during its strike | It can't be mistaken for a full warning | 4b |
+| Enemy shot and cell over the rail, a stripe and an explosion | The shot reads first and the cell looks hollow | 9 |
+| Drive wall with its gap marked | The gap reads as safe, not as another warning | 5 |
+| Each fighter, level and fully banked both ways, over the lightest and darkest scenery | Its outline and bright center stand out, and light and shadow keep their direction | 8, 9 |
+| Fighter screen with each craft selected | The outlines differ and the selected one is obvious | 6, again in 9 |
+| HUD over the lightest scenery, and with Deadbolt on screen | Text is sharp, meets 4.5:1 and covers no clamp or drive | 5, again in 9 |
+
+Outlines of enemy shots, cells, warnings and the fighter's bright center need at least 3:1 contrast with what is next to them. Either the light part or its dark edge can provide it. That matches [WCAG's level for graphics](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html). If one fails, darken the scenery before changing the threat. These checks prepare for A7. They don't replace asking someone new.
 
 **T18.** The opening check runs in a debug build of the real game, so nothing made for it is thrown away.
 
