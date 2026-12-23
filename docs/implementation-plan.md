@@ -1,6 +1,6 @@
 # Break Orbit: implementation plan
 
-Eleven steps from an empty project to a finished Stage 1. Build what the [product requirements](prd.md) ask for, the way the [technical requirements](trd.md) describe. Those two are [the agreement](prd.md#the-agreement). This page only sets order and proof. The [build guide](development-guide.md) has the hands-on advice for each part. The prototype in `game/` covers steps 1 through 6. The step 7 playtest still decides whether to proceed to final art and sound.
+Eleven steps from an empty project to a finished Stage 1. Build what the [product requirements](prd.md) ask for, the way the [technical requirements](trd.md) describe. Those two are [the agreement](prd.md#the-agreement). This page only sets order and proof. The [build guide](development-guide.md) has the hands-on advice for each part. The prototype in `game/` covers steps 1 through 6 and the step 6b expansion. The step 7 playtest still decides whether to proceed to final sound production beyond the prototype cues.
 
 Steps 1 to 6 use plain shapes. Step 4 starts with the first thirty seconds, so they can be tried before the later waves and the boss exist. Step 7 decides whether the whole fight is fun. Only then does anyone draw final art.
 
@@ -146,6 +146,22 @@ A change to the map or the first dodge needs someone new to judge it. The same p
 - A verifier separate from the builder accepts the evidence.
 - **Phone:** choose, lose, retry, clear, replay and return to the map in one sitting. Take a call mid-warning and press Back on every screen.
 
+### 6b. Expand Stage 1 variety and lore
+
+**Result:** Stage 1 offers four named route sectors, four enemy subtypes with an escort skiff, two gun modes per fighter, an unobtrusive boss progress strip, an optional Field Log and a clear epilogue. Covers R47 to R52 and T20 to T24. Stage 1 stays the only playable stage. **Needs:** 6. Art and sound work can overlap 8 to 10 once the style is approved.
+
+**Build:** sector data, boundaries and backdrops in `LaunchRail` and the views, subtype variants in the spawn list and `Encounter`, `Fighter` mode tables and the `Encounter` firing schedule, `Main` and `HUD` state for gun mode and the Field Log overlay, HUD progress strip, epilogue copy, original sprites and ordnance, and procedural cues for alternate modes and sector changes.
+
+**Proof:**
+- The spawn list keeps 46 enemies and the base counts of 35 scouts, 5 sentries, 4 batteries and 2 skiffs in every fighter, rank and mode. W1 to W3 and W4's first two pairs keep their old entries.
+- Pressure ceilings and warning spacing hold across W1 to W8 when nothing is destroyed, including twin-arc flashes and carriage warnings.
+- Each subtype behaves as T21 says. Twin-arc aim is symmetric, stays pointed down and matches its fired shots. Destroying a twin-arc sentry mid-flash fires neither shot. Destroying a carriage battery mid-warning cancels its stripe. The W7 escort pauses, drops a collectible cell and is gone before W8.
+- All four modes deal 10 DPS at rank 1 and 20 at rank 3. Diagonal volleys keep their 12-tick cycle in every mode. Scripted rank 1 and 3 boss fights win from both sides in all four modes. A rank 1 pilot that dodges only after warnings reaches 2:00 unharmed in all four.
+- `sector_index()` and `sector_entered` follow ticks 1200, 3900 and 6600. The debug boss route starts in Clamp Head. The progress strip stays clear of Deadbolt and cutouts at 360×640 and 360×800.
+- The flow test toggles a mode, opens the log from Log and a sector pin, switches tabs, closes with Close and Back, then launches. Map actions behind the log do nothing. Retry and Replay keep fighter and mode.
+- Clear shows the epilogue and Scrap Belt card. The log unlocks the Scrap Belt teaser until the app closes. A fresh start resets it.
+- Captures cover the map, Field Log tabs, sector backdrops, new subtypes, alternate mode patterns, progress strip, clear and post-clear reveal at both viewports in color and grayscale.
+
 ### 7. Decide whether it is fun
 
 **Result:** a written go or no-go, based on people playing. Covers A11 to A14. **Needs:** 6.
@@ -198,7 +214,7 @@ These are the open questions about two fighters and the new enemy schedule. The 
 
 **Result:** all of Launch Rail in the approved style, with the convoy story readable on mute. Covers R22, R24 to R30, the look of R37, R38, R40 and R45, and A16.
 
-**Build:** the Rail Sweeper's banking and gun states, fighter screen, orbital map, sentry, battery, Deadbolt with tilt and drive plates, rail, transports with dimming windows, larger explosions, convoy sequence carrying the unchosen craft, HUD and result screens. **Needs:** 8.
+**Build:** the Rail Sweeper's banking and gun states, fighter screen, orbital map, sentry, battery, Deadbolt with tilt and drive plates, rail, transports with dimming windows, larger explosions, convoy sequence carrying the unchosen craft, HUD and result screens. Add the four sector backdrops, new subtype sprites, alternate gun ordnance and Field Log art from step 6b. **Needs:** 8.
 
 **Proof**
 - Before and after captures of the fighter screen, the map before and after the reveal, every wave, both boss phases, loss and clear.
@@ -211,7 +227,7 @@ These are the open questions about two fighters and the new enemy schedule. The 
 
 **Result:** ranks, warnings and endings can be heard, and nothing depends on hearing them. Covers R31 to R33 and T11.
 
-**Build:** the PRD's sound list, stage and boss tracks, two buses. **Needs:** 8.
+**Build:** the PRD's sound list, stage and boss tracks, two buses. Add the mode shot cues and sector chime from step 6b. **Needs:** 8.
 
 **Proof**
 - **Phone:** the sentry and stripe warnings are audible over either fighter's rank 3 fire on the speaker. Pause silences everything. Unplugging headphones and playing another app's music don't break the run.

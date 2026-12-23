@@ -1,6 +1,6 @@
 # Break Orbit: build Launch Rail
 
-Build [Stage 1](break-orbit.md) through Deadbolt and stop. A player should choose one of two fighters, start with its basic gun, notice a stronger shot after collecting a cell, fight through tougher waves and free the convoy. Someone who misses both cells should still have a fair shot at the same ending, in either fighter.
+Build [Stage 1](break-orbit.md) through Deadbolt and stop. A player should choose one of two fighters and one of its two gun modes, start at rank 1, notice a stronger shot after collecting a cell, fight through four route sectors with new enemy subtypes and free the convoy. Someone who misses both cells should still have a fair shot at the same ending, in any fighter and mode.
 
 Use the [product requirements](prd.md) and [technical requirements](trd.md) for the rules and wave schedule. [They win](prd.md#the-agreement) where this guide differs. The values below are examples, not measured results. Current starting values are in [one table](trd.md#starting-values), and the [implementation plan](implementation-plan.md) sets the build order and proof.
 
@@ -13,16 +13,16 @@ tools\godot.cmd --headless --path game --import
 tools\godot.cmd --path game
 ```
 
-Pick a fighter, press **Choose**, then **Launch**. Drag with one finger or the left mouse button on Windows. The gun fires automatically. A new touch starts a new drag without moving the ship. Use **Pause** and **Resume** to stop and continue.
+Pick a fighter and its gun mode with the mode pill, press **Choose**, then **Launch**. On the map, **Log** or a sector pin opens the optional Field Log. Drag with one finger or the left mouse button on Windows. The gun fires automatically. A new touch starts a new drag without moving the ship. Use **Pause** and **Resume** to stop and continue.
 
 For a short debug session, run one of these instead of the second command.
 
 ```powershell
-tools\godot.cmd --path game -- --opening --fighter=sweeper
-tools\godot.cmd --path game -- --boss --fighter=latch --rank=3
+tools\godot.cmd --path game -- --opening --fighter=sweeper --mode=alt
+tools\godot.cmd --path game -- --boss --fighter=latch --rank=3 --mode=alt
 ```
 
-**F4** runs the 34-second opening. **F3** starts Deadbolt. **F1** switches the debug fighter, and **F2** cycles the boss rank. The opening always starts at rank 1. The debug console reports how many forward volleys hit Deadbolt with the Sweeper and how many landed both banks.
+**F4** runs the 34-second opening. **F3** starts Deadbolt. **F1** switches the debug fighter, and **F2** cycles the boss rank. Add `--mode=alt` for the alternate gun mode. The opening always starts at rank 1. The debug console reports how many forward volleys hit Deadbolt with the Sweeper and how many landed both banks.
 
 To build the offline Android APK, create the output folder and export with the project wrapper.
 
@@ -63,13 +63,13 @@ Start with one skiff and no hostile fire. Destroying the skiff releases one cell
 
 | Rank | Fire on each cycle | Show the change |
 | --- | --- | --- |
-| 1 | Latch: one forward shot. Sweeper: two parallel shots at half damage each | Light the nose, or both rail barrels. |
-| 2 | Keep the forward fire and add two weaker diagonal shots | Light the side barrels. Place scouts where the diagonals will hit. |
-| 3 | Keep both diagonals and double the forward fire: two shots for Latch, a pair from each Sweeper barrel | Light the extra barrels. Place a wide target where all the forward shots land. |
+| 1 | Spear: one 2-damage shot every 12 ticks. Slug: one 3-damage shot every 18 ticks. Twin: two 1-damage shots every 12 ticks. Rapid: one 1-damage shot every 6 ticks, alternating sides | Light the active barrels, or both rail barrels. |
+| 2 | Keep the forward fire and add two weaker diagonal shots on the shared 12-tick side cycle | Light the side barrels. Place scouts where the diagonals will hit. |
+| 3 | Keep both diagonals and double the selected mode's forward fire: Spear two heavy shots, Slug two 3-damage shots, Twin a pair per bank, Rapid two-shot banks alternating sides | Light the extra barrels. Place a wide target where all the forward shots land. |
 
-Keep each pattern in data, not in separate ship code. Show a small spark for every shot that lands, so a Sweeper pilot can see when only one barrel is hitting.
+Keep each mode's pattern in the `Fighter` resource, not in separate ship code. Share the forward/data helpers between the fighter-screen preview and `Encounter` so the preview can't drift from the fight. Show a small spark for every shot that lands, so a Sweeper pilot can see when only one barrel is hitting. Keep diagonal volleys on the 12-tick clock in every mode even when forward fire runs at 6 or 18 ticks. Track Rapid's side parity on the encounter, not the view.
 
-Update the gun number and sound on collection. Keep the stage number at 1. Add the second skiff and try collecting neither cell, only the second, then both. Expect ranks 1, 2 and 3 respectively. Take a hit and confirm the pattern stays the same. Repeat with the other fighter.
+Update the gun number and sound on collection. Keep the stage number at 1. Add the second skiff and try collecting neither cell, only the second, then both. Expect ranks 1, 2 and 3 respectively. Take a hit and confirm the pattern stays the same. Repeat with the other fighter and both modes. Try a cell pickup on a Rapid volley boundary and confirm the next volley is clean.
 
 ## 5. Join the waves
 
@@ -78,6 +78,8 @@ Use the [spawn list](trd.md#spawn-list), not the summary in the design. Keep eve
 Check the second drop with both basic guns. If the skiff leaves before a pilot who lines up immediately can destroy it, slow it down. If the cell lands in an unavoidable strike, offset the warning. Keep the same spawns for every rank.
 
 At 1:50, stop spawning, remove wave enemies, bullets and cells, and cancel pending attacks. Spend ten seconds showing the clamps and harmless warnings. Start the fight at 2:00 with the player's current hull and gun.
+
+Add the four subtypes as variants on the existing base kinds so counts and T16 ceilings stay in one budget. Keep the W1 to W3 entries and W4's first two pairs unchanged. Twin-arc sentries store two aim directions at flash start, draw both lines through the flash and fire those same stored directions. Clamp the base angle before spreading it so the pair stays symmetric and points down at lane edges. Carriage batteries lock their x on the warning tick, hold still through warning and strike, then glide on. Give the W7 escort skiff a short pause that still leaves time to break it, collect the cell and clear the screen before 1:38. Put sector boundaries and names in `LaunchRail`, not in the view. Emit a `sector_entered` event only on the boundary ticks and have `sfx.gd` play the chime from that event.
 
 ### Check the opening early
 
@@ -113,12 +115,13 @@ Tune health with rank 1 first, in both fighters. Count how many forward shots la
 
 Resolve damage together at the end of each simulation tick. Check for a destroyed drive before checking for zero hull so a simultaneous finish awards the clear. Trigger only one ending.
 
-- **Before launch:** Show both fighters firing, then the map with its picture of the blocked rail, the briefing and one launchable stop. Back returns to the fighters.
-- **Win:** Stop attacks, remove shots, release the second clamp and light the rails. Let the transport pass before showing **Stage 1 clear**, the Scrap Belt reveal, **Replay** and **Map**.
+- **Before launch:** Show both fighters firing in their selected modes, then the map with its four-sector picture, the briefing, **Launch**, **Back**, **Log** and sector pins. The optional log opens over the map on Route, Craft or Threats. A sector pin opens Route on that sector. Close and Back return to the map, and the log never lets a tap through to Launch or Back behind it. Back on the plain map returns to the fighters.
+- **During flight:** Keep the four-sector backdrop changes and HUD progress strip driven by encounter state. The strip fills over 0:00 to 1:50 and lights the lock pip at 2:00.
+- **Win:** Stop attacks, remove shots, release the second clamp and light the rails. Let the transport pass before showing **Stage 1 clear**, the two-line epilogue, the Scrap Belt reveal, **Replay** and **Map**. Unlock the Scrap Belt teaser in the log until the app closes.
 - **Loss:** Freeze the final hit and show **Retry** and **Map**.
-- **Either restart:** Discard the old encounter, including pending timers and touches. Restore the parked convoy, both clamps, closed drive, two future drops, three hull points and rank 1. Keep the chosen fighter. Start the first wave immediately.
+- **Either restart:** Discard the old encounter, including pending timers and touches. Restore the parked convoy, both clamps, closed drive, two future drops, three hull points and rank 1. Keep the chosen fighter and its gun mode. Reset Rapid parity and close the log overlay. Start the first wave immediately.
 
-Lose after collecting both cells, retry, win and replay. Look for stale bullets, missing drops or a rail that lights too soon. Interrupt a lane warning and check that it resumes with the same time left.
+Lose after collecting both cells, retry, win and replay. Look for stale bullets, missing drops or a rail that lights too soon. Interrupt a lane warning and check that it resumes with the same time left. Check the mode pill keeps each craft's choice and that Retry and Replay start the same craft and mode. Open every log tab from both Log and a sector pin, then confirm Launch still works after Close and Back. Check a fresh app start clears the log overlay, mode memory and Scrap Belt teaser.
 
 ## 8. Hand over the phone
 

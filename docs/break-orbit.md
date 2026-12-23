@@ -1,35 +1,71 @@
 # Break Orbit
 
-A stalled evacuation fleet has two small craft and one working gun. You choose which craft carries it, then drop away from the last lit transport. By the time you reach the front of the convoy, that gun can be firing across three lanes. Ahead, a siege ship has bolted itself to the launch rail. Punch through its armor and watch the transports race past you into orbit.
+A stalled evacuation fleet has two small craft and one working gun. You choose which craft carries it and how its gun fires, then drop away from the last lit transport. By the time you reach the front of the convoy, that gun can be firing across three lanes. Ahead, a siege ship has bolted itself to the launch rail. Punch through its armor and watch the transports race past you into orbit.
 
-**First playable:** Choose a fighter, pick *Launch Rail* on the orbital map, and fly one portrait stage from takeoff through the first boss. Aim for a three-minute clear. The [product requirements](prd.md) turn this proposal into rules to build against, the [technical requirements](trd.md) say how they work, and the [implementation plan](implementation-plan.md) sets the order. Where this page differs from those requirements, [they win](prd.md#the-agreement). The [build guide](development-guide.md) has hands-on advice. Nothing has been built or playtested yet.
+**First playable:** Choose a fighter and gun mode, pick *Launch Rail* on the orbital map, and fly one portrait stage from takeoff through the first boss. The map shows four route sectors and an optional Field Log. Aim for a three-minute clear. The [product requirements](prd.md) turn this proposal into rules to build against, the [technical requirements](trd.md) say how they work, and the [implementation plan](implementation-plan.md) sets the order. Where this page differs from those requirements, [they win](prd.md#the-agreement). The [build guide](development-guide.md) has hands-on advice. The playable prototype is built. Playtests are still pending.
 
 ## What levels up?
 
 | Progress | How it changes | What survives a retry |
 | --- | --- | --- |
-| Stage | Destroy the boss to clear the stage. In a future campaign, each first clear unlocks the next numbered stage. | Future stage unlocks stay open. The prototype only offers Stage 1 and shows Stage 2 as unavailable until the app closes. |
-| Weapon | Fly over a dropped power cell to raise the gun one rank, up to rank 3. | Nothing. Every launch starts at rank 1, including replays and future stage starts. |
-| Opposition | As the scenery scrolls, formations get denser and familiar attacks overlap. | The same waves return in the same order, regardless of gun rank. |
+| Stage | Destroy the boss to clear the stage. In a future campaign, each first clear unlocks the next numbered stage. | Future stage unlocks stay open. The prototype only offers Stage 1 and shows Stage 2 (Scrap Belt) as unavailable until the app closes. |
+| Weapon | Pick one of two gun modes on the fighter screen. Fly over a dropped power cell to raise the gun one rank, up to rank 3. | Nothing. Every launch starts at rank 1, including replays and future stage starts. |
+| Opposition | Four route sectors and later waves add new subtypes: weaving scouts, armored bulwarks, twin-arc sentries and sliding carriage batteries. Familiar attacks overlap inside the same pressure ceiling. | The same waves return in the same order, regardless of gun rank or mode. |
 
 No XP, shop or equipment screen. You can see the difference a pickup makes on the next shot. Miss both cells and you can still beat the boss.
 
 ## Stage 1: Launch Rail
 
-### The map
+### The route and map
 
-The map is a picture of the problem. Lit transports wait at the bottom, the rail climbs away from them, and Deadbolt is clamped across it with the coils dark in its grip. It points the way the player will fly, so when it fills the screen at the end of the approach, the player already knows what it is. How to beat the ship stays a surprise.
+Launch Rail climbs through four named sectors toward Deadbolt. The map is a picture of the problem and the journey: lit transports wait at the bottom in Berth Yard, the rail runs past Capacitor Spine and Lockdown Gate, and Deadbolt is clamped across Clamp Head with the coils dark in its grip. It points the way the player will fly, so when the sector scenery reaches Deadbolt at the end of the approach, the player already knows what it is. How to beat the ship stays a surprise.
+
+Sector arrival times are 0:00 Berth Yard, 0:20 Capacitor Spine, 1:05 Lockdown Gate and 1:50 Clamp Head, with Deadbolt active at 2:00. The map shows a subtle `~2:00` approach note. During flight a slim four-segment progress strip in the HUD status band shows the ship moving toward a Deadbolt lock pip, which lights at 2:00. There are no countdown digits.
+
+The map stays one tap to launch. The optional **Log** button and four tappable sector pins open the Field Log without slowing a fast launch. After a clear, Scrap Belt appears on the clear screen and map as the next destination, not available yet.
+
+### Field Log
+
+The Field Log lives only on the orbital map. It has three tabs and never opens during flight.
+
+| Tab | What it tells you |
+| --- | --- |
+| Route | The four sectors with their arrival times and short notes on what waits there. A sector pin opens this tab with that sector selected. |
+| Craft | Pilot Iri Vale, the single Mk-IV Gun Core, the craft left docked, and what each gun mode does. |
+| Threats | Short dossiers for each enemy role and subtype. |
+
+Route notes:
+- `0:00 · BERTH YARD`: Ark Sable-4 and three sister transports sit moored dark. Harbor cranes froze mid-lift when Directive 4 locked the track.
+- `0:20 · CAPACITOR SPINE`: Exposed relay coils feed the launch rail. Supply skiffs siphon civilian charge here to arm the upper batteries.
+- `1:05 · LOCKDOWN GATE`: Armored rail baffles and mobile carriage batteries seal the approach. Every warning is automated. The grid never bargains.
+- `1:50 · CLAMP HEAD`: Deadbolt grips the terminus with twin hydraulic jaws. Beyond its clamps the rail coils run dark.
+
+Craft notes:
+- Pilot Iri Vale has one working Mk-IV Gun Core. The craft left behind stays docked dark under Ark Sable-4.
+- Latch: Harbor Escort #07. Built to stop boarders near transport hulls. Modes: Spear (steady heavy beam) or Slug (slow high-impact breech that breaks scouts in one hit).
+- Rail Sweeper: Maintenance Rig #14. Built to clear slag off the twin rails. Directive 4 fires on it anyway. Modes: Twin (paired parallel rails) or Rapid (alternating high-cadence stream).
+
+Threat notes:
+- Scout and Weaver: Unarmed spotter drones that crowd firing lanes. Weavers bank across two rails to break target lock.
+- Bulwark: Heavy unarmed salvage barge repurposed as a moving shield ahead of defense guns.
+- Sentry and Twin-Arc: Automated pickets. Standard models lock one line. Twin-Arc turrets split a narrow V-spread around your last fix.
+- Battery and Carriage: Rail dischargers under Deadbolt's relay. Carriage units slide along the gantry between strikes, locking down before discharge.
+- Skiff and Deadbolt: Skiffs haul stolen coil charge. Break them for power cells. Deadbolt is the unmanned siege clamp sealing Rail 01.
+
+After the first clear, Route adds: `NEXT · SCRAP BELT (LOCKED)`: Drifting salvage corridor beyond Rail 01. Automated sorting ship Shear holds the relay logs that triggered Directive 4.
 
 ### One gun, two craft
 
 Pilot Iri Vale has one working gun core and two hulls to bolt it into. The one she leaves behind hangs dark under the lead transport and goes wherever the fleet goes.
 
-| Craft | What it was built for | How it fires | How it feels |
+| Craft | What it was built for | Modes | How it feels |
 | --- | --- | --- | --- |
-| *Latch*, a short, fork-nosed escort | Stopping one attacker near a transport | One heavy shot, dead ahead | Follow a target and finish it. It can silence a sentry before it flashes |
-| *Rail Sweeper*, a blunt maintenance craft | Clearing debris off the twin rails | Two light shots, one for each rail | Hold a position and let scouts cross both lines. Center it to land both on something big |
+| *Latch*, a short, fork-nosed escort | Stopping one attacker near a transport | **Spear:** one heavy shot every 12 ticks. **Slug:** one 3-damage shot every 18 ticks, two barrels at rank 3 | Spear follows a target and finishes it. Slug trades speed for one-hit scout kills and heavier hits |
+| *Rail Sweeper*, a blunt maintenance craft | Clearing debris off the twin rails | **Twin:** two light shots, one for each rail, every 12 ticks. **Rapid:** one 1-damage shot every 6 ticks, alternating sides | Twin holds a position and lets scouts cross both lines. Rapid paints a steady stream side to side |
 
-Handling, hull, hit area and upgrades are identical, so nobody picks a hidden easy mode. Latch comes preselected, and both guns fire on the selection screen.
+Handling, hull, hit area and upgrades are identical, and every mode has the same forward damage a second: 10 at rank 1 and 20 at rank 3. Latch comes preselected with Spear, and both guns fire on the selection screen in the chosen mode. The mode pill sits under the selected craft. The choice is remembered per craft and stays on Retry and Replay.
+
+Every mode shares the same rank 2 side shots on a 12-tick cycle and doubles forward fire at rank 3.
 
 The story explains the difference and the enemies. The network shoots at its own maintenance craft because the rule makes no exceptions. Batteries are the rail's old debris dischargers, turned on people. Skiffs feed them charge, so every cell is stolen power.
 
@@ -37,11 +73,11 @@ The story explains the difference and the enemies. The network shoots at its own
 
 The orbital defense network has mistaken the evacuation for a hostile launch. Its unmanned siege ship, *Deadbolt*, clamps the rail shut. Iri's orders are to open the route before the fleet runs out of air. The oxygen shortage drives the story, not a countdown.
 
-Start above the parked transports. Follow the twin rails past rows of lit launch coils. The lights go dark where Deadbolt grips the track. Keep the rails behind the action so the player can follow them without mistaking them for barriers.
+Start above the parked transports in Berth Yard. Follow the twin rails past the capacitor coils of Capacitor Spine and the armored baffles of Lockdown Gate. The lights go dark where Deadbolt grips Clamp Head. Keep the rails behind the action so the player can follow them without mistaking them for barriers. Docked transports pass in the first sectors, their windows dimmer as the air runs low.
 
 **Flight.** Drag anywhere to move freely by the distance dragged. Lift to stay put and keep firing. Touch down again without snapping to the finger. Only the bright center of the ship takes damage. Start with three hull points. A hit costs one point and grants one second of immunity without reducing gun rank. Pause on interruption and wait for a deliberate resume.
 
-**Firepower.** The gun fires straight up automatically. At rank 2 both craft add two weak diagonal shots that catch flanking scouts. At rank 3 the forward fire doubles: Latch gains a second heavy barrel, and each Sweeper barrel becomes a pair. Keep the side shots. Light each new barrel and change the firing sound. Show `GUN 1`, `GUN 2` or `GUN 3` separately from `STAGE 1`.
+**Firepower.** The gun fires straight up automatically in the selected mode. At rank 2 every mode adds two weak diagonal shots that catch flanking scouts. At rank 3 the forward fire doubles for that mode: Latch Spear gains a second heavy barrel, Latch Slug fires two 3-damage barrels, Sweeper Twin pairs each bank and Sweeper Rapid fires two-shot banks on alternating sides. Keep the side shots. Light each new barrel and change the firing sound. Show `GUN 1`, `GUN 2` or `GUN 3` separately from `STAGE 1`.
 
 **Pickups.** Two marked supply skiffs each drop one hollow, spinning cell when destroyed. It drifts straight down and disappears offscreen. Fly through it to collect. A missed skiff or cell costs only that opportunity. The second drop still works if you missed the first. Never put a required key in a pickup.
 
@@ -50,12 +86,12 @@ Start above the parked transports. Follow the twin rails past rows of lit launch
 | Elapsed | Encounter | Decision |
 | --- | --- | --- |
 | 0:00–0:20 | Scouts cross from both sides while a sentry settles above them, flashes, locks onto your position and fires one slow shot. A second sentry then covers a column of scouts. | Chase the scouts or silence the sentry. Next, bait its shot away and swing back. |
-| 0:20–0:50 | The first skiff flies between the rails. Give its cell a quiet stretch, then bring scouts down both flanks from 0:30, while the new gun is still fresh. | Collect the cell and see the new side shots catch a scout. |
-| 0:50–1:20 | A rail battery stripes one vertical lane for a second before striking. Alternate sides between strikes. | Leave the stripe, then move back over the battery to silence it. |
-| 1:20–1:50 | A sentry covers the second skiff along the right rail. Crossing scouts screen a battery. | Bait the aimed shot away from the drop or let the cell go. Then choose which gun to silence first. |
+| 0:20–0:50 | The first skiff flies between the rails. Give its cell a quiet stretch, then bring scouts down both flanks from 0:30. From 0:38 a twin-arc sentry adds a pair of locked lines and weaving scouts arrive in pairs. | Collect the cell and see the new side shots catch a scout. Dodge both lines after the flash. |
+| 0:50–1:20 | A battery stripes one vertical lane while a slow bulwark screens a lane and a weaving scout follows. At 1:05 a second battery, now a carriage battery, slides along the rail between strikes while the left battery takes turns and weaving scouts cross. | Leave the stripe, break or shoot around the bulwark, and catch the carriage battery while it is locked in place. |
+| 1:20–1:50 | A twin-arc sentry covers the second skiff as it pauses mid-rail. A bulwark arrives ahead of scouts and a weaving scout. At 1:38 a carriage battery, a twin-arc sentry, a bulwark, scouts and weavers share the screen under the same ceilings. | Bait the twin-arc shots away from the paused skiff or let the cell go. Then choose which threat to silence first. |
 | 1:50–2:00 | End the waves, clear remaining hazards and pickups, and show both clamps closing. Preview the stripes harmlessly. | Pick a clamp to attack first. |
 
-The approach holds 46 enemies: 35 scouts, five sentries, four batteries and two skiffs. No more than six share the screen, and only one warns at a time. Scouts never shoot. They fly between you and the guns and soak up your fire. Counts, damage and timing are in the [technical requirements](trd.md#enemy-behavior).
+The approach holds 46 enemies: 35 scouts (22 scouts, 10 weave scouts, 3 bulwarks), five sentries (2 standard, 3 twin-arc), four batteries (2 standard, 2 carriage batteries) and two skiffs (1 standard, 1 escort skiff). No more than six share the screen, two are armed, and only one warns at a time with at least a quarter second between warnings. Scouts and their variants never shoot. They fly between you and the guns and soak up your fire. Counts, damage and timing are in the [technical requirements](trd.md#enemy-behavior).
 
 ### Boss: Deadbolt
 
@@ -64,7 +100,12 @@ The approach holds 46 enemies: 35 scouts, five sentries, four batteries and two 
 
 Aim for about 30 seconds per phase on a typical run. Damage alone advances the fight. The third hit ends the attempt unless the drive breaks on the same tick, in which case the clear wins.
 
-On victory, clear the bullets. The remaining clamp springs loose. Light the coils in sequence from the bottom of the screen and send the lead transport past you with the other craft still aboard. Show **Stage 1 clear**, then reveal Scrap Belt on the map as the next destination, not available yet. Offer **Replay** and **Map**. On defeat, hold the last hit on screen and offer **Retry**. Retry and Replay keep the same craft and restart at the first wave with three hull points and rank 1. Choose the other craft from the map.
+On victory, clear the bullets. The remaining clamp springs loose. Light the coils in sequence from the bottom of the screen and send the lead transport past you with the other craft still aboard. Show **Stage 1 clear**, then the two-line epilogue dispatch:
+
+- `RAIL 01 OPEN. ARK SABLE-4 CLEARS ORBIT.`
+- `BLACK-BOX PING IN SCRAP BELT. DIRECTIVE 4 SOURCE UNRESOLVED.`
+
+Then reveal Scrap Belt on the clear screen and map as the next destination, not available yet, and unlock its Field Log teaser. Offer **Replay** and **Map**. On defeat, hold the last hit on screen and offer **Retry**. Retry and Replay keep the same craft and gun mode, and restart at the first wave with three hull points and rank 1. Choose the other craft from the map.
 
 ## Where the campaign could go
 
@@ -72,7 +113,7 @@ Stop the prototype at the launch. These stages explain what a clear would mean i
 
 | Stage | What changes | Boss and payoff |
 | --- | --- | --- |
-| 2. Scrap Belt | The lead transport draws fire from salvage drones. Weave between drifting hulls while sentries aim through the gaps. | Break the sorting ship *Shear* to open a path through the wreckage. Its recorder identifies the source of the false alert. |
+| 2. Scrap Belt | Drifting salvage corridor beyond Rail 01. Weave between drifting hulls while salvage drones and sentries aim through the gaps. | Break the sorting ship *Shear* to open a path through the wreckage. Its recorder holds the relay logs that triggered Directive 4. |
 | 3. Relay Crown | Climb the orbital antenna ring. Staggered pulses force a choice between following a safe gap and crossing for a cell. | Destroy the rotating transmitters on *Choirmaster*. The defense fleet stands down and the convoy leaves under escort. |
 
 ## Reference notes
