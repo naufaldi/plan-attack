@@ -16,6 +16,10 @@ No XP, shop or equipment screen. You can see the difference a pickup makes on th
 
 ## Stage 1: Launch Rail
 
+### The map
+
+The map is a picture of the problem. Lit transports wait at the bottom, the rail climbs away from them, and Deadbolt is clamped across it with the coils dark in its grip. It points the way the player will fly, so when it fills the screen at the end of the approach, the player already knows what it is. How to beat the ship stays a surprise.
+
 ### One gun, two craft
 
 Pilot Iri Vale has one working gun core and two hulls to bolt it into. The one she leaves behind hangs dark under the lead transport and goes wherever the fleet goes.
@@ -46,7 +50,7 @@ Start above the parked transports. Follow the twin rails past rows of lit launch
 | Elapsed | Encounter | Decision |
 | --- | --- | --- |
 | 0:00–0:20 | Scouts cross from both sides while a sentry settles above them, flashes, locks onto your position and fires one slow shot. A second sentry then covers a column of scouts. | Chase the scouts or silence the sentry. Next, bait its shot away and swing back. |
-| 0:20–0:50 | The first skiff flies between the rails. Give its cell a quiet stretch, then bring scouts down both flanks. | Collect the cell and see the new side shots catch a scout. |
+| 0:20–0:50 | The first skiff flies between the rails. Give its cell a quiet stretch, then bring scouts down both flanks from 0:30, while the new gun is still fresh. | Collect the cell and see the new side shots catch a scout. |
 | 0:50–1:20 | A rail battery stripes one vertical lane for a second before striking. Alternate sides between strikes. | Leave the stripe, then move back over the battery to silence it. |
 | 1:20–1:50 | A sentry covers the second skiff along the right rail. Crossing scouts screen a battery. | Bait the aimed shot away from the drop or let the cell go. Then choose which gun to silence first. |
 | 1:50–2:00 | End the waves, clear remaining hazards and pickups, and show both clamps closing. Preview the stripes harmlessly. | Pick a clamp to attack first. |

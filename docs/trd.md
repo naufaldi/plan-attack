@@ -2,7 +2,7 @@
 
 How the first playable works. It implements the [product requirements](prd.md) in the order set by the [implementation plan](implementation-plan.md). Nothing here has been built or measured.
 
-Both specs are [the agreement](prd.md#the-agreement). T1 to T17 are fixed, and so are values marked †. Values marked *tentative* are for playtests to tune. Changing anything fixed needs Naufaldi's agreement, plus a matching update to the spec and its issues.
+Both specs are [the agreement](prd.md#the-agreement). T1 to T18 are fixed, and so are values marked †. Values marked *tentative* are for playtests to tune. Changing anything fixed needs Naufaldi's agreement, plus a matching update to the spec and its issues.
 
 ## Stack
 
@@ -74,6 +74,7 @@ Pause is a flag allowed only in `LAUNCH`, `PLAYING` and `VICTORY`. While it is s
 
 - [`NOTIFICATION_APPLICATION_PAUSED` and `NOTIFICATION_APPLICATION_FOCUS_OUT`](https://docs.godotengine.org/en/stable/classes/class_node.html) set pause. They can both arrive, so setting it twice is harmless. Returning to the app never clears it. Only the Resume button does.
 - Turn off `quit_on_go_back`. Back pauses in a pausable state. On `MAP` it returns to `FIGHTER`. On `LOST` and `CLEAR` it goes to `MAP`. If already paused, or on `FIGHTER`, it leaves the app.
+- `Main` creates the encounter when Launch, Retry or Replay is tapped. During `LAUNCH` it isn't stepped, so the clock stays at 0:00.
 - Choose, Launch, Retry, Replay and Map act once. The state changes on the first tap, so a second tap finds nothing to do.
 
 **T15.** Two values outlive a run, and nothing else does.
@@ -120,6 +121,7 @@ A battery destroyed on the tick its strike lands doesn't undo that hit. The stri
 
 - `Main` remembers the index of the first finger down and ignores the rest. It adds up that finger's [`InputEventScreenDrag.relative`](https://docs.godotengine.org/en/stable/classes/class_inputeventscreendrag.html), which is already in viewport units, and passes the sum to the next `step`.
 - Lift, pause and any new encounter forget the finger and the unused drag. If a second finger is still down, it doesn't take over. The player touches again.
+- A thumb that lands during the launch drop steers from 0:00 without lifting, because its encounter already exists. Drag made before 0:00 is discarded. The touch that pressed Launch, Retry or Replay never steers.
 - A touch that starts on Pause never steers. Check this by position, because the button consumes an emulated mouse event and not the touch itself.
 - Drag gain is 1.0†, because R1 moves the fighter by the distance dragged. Start with no smoothing (tentative) and add some only if a thumb on a real phone shows a problem.
 - Turn on `agile_event_flushing` (Android). Leave physics interpolation off for the fighter, since it delays movement. Use it for other objects only if a 120 Hz phone shows shaking.
@@ -193,8 +195,8 @@ Times are when things enter. An enemy that isn't destroyed leaves at the time sh
 | --- | --- |
 | W1 | 0:00 two scouts cross, one from each side · 0:02.5 sentry x 230, flash 0:05, leaves 0:08.5 · 0:03.5 scout crosses from the right · 0:05 scout crosses from the left |
 | W2 | 0:09.5 sentry x 130, flash 0:12, leaves 0:15.5 · scouts drop 0:12.5 x 80, 0:13.3 x 110, 0:14.1 x 80 |
-| W3 | 0:20 skiff crosses from the left edge to the right at y 160, 40 units/s, gone by 0:30.2 · nothing else until 0:34 |
-| W4 | scout pairs drop at x 95 and 265 at 0:34, 0:36.5, 0:41.5, 0:45.5 · 0:38 sentry x 180, flash 0:40.5, leaves 0:46 |
+| W3 | 0:20 skiff crosses from the left edge to the right at y 160, 40 units/s, gone by 0:30.2 · nothing else until 0:30 |
+| W4 | scout pairs drop at x 95 and 265 at 0:30, 0:33, 0:41.5, 0:45.5 · 0:38 sentry x 180, flash 0:40.5, leaves 0:46 |
 | W5 | 0:52 battery x 300, warnings 0:54, 0:57, 1:00, 1:03, leaves 1:04.5 · scouts 0:55.5 drops x 90, 0:57 crosses from the right, 0:59.5 drops x 120, 1:01 crosses from the left |
 | W6 | 1:05 batteries x 60 and 300, leave 1:19.5 · left warnings 1:06, 1:11, 1:16 · right 1:08.5, 1:13.5 · scouts 1:06.5 drops x 180, 1:08.5 crosses from the left, 1:10.5 drops x 160, 1:12 crosses from the right, 1:14 drops x 200, 1:16 crosses from the left |
 | W7 | 1:20 sentry x 120, flashes 1:22.5, 1:26.5, leaves 1:30.5 · 1:21 skiff enters at the top, x 300, straight down at 85 units/s, gone by 1:29.1 · scouts 1:26 drops x 70, 1:29 crosses from the right, 1:31 drops x 110, 1:33 crosses from the left |
@@ -202,6 +204,11 @@ Times are when things enter. An enemy that isn't destroyed leaves at the time sh
 | W9 | 1:50 clear the arena · 1:53 clamps close · 1:55 left and 1:57 right harmless preview stripes |
 
 Total: 46 enemies. That is 35 scouts, 5 sentries, 4 batteries and 2 skiffs. Sentries hover at y 150 and batteries sit at y 130.
+
+**Two timings carry the opening.** Recheck both on paper before changing them.
+
+- **W2 shows how the guns differ.** Its scouts fall 30 units apart. A Rail Sweeper anywhere from x 84 to 106 hits all three without moving, and unless it sits within a unit or so of the middle it can sidestep the sentry's shot without leaving that range. Latch has to swing, because no single position reaches both columns. Bring the columns within 28 units and Latch can park too. Spread them past 52 and the Sweeper can't.
+- **W4's first pair shows the upgrade.** A pilot who starts firing at the skiff at about 0:21 to 0:22 from y 520 catches the cell at about 0:25. These scouts arrive five seconds later. Much later than that and the player has a new gun with nothing to shoot. From the starting position, the side shots reach both scouts at about 0:32 in either fighter.
 
 ## Enemy behavior
 
@@ -220,15 +227,15 @@ This budget is worked out from the spawn list and health table. Update it when t
 | --- | --- | --- | --- | --- | --- | --- |
 | W1 | 9 s | 4, 1, 0, 0 | 22 | 24% | 4 | 1 shot |
 | W2 | 11 s | 3, 1, 0, 0 | 19 | 17% | 4 | 1 shot |
-| W3 | 14 s | 0, 0, 0, 1 | 8 | 6% | 1 | None |
-| W4 | 18 s | 8, 1, 0, 0 | 34 | 19% | 4 | 1 shot |
+| W3 | 10 s | 0, 0, 0, 1 | 8 | 8% | 1 | None |
+| W4 | 22 s | 8, 1, 0, 0 | 34 | 15% | 4 | 1 shot |
 | W5 | 13 s | 4, 0, 1, 0 | 28 | 22% | 3 | 4 stripes |
 | W6 | 15 s | 6, 0, 2, 0 | 50 | 33% | 5 | 5 stripes |
 | W7 | 18 s | 4, 1, 0, 1 | 30 | 17% | 4 | 2 shots |
 | W8 | 12 s | 6, 1, 1, 0 | 44 | 37% | 6 | 3 stripes, 2 shots |
 | W1 to W8 | 110 s | 35, 5, 4, 2 | 235 | 21% | 6 | 12 stripes, 7 shots |
 
-"Share of rank 1 fire needed" is the wave's health divided by 10 damage a second over its length. If 60% of shots land, W8 takes 61% of the time available. The last two columns assume nothing is destroyed. Pressure peaks in W6 and W8, with rests in W3 and W9.
+"Share of rank 1 fire needed" is the wave's health divided by 10 damage a second over its length. If 60% of shots land, W8 takes 61% of the time available. The last two columns assume nothing is destroyed. An untouched W3 skiff is still leaving for the first 0.2 seconds of W4, and W4 is counted without it. Pressure peaks in W6 and W8, with rests in W3 and W9.
 
 ## Art and depth
 
@@ -269,6 +276,8 @@ This budget is worked out from the spawn list and health table. Update it when t
 | Two shots reach a target with 1 health left | One kill and one drop. Both shots are removed | 3 |
 | Sentry destroyed during its flash | It never fires. A shot already in the air continues | 4 |
 | Choose or Launch tapped twice | One screen change, one run | 6 |
+| Thumb lands during the launch drop and stays down | It steers from 0:00 with no jump | 6 |
+| Finger stays on Launch or Retry after the tap | It never steers. The player touches again | 4, 6 |
 | Changing fighter from the map after a run | The next launch uses the new fighter at rank 1. Scrap Belt stays as it was | 6 |
 | Two hits on one tick, or within a second | One hull point lost | 2 |
 | Drag far past an edge, then reverse | The fighter moves back at once | 2 |
@@ -301,5 +310,11 @@ godot --headless --path game --script res://test/run_tests.gd
 - **Both fighters.** Tests about damage, aim, or beating a wave or boss run once per fighter. Tests about hull, pause and endings run with one, because those rules are shared.
 - **Screens** are inspected in the running game at 360×640 and 360×800.
 - **Phone checks** cover what tests can't: thumb feel, readability, sound, heat and frame rate.
+
+**T18.** The opening check runs in a debug build of the real game, so nothing made for it is thrown away.
+
+- One debug shortcut starts at W1 with the fighter picked by the debug switch. At 0:34 it stops stepping, waits as long as `LOST` does, then shows **Retry**. Retry creates a new encounter, exactly as in the finished game.
+- It prints each event with its tick: first drag, sentry flash, hull hit, each enemy destroyed, cell collected, and Retry. That gives the observer times without a stopwatch.
+- The shortcut and the log are absent from release builds, like the other debug shortcuts.
 
 The repository has no CI. The command above is the gate until one exists.

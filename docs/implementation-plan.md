@@ -2,11 +2,11 @@
 
 Eleven steps from an empty project to a finished Stage 1. Build what the [product requirements](prd.md) ask for, the way the [technical requirements](trd.md) describe. Those two are [the agreement](prd.md#the-agreement). This page only sets order and proof. The [build guide](development-guide.md) has the hands-on advice for each part. Nothing has been built yet.
 
-Steps 1 to 6 use plain shapes. Step 7 decides whether the fight is fun. Only then does anyone draw final art.
+Steps 1 to 6 use plain shapes. Step 4 starts with the first thirty seconds, so they can be tried before the later waves and the boss exist. Step 7 decides whether the whole fight is fun. Only then does anyone draw final art.
 
 ```mermaid
 flowchart LR
-  S1[1 Phone] --> S2[2 Flight] --> S3[3 Cells] --> S4[4 Waves] --> S5[5 Deadbolt] --> S6[6 Endings] --> S7{7 Fun?}
+  S1[1 Phone] --> S2[2 Flight] --> S3[3 Cells] --> S4a[4a Opening] --> S4[4b Waves] --> S5[5 Deadbolt] --> S6[6 Endings] --> S7{7 Fun?}
   S7 --> S8[8 Ten seconds] --> S9[9 Art] --> S11[11 Handover]
   S8 --> S10[10 Sound] --> S11
 ```
@@ -22,6 +22,7 @@ Only steps 9 and 10 can run side by side. Before step 1, try the [paper flight](
 - An agent can build, test, capture and export. Checks marked **Phone** need a person's hand on a real device. Until they happen, report them as not verified.
 - Each issue cites the requirement IDs it delivers. Work that no ID covers is a scope change: get Naufaldi's agreement, then update the spec and the issue before building it.
 - If a check fails, fix that step before starting the next.
+- Someone can see the game for the first time only once. Keep a list of who has seen what. Nobody who saw the opening, a build or a video of the game counts as a new player in step 7.
 - Tune only tentative values, in this order: warning clarity, escape room, timing, speed, health. Change one value per test round.
 
 ## Part one: is it fun?
@@ -67,13 +68,45 @@ Only steps 9 and 10 can run side by side. Before step 1, try the [paper flight](
 
 ### 4. Join the nine waves
 
+Build this in two parts. The opening needs only scouts, one sentry at a time and the skiff from step 3, so it is the earliest point where a new player's reaction tells us something useful.
+
+#### 4a. Fly the opening
+
+**Result:** the first thirty seconds can be played and retried on their own in plain shapes, in either fighter. Covers R43, R46, T18, A15 and a sketch of R45.
+
+**Build:** W1 to W3 and the first two scout pairs of W4, scouts, the sentry, the scrolling rail, and the debug opening build with its Retry. Add one still map picture in grayscale shapes at 360×640, with no text. It isn't the map screen, which comes in step 6. **Needs:** 3.
+
+**Proof**
+- W1 shows crossing scouts and a sentry together. A sentry destroyed before or during its flash never fires.
+- Parked at x 95, y 520 through W2 with hits ignored, the Sweeper destroys all three scouts and Latch destroys none.
+- A rank 2 fighter parked at the starting position destroys both scouts of W4's first pair with its side shots before 0:34, in either fighter.
+- Retry at 0:34 starts at W1 with the same fighter, hull 3, rank 1, the skiff due and nothing left over. The finger that tapped Retry doesn't steer.
+- The map sketch shows the convoy, the broken rail and Deadbolt without any text.
+- Notes from the early check below, or a list of what it would have shown, marked not verified.
+
+**Recommended early check.** Before starting on Deadbolt, let up to three new people try the opening, using the [opening script](development-guide.md#check-the-opening-early). It is cheap now and expensive after the boss is built. It isn't a gate. If nobody is available, record each question below as not verified and carry on with step 4b. Step 7 still asks five new players about the whole stage.
+
+The opening can't be lost and ends on a single button. Someone who puts the phone down has told us something. Someone who taps Retry hasn't proved they'd come back. If a check does turn up a problem, change one thing from this table.
+
+| Watch for | Encouraging sign | If not, change this first | Then this |
+| --- | --- | --- | --- |
+| Do they know what the map is about? | Most say people are stuck and a ship is in the way | Make the break in the rail bigger and darken everything else | Move the convoy closer to the rail. Don't add words |
+| Can they steer? | Everyone moves on purpose before the first shot lands, at about 0:07 | Check for lost touches (T8) | Bring Naufaldi a drag hint. It is new screen text, so it's a scope change |
+| Do they learn the flash? | Most avoid or silence the W2 sentry and say the flash is the warning. If someone destroyed both sentries before they flashed, judge their next run | Draw the locked aim as a line during the flash | Lengthen the flash to 0.8 s, then slow the shot |
+| Do the guns feel different? | Most describe it after flying both, without the words from the fighter screen | Make the trails and hit sparks clearer | Adjust W2's columns within [their limits](trd.md#spawn-list) |
+| Do they notice the upgrade? | Most say their gun changed and what caused it | Make the cell and the new barrels clearer | Slow the skiff, or bring W4's first pair closer to the pickup |
+| Do they lose interest? | Most start again before anyone speaks. Weak evidence, for the reason above | Ask why, then fix the reason. If they were bored, close the gap where they stopped steering. If they felt cheated, fix that warning | Shorten the opening's quiet moments. Don't reach for art |
+
+A change to the map or the first dodge needs someone new to judge it. The same people can judge changes to gun feel. An agent or Naufaldi playing it is useful, but it isn't a new player's reaction, so don't record it as one.
+
+#### 4b. Join the rest
+
 **Result:** the two-minute approach plays the same way every time and is fair with either basic gun. Covers R10 to R12, R41 to R43, T9 and T16.
 
-**Build:** the spawn list, scouts, sentries, batteries, lane stripes, the scrolling rail and the W9 calm. Build and try each wave alone first. **Needs:** 3.
+**Build:** the rest of the spawn list, batteries, lane stripes and the W9 calm, added to the opening from 4a. Build and try each wave alone first. **Needs:** 4a.
 
 **Proof**
 - Stepping through 1:50 produces the listed entries at the listed times, the same at rank 1 and rank 3 and in both fighters.
-- W1 shows crossing scouts and a sentry together. A sentry destroyed before or during its flash never fires.
 - At no tick are more than six enemies or two armed enemies present, and no two warnings overlap, when nothing is destroyed.
 - A battery destroyed mid-warning never strikes. A pause mid-warning resumes with the same ticks left.
 - At 1:50 no enemy, shot, cell or stripe remains, and the previews do no damage.
@@ -97,7 +130,7 @@ Only steps 9 and 10 can run side by side. Before step 1, try the [paper flight](
 
 ### 6. Connect the endings
 
-**Result:** a complete game loop, from choosing a fighter to seeing the next destination, with a clean restart. Covers R16 to R21, R23, R37, R38, R40, T5 and T15. This is the riskiest step, because old state can leak into a new run.
+**Result:** a complete game loop, from choosing a fighter to seeing the next destination, with a clean restart. Covers R16 to R21, R23, R37, R38, R40, R45, T5 and T15. This is the riskiest step, because old state can leak into a new run.
 
 **Build:** fighter screen with live previews, orbital map with the briefing, launch, loss hold, Retry, the convoy sequence, Stage 1 clear with the Scrap Belt reveal, Replay, Map, Back handling. **Needs:** 5.
 
@@ -106,6 +139,9 @@ Only steps 9 and 10 can run side by side. Before step 1, try the [paper flight](
 - From the clear screen, Map then Latch then Launch starts a rank 1 Latch run. Scrap Belt is still revealed and tapping it launches nothing.
 - A fresh start of the app shows Latch selected and Scrap Belt hidden.
 - Double taps on Launch, Retry and Replay start one run.
+- A thumb put down during the launch drop steers from 0:00 with no jump. A finger left on Launch doesn't.
+- Captures of the map in grayscale show the convoy, the broken rail and Deadbolt with the text covered. After a clear only the Scrap Belt marker is new.
+- Captures of the fighter screen show Latch landing one hit and the Sweeper landing two smaller ones on the same scout.
 - Pausing the convoy sequence and resuming still reaches Stage 1 clear.
 - A verifier separate from the builder accepts the evidence.
 - **Phone:** choose, lose, retry, clear, replay and return to the map in one sitting. Take a call mid-warning and press Back on every screen.
@@ -114,7 +150,7 @@ Only steps 9 and 10 can run side by side. Before step 1, try the [paper flight](
 
 **Result:** a written go or no-go, based on people playing. Covers A11 to A14. **Needs:** 6.
 
-**Do:** hand the phone to five new players, one at a time, using the [handover script](development-guide.md#8-hand-over-the-phone). Naufaldi runs this step. Don't explain the cells or the guns. Let each player choose a fighter, and note which. Record whether they retry or replay before you ask for anything. Then ask them to fly the other fighter.
+**Do:** hand the phone to five people who have never seen any of the game, one at a time, using the [handover script](development-guide.md#8-hand-over-the-phone). Naufaldi runs this step. Don't explain the cells or the guns. Let each player choose a fighter, and note which. Record whether they retry or replay before you ask for anything, and how far into the stage they were when they lost. If someone starts another run through the map instead, note it separately and don't count it for A11. Then ask them to fly the other fighter.
 
 | What happens | Next |
 | --- | --- |
@@ -137,6 +173,8 @@ These are the open questions about two fighters and the new enemy schedule. The 
 | Is the choice real? | When asked which they'd fly next, players don't all name the same one | Improve the preview before touching the guns. First picks don't count, because Latch is preselected |
 | Is W1 too much at once? | At most one of five loses hull in W1, and four describe two enemies | Delay the first flash, then slow the shot |
 | Do unarmed scouts matter? | Three of five shoot at them on purpose | Move their paths across the guns. Giving scouts an attack is a scope change |
+| Is two minutes of waves too long a road back to the boss? | At least half of the players who lose after 2:00 start another run | Fix what killed them, then tighten the quiet stretches in the waves. A checkpoint is a scope change to bring to Naufaldi |
+| Can players find the other fighter? | Anyone who asks to try it gets there through the map without help | Make the way back clearer on the map. A direct switch on the end screens is a scope change |
 | Do the new screens slow players down? | Most reach flight within 20 seconds of opening the app | Shorten the text and transitions |
 
 **Proof:** notes per player with fighter, pickups, first confusion, cause of defeat or clear time, and whether they played again. Also record a full clear at rank 1 and one with upgrades in each fighter. Save the tuned values in the project and update the TRD table to match.
@@ -158,12 +196,13 @@ These are the open questions about two fighters and the new enemy schedule. The 
 
 ### 9. Draw the rest
 
-**Result:** all of Launch Rail in the approved style, with the convoy story readable on mute. Covers R22, R24 to R30 and the look of R37, R38 and R40.
+**Result:** all of Launch Rail in the approved style, with the convoy story readable on mute. Covers R22, R24 to R30, the look of R37, R38, R40 and R45, and A16.
 
 **Build:** the Rail Sweeper's banking and gun states, fighter screen, orbital map, sentry, battery, Deadbolt with tilt and drive plates, rail, transports with dimming windows, larger explosions, convoy sequence carrying the unchosen craft, HUD and result screens. **Needs:** 8.
 
 **Proof**
 - Before and after captures of the fighter screen, the map before and after the reveal, every wave, both boss phases, loss and clear.
+- Grayscale captures of the final map with its text covered show the convoy, the broken rail and Deadbolt.
 - A recording of the ending with each fighter. The other craft is visible on the transport. A muted viewer who hasn't played says who escaped.
 - No large flash repeats more than three times a second. Enemy shots stay visible over every explosion.
 - `game/CREDITS.md` lists every image and font.
@@ -181,7 +220,7 @@ These are the open questions about two fighters and the new enemy schedule. The 
 
 ### 11. Prove it on phones and hand over
 
-**Result:** Stage 1 is finished on real devices. Covers A1 to A10, the final check of A11 to A14, and T12. **Needs:** 9 and 10.
+**Result:** Stage 1 is finished on real devices. Covers A1 to A10, the final check of A11 to A16, and T12. **Needs:** 9 and 10.
 
 **Do:** test a release build on the weakest Android phone available and on a recent tall one, 120 Hz if possible. Fix what fails.
 
@@ -189,7 +228,7 @@ These are the open questions about two fighters and the new enemy schedule. The 
 - The [performance checks](trd.md#performance) pass on the weaker phone, with the numbers recorded.
 - On both phones: a clear, a loss, a call mid-warning, a lock, Back, and HUD clear of the cutout.
 - In each fighter, one full clear at rank 1 and one with upgrades on the final build. The debug shortcuts are gone.
-- Each acceptance line A1 to A14 has a link to its evidence or is listed as not met.
+- Each acceptance line A1 to A16 has a link to its evidence or is listed as not met.
 
 Stop there. If time runs short, propose cuts to Naufaldi in this order: music, extra scouts, background layers. Each cut is a spec change. Never propose cutting the second fighter's gun, the mixed opening, a cell, a warning, the rank 1 clear, retry or the convoy ending.
 
@@ -198,6 +237,7 @@ Stop there. If time runs short, propose cuts to Naufaldi in this order: music, e
 | Risk | First sign | Response |
 | --- | --- | --- |
 | Drag feels late or shaky on a real phone | Step 2 | Try agile input and interpolation settings before any smoothing |
+| The opening doesn't make anyone want another go | Early check in step 4a if people are available, otherwise step 7 | Fix the reason they give, in the order listed there |
 | Rank 1 is unfair in one fighter | Scripted run in step 4, players in step 7 | Widen the escape or slow the attack before cutting health |
 | Sweeper pilots land one barrel and don't know why | Boss lengths in step 5, players in step 7 | Show hit sparks per shot, then narrow the barrels. Paper worst case is twice as long |
 | Two fighters double the art | Step 8 | Reuse sizes, hit area, shadow method and sounds. Finish the Sweeper only after the style is approved |

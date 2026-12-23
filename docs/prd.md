@@ -14,7 +14,7 @@ This page and the technical requirements are what Naufaldi and everyone building
 
 ## Outcome
 
-A new player picks up an Android phone, chooses one of two fighters, launches from the orbital map and flies one three-minute stage with one thumb. They meet mixed enemies from the first seconds, notice a gun upgrade, beat a two-phase boss, see the convoy escape and learn where the fleet goes next. If they lose, they are flying again one tap later.
+A new player picks up an Android phone, chooses one of two fighters, launches from the orbital map and flies one three-minute stage with one thumb. The map shows them who is trapped and what is in the way. They meet mixed enemies from the first seconds, notice a gun upgrade, beat a two-phase boss, see the convoy escape and learn where the fleet goes next. If they lose, they are flying again one tap later.
 
 **For:** people who like short arcade shooters, on a phone held upright, often muted.
 
@@ -56,6 +56,26 @@ Skiffs belong to the network. They carry charge to the rail guns, so a cell is s
 | Clear | The other clamp springs loose, coils light from the bottom up and the lead transport overtakes the fighter, carrying the craft left behind | They got out |
 
 - **R23.** The only story text is the briefing, shown on the orbital map: **OPEN THE RAIL. THE FLEET IS RUNNING OUT OF AIR.** It doesn't mention cells, because noticing the upgrade is part of the test. The air shortage never becomes a timer.
+- **R45.** The map picture says the same thing without the text. It shows Launch Rail in the direction the player will fly: the parked transports at the bottom with their windows lit, the rail running up from them, and Deadbolt clamped across it near the top. The rail is dark where Deadbolt grips it. The break in the rail stands out most, then the convoy. **Launch** is the one strong button and works at once. All of this reads in grayscale.
+  - The picture gives away no tactics. It never shows the drive, the warning stripes, the cells or the enemies in the waves.
+  - After a clear, Launch Rail keeps the same picture, because launching flies the same rescue again. Only the Scrap Belt marker is added (R40).
+
+## The first thirty seconds
+
+The player gets one of everything the stage is about before 0:34: a target to choose, a shot to dodge, a drop to chase and enemies only the new shots can reach. If this part isn't worth a second go, a boss won't rescue it.
+
+| Time | What the player does | What they should come away with |
+| --- | --- | --- |
+| Map | Looks, then taps Launch | People are stuck behind that ship |
+| 0:00 | Drags, and the fighter follows | I steer, it shoots |
+| 0:05 | Sees the first sentry flash, then its one shot | The flash means move |
+| 0:12 | Meets the same flash above a column of scouts | I knew that one. Latch has to swing across the column. The Rail Sweeper can sit between the scouts and hit them all |
+| 0:20 | Chases the skiff and catches the cell | That made my gun bigger |
+| 0:30 | Watches the side shots hit scouts on both flanks | I want to see what it does next |
+
+- **R46.** The opening offers all six rows before 0:34, in either fighter. A quick pilot can silence a sentry before it flashes, and anyone can miss the cell. The first scouts the side shots can reach arrive at 0:30 (tentative), so a player with a new gun soon has something to use it on. Nobody can lose before 0:34, because only two shots are fired and the fighter has three hull points.
+
+These are aims. No one has played it. Step 4 builds this part first, so it can be tried [in plain shapes](implementation-plan.md#4a-fly-the-opening) before the later waves and Deadbolt exist. Showing it to a few new people then is recommended, not required.
 
 ## Player flow
 
@@ -125,7 +145,7 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 | W1 Crossing | 0:00 | Chase the crossing scouts, or turn on the sentry before it fires |
 | W2 Bait | 0:09 | Draw the sentry's shot to one side, then swing back for the scouts |
 | W3 First skiff | 0:20 | Destroy the skiff and catch the cell in a quiet stretch |
-| W4 Flanks | 0:34 | See the side shots catch scouts while a sentry holds the middle |
+| W4 Flanks | 0:30 | See the side shots catch scouts while a sentry holds the middle |
 | W5 Battery | 0:52 | Leave the filling stripe, then return fire |
 | W6 Two batteries | 1:05 | Pick a target while the sides take turns |
 | W7 Covered skiff | 1:20 | Bait the sentry away from the drop, or let the cell go |
@@ -191,12 +211,16 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 | A12 | After flying both, at least four of five players can say how the guns differ, muted | R37, R39, R44 |
 | A13 | A player gets from opening the app to flight in either fighter, and after a clear can say that Scrap Belt is next and can't be played yet | R38, R40 |
 | A14 | After W1, at least four of five players can describe two enemies that behave differently | R41, R43 |
+| A15 | The opening to 0:34 can be played and retried on its own in plain shapes, in either fighter. In W2 a parked Rail Sweeper can hit all three scouts and a parked Latch can't, and a rank 2 gun's side shots reach W4's first pair | R46 |
+| A16 | With the briefing text covered, the map shows the convoy, the broken rail and Deadbolt across it, in grayscale | R45 |
+
+A15 and A16 are checked in the running game and its captures. They say the opening and map are built as described, not that people understand or enjoy them. Whether players come back is judged only by A11, with five new players.
 
 Five players is enough to find problems. It doesn't prove the game suits a wider audience.
 
 ## Decisions
 
-Naufaldi accepted the first five with the first version of this page. He approved the last two on December 23, 2026. All are fixed like everything else.
+Naufaldi accepted the first five with the first version of this page. He approved the two about fighters and the full loop on December 23, 2026, and asked for the last one the same day. All are fixed like everything else.
 
 - **No score.** The first question is whether the fight is fun. To add it later, count destroyed targets at the end of a run.
 - **Enemy bodies are harmless.** A thumb drags across enemies to line up shots, so every threat is a visible attack.
@@ -205,8 +229,10 @@ Naufaldi accepted the first five with the first version of this page. He approve
 - **No radio lines.** Text would weaken the muted-story test.
 - **Two fighters, one gun core.** They differ only in firing pattern, and both must clear at rank 1.
 - **The full loop.** Choose a fighter, launch from the map, fight mixed waves, upgrade, beat Deadbolt, see the next destination.
+- **Build the opening first.** The map works as a briefing at a glance, and the first thirty seconds are playable in plain shapes before anyone builds the boss or final art. An early look by new people is recommended and never holds up the work.
 
 Still open:
 
 - Whether the guns feel different enough, and whether the Rail Sweeper drags against the boss. [Step 7](implementation-plan.md#7-decide-whether-it-is-fun) sets the numbers that decide.
+- Whether people want to go again after losing to Deadbolt, when a retry means two minutes of waves first. Step 7 watches for this. A checkpoint would be a scope change.
 - Before any public release: whether the names *Break Orbit*, *Latch*, *Rail Sweeper* and *Deadbolt* are free to use. No search has been done.
