@@ -849,7 +849,7 @@ func test_opening_practice_stops_at_34s_then_retry_restarts_clean() -> void:
 		next_tick = mini(next_tick, int(entry.tick))
 		if entry.kind == &"skiff":
 			pending_skiffs += 1
-	check(pending_skiffs, 1, "the W3 skiff is due again")
+	check(pending_skiffs, 2, "both skiffs (W3 and W7) are due again")
 	check(next_tick, 150, "next spawn is W1's sentry at 0:02.5")
 	touch(2, retry, false)
 	# A new touch steers the fresh run.
@@ -884,6 +884,357 @@ func test_map_sketch_toggle_hides_hud_and_turns_off() -> void:
 	main._process(0.0)
 	check(main.sketch_mode, false, "debug map sketch off")
 	check(main.hud.visible, true, "HUD visible again")
+	main.free()
+
+
+# ---- step 4b: the rest of the nine waves ----------------------------------
+
+const PILOT = preload("res://test/pilot.gd")
+
+
+func expected_full_spawn_list() -> Array:
+	return [
+		[0, &"scout", &"cross_left", 20.0], [0, &"scout", &"cross_right", 340.0],
+		[150, &"sentry", &"hover", 230.0], [210, &"scout", &"cross_right", 340.0], [300, &"scout", &"cross_left", 20.0],
+		[570, &"sentry", &"hover", 130.0], [750, &"scout", &"drop", 80.0], [798, &"scout", &"drop", 110.0], [846, &"scout", &"drop", 80.0],
+		[1200, &"skiff", &"skiff_cross", -24.0],
+		[1800, &"scout", &"drop", 95.0], [1800, &"scout", &"drop", 265.0],
+		[1980, &"scout", &"drop", 95.0], [1980, &"scout", &"drop", 265.0],
+		[2280, &"sentry", &"hover", 180.0],
+		[2490, &"scout", &"drop", 95.0], [2490, &"scout", &"drop", 265.0],
+		[2730, &"scout", &"drop", 95.0], [2730, &"scout", &"drop", 265.0],
+		[3120, &"battery", &"hover", 300.0], [3330, &"scout", &"drop", 90.0], [3420, &"scout", &"cross_right", 340.0],
+		[3570, &"scout", &"drop", 120.0], [3660, &"scout", &"cross_left", 20.0],
+		[3900, &"battery", &"hover", 60.0], [3900, &"battery", &"hover", 300.0], [3990, &"scout", &"drop", 180.0],
+		[4110, &"scout", &"cross_left", 20.0], [4230, &"scout", &"drop", 160.0], [4320, &"scout", &"cross_right", 340.0],
+		[4440, &"scout", &"drop", 200.0], [4560, &"scout", &"cross_left", 20.0],
+		[4800, &"sentry", &"hover", 120.0], [4860, &"skiff", &"skiff_down", 300.0], [5160, &"scout", &"drop", 70.0],
+		[5340, &"scout", &"cross_right", 340.0], [5460, &"scout", &"drop", 110.0], [5580, &"scout", &"cross_left", 20.0],
+		[5880, &"battery", &"hover", 120.0], [5940, &"sentry", &"hover", 260.0], [5970, &"scout", &"cross_left", 20.0],
+		[6060, &"scout", &"cross_right", 340.0], [6150, &"scout", &"drop", 180.0], [6240, &"scout", &"cross_left", 20.0],
+		[6300, &"scout", &"cross_right", 340.0], [6360, &"scout", &"drop", 200.0],
+	]
+
+
+func test_full_spawn_list_matches_trd_at_listed_ticks_in_both_fighters_and_ranks() -> void:
+	var expected: Array = expected_full_spawn_list()
+	check(expected.size(), 46, "T9 lists 46 entries")
+	for fighter: Fighter in [LATCH, SWEEPER]:
+		for rank: int in [1, 3]:
+			var encounter := Encounter.new(null, fighter)
+			encounter.rank = rank
+			var actual: Array = []
+			for event in encounter.events:
+				if event.type == &"enemy_entered":
+					actual.append([0, event.kind, event.move, event.x])
+			for i in 6600:
+				encounter.step(Vector2.ZERO)
+				encounter.hull = 3
+				for event in encounter.events:
+					if event.type == &"enemy_entered":
+						actual.append([encounter.ticks, event.kind, event.move, event.x])
+			check(actual.size(), 46, "%s rank %d: 46 entries before 1:50" % [fighter.id, rank])
+			check(actual, expected, "%s rank %d: entries at listed ticks" % [fighter.id, rank])
+			var kinds := {&"scout": 0, &"sentry": 0, &"battery": 0, &"skiff": 0}
+			for item: Array in actual:
+				kinds[item[1]] += 1
+			check(kinds, {&"scout": 35, &"sentry": 5, &"battery": 4, &"skiff": 2}, "%s rank %d: 35/5/4/2 mix" % [fighter.id, rank])
+			check(encounter.phase, Encounter.Phase.CALM, "%s rank %d enters CALM at 1:50" % [fighter.id, rank])
+
+
+func test_pressure_ceilings_and_warning_spacing_hold_when_nothing_is_destroyed() -> void:
+	var encounter := Encounter.new(null, LATCH)
+	var entered_tick: Dictionary = {}
+	var entered_kind: Dictionary = {}
+	var max_enemies := 0
+	var max_armed := 0
+	var warnings := 0
+	var prev_attack_end := -1000
+	for i in 6600:
+		encounter.step(Vector2.ZERO)
+		encounter.hull = 3
+		for enemy in encounter.enemies:
+			enemy.health = enemy.max_health
+		max_enemies = maxi(max_enemies, encounter.enemies.size())
+		var armed := 0
+		for enemy in encounter.enemies:
+			if enemy.kind == &"sentry" or enemy.kind == &"battery":
+				armed += 1
+		max_armed = maxi(max_armed, armed)
+		var active_warnings := 0
+		for enemy in encounter.enemies:
+			if enemy.kind == &"sentry" and enemy.flashing:
+				active_warnings += 1
+		for stripe in encounter.stripes:
+			if stripe.harmful:
+				active_warnings += 1
+		if active_warnings > 1:
+			check(active_warnings, 1, "at most one warning on tick %d" % encounter.ticks)
+		for event in encounter.events:
+			match event.type:
+				&"enemy_entered":
+					entered_tick[event.enemy_id] = event.tick
+					entered_kind[event.enemy_id] = event.kind
+				&"sentry_flash":
+					warnings += 1
+					check(encounter.ticks - int(entered_tick[event.enemy_id]) >= 150, true,
+						"sentry flashes >= 2.5 s after entry at tick %d" % encounter.ticks)
+					check(encounter.ticks >= prev_attack_end + 15, true, "warning starts >= 0.25 s after last ended (tick %d)" % encounter.ticks)
+					prev_attack_end = encounter.ticks + encounter.stage.sentry_flash_ticks
+				&"stripe_warning":
+					if bool(event.harmful):
+						warnings += 1
+						check(encounter.ticks - int(entered_tick[event.owner_id]) >= 60, true,
+							"battery settles 1.0 s before warning at tick %d" % encounter.ticks)
+						check(encounter.ticks >= prev_attack_end + 15, true, "warning starts >= 0.25 s after last ended (tick %d)" % encounter.ticks)
+						prev_attack_end = encounter.ticks + encounter.stage.stripe_warning_ticks + encounter.stage.stripe_strike_ticks
+	check(max_enemies <= 6, true, "at most six enemies on screen (saw %d)" % max_enemies)
+	check(max_armed <= 2, true, "at most two armed enemies on screen (saw %d)" % max_armed)
+	check(max_enemies, 6, "W6/W8 reach six enemies on screen")
+	check(max_armed, 2, "W6/W8 reach two armed enemies")
+	check(warnings, 19, "12 stripes + 7 sentry flashes in W1-W8")
+
+
+func test_lone_battery_warns_on_fighters_side_then_alternates() -> void:
+	for start_x: float in [100.0, 260.0]:
+		var stage := bare_stage()
+		stage.start = Vector2(start_x, 520)
+		stage.hover_ticks = 0
+		stage.spawns = [{"tick": 0, "kind": &"battery", "move": &"hover", "x": 300.0, "y": 130.0,
+			"strike_side": &"alternate", "warnings": PackedInt32Array([100, 220, 340])}]
+		var encounter := Encounter.new(stage, LATCH)
+		var lanes: Array = []
+		var ends: Array = []
+		for i in 360:
+			encounter.step(Vector2.ZERO)
+			encounter.hull = 3
+			for event in events_of(encounter.events, &"stripe_warning"):
+				lanes.append(int(event.lane))
+				ends.append(int(event.center_x))
+		var expected_lanes: Array = [1, 2, 1] if start_x < 180.0 else [3, 2, 3]
+		check(lanes, expected_lanes, "lone battery lanes for start x %s" % start_x)
+		check(ends, [120, 180, 120] if start_x < 180.0 else [240, 180, 240], "lane centers for start x %s" % start_x)
+
+
+func test_stripe_keeps_its_lane_after_the_ship_moves() -> void:
+	var stage := bare_stage()
+	stage.hover_ticks = 0
+	stage.spawns = [{"tick": 0, "kind": &"battery", "move": &"hover", "x": 300.0, "y": 130.0,
+		"strike_side": &"alternate", "warnings": PackedInt32Array([50])}]
+	var encounter := Encounter.new(stage, LATCH)
+	step_until(encounter, 50)
+	check(encounter.stripes.size(), 1, "warning started")
+	var center: float = encounter.stripes[0].center_x
+	var lane: int = encounter.stripes[0].lane
+	check(center, 180.0, "ship at x 180 on the left side gets lane 180")
+	encounter.step(Vector2(-120, 0))
+	step_until(encounter, 70)
+	check(encounter.stripes[0].center_x, center, "lane center stays put")
+	check(encounter.stripes[0].lane, lane, "lane index stays put")
+	check(encounter.hull, 3, "ship left the lane before the strike")
+
+
+func test_two_batteries_strike_their_own_sides() -> void:
+	var stage := bare_stage()
+	stage.start = Vector2(300, 520)
+	stage.hover_ticks = 0
+	# Both batteries sit away from the ship's column so neither is shot down.
+	stage.spawns = [
+		{"tick": 0, "kind": &"battery", "move": &"hover", "x": 180.0, "y": 130.0, "strike_side": &"left", "warnings": PackedInt32Array([100, 260])},
+		{"tick": 0, "kind": &"battery", "move": &"hover", "x": 180.0, "y": 130.0, "strike_side": &"right", "warnings": PackedInt32Array([180, 340])},
+	]
+	var encounter := Encounter.new(stage, LATCH)
+	var lanes: Array = []
+	for i in 360:
+		encounter.step(Vector2.ZERO)
+		encounter.hull = 3
+		for event in events_of(encounter.events, &"stripe_warning"):
+			lanes.append(int(event.lane))
+	check(lanes, [2, 4, 2, 4], "left battery uses lanes 1-3, right battery lanes 3-5")
+
+
+func test_battery_destroyed_mid_warning_never_strikes() -> void:
+	var stage := bare_stage()
+	stage.hover_ticks = 0
+	stage.spawns = [{"tick": 0, "kind": &"battery", "move": &"hover", "x": 180.0, "y": 220.0,
+		"strike_side": &"left", "warnings": PackedInt32Array([60])}]
+	var encounter := Encounter.new(stage, LATCH)
+	var destroyed_tick := -1
+	var strike_count := 0
+	var warning_tick := -1
+	for i in 200:
+		encounter.step(Vector2.ZERO)
+		for event in encounter.events:
+			if event.type == &"enemy_destroyed":
+				destroyed_tick = encounter.ticks
+			elif event.type == &"stripe_warning":
+				warning_tick = encounter.ticks
+			elif event.type == &"stripe_strike":
+				strike_count += 1
+		if encounter.ticks == 100:
+			check(encounter.enemies.size(), 1, "battery alive during its warning")
+			check(encounter.stripes.size(), 1, "stripe still warning at tick 100")
+	check(warning_tick, 60, "warning started at tick 60")
+	check(destroyed_tick, 112, "battery destroyed during the warning")
+	check(strike_count, 0, "no strike after the battery died")
+	check(encounter.stripes.size(), 0, "stripe canceled")
+	check(encounter.hull, 3, "no damage from the canceled strike")
+
+
+func test_battery_destroyed_on_strike_tick_does_not_undo_that_hit() -> void:
+	var stage := bare_stage()
+	stage.hover_ticks = 0
+	stage.spawns = [{"tick": 0, "kind": &"battery", "move": &"hover", "x": 180.0, "y": 380.0,
+		"strike_side": &"left", "warnings": PackedInt32Array([36])}]
+	var encounter := Encounter.new(stage, LATCH)
+	var events_at_96: Array[Dictionary] = []
+	for i in 97:
+		encounter.step(Vector2.ZERO)
+		if encounter.ticks == 96:
+			events_at_96 = collect_events(encounter)
+	check(events_of(events_at_96, &"enemy_destroyed").size(), 1, "battery destroyed on tick 96")
+	check(events_of(events_at_96, &"stripe_strike").size(), 1, "strike began on tick 96")
+	check(encounter.hull, 2, "strike still hits on the tick its battery dies")
+	check(encounter.stripes.size(), 0, "stripe is gone after the tick")
+	step_until(encounter, 120)
+	check(encounter.hull, 2, "no further strike damage")
+
+
+func test_calm_clears_active_attack_and_cell_without_upgrade_or_damage() -> void:
+	var stage := bare_stage()
+	stage.hover_ticks = 0
+	stage.calm_tick = 80
+	stage.clamps_tick = 100000
+	stage.calm_preview_offsets = PackedInt32Array()
+	stage.spawns = [
+		{"tick": 0, "kind": &"skiff", "move": &"hover", "x": 180.0, "y": 260.0},
+		{"tick": 0, "kind": &"battery", "move": &"hover", "x": 180.0, "y": 130.0, "strike_side": &"left", "warnings": PackedInt32Array([30])},
+	]
+	var encounter := Encounter.new(stage, LATCH)
+	# Skiff dies at tick 60 (four hits). Move up to the falling cell path at tick 71.
+	step_until(encounter, 70)
+	encounter.step(Vector2(0.0, 310.0 - 520.0))
+	step_until(encounter, 79)
+	check(encounter.cells.size(), 1, "cell active at 1:19 (would be collectible later)")
+	check(encounter.stripes.size(), 1, "stripe active at 1:19")
+	check(encounter.hull, 3, "no damage before calm")
+	check(encounter.rank, 1, "no upgrade before calm")
+	check(encounter.enemies.size(), 1, "only the battery remains before calm")
+	check(encounter.enemies[0].kind, &"battery", "the skiff was destroyed at tick 60")
+	encounter.step(Vector2.ZERO)  # tick 80: CALM starts
+	check(encounter.phase, Encounter.Phase.CALM, "entered calm")
+	check(encounter.cells.size(), 0, "cell removed at 1:50 without upgrade")
+	check(encounter.stripes.size(), 0, "stripe removed at 1:50")
+	check(encounter.enemy_shots.size(), 0, "enemy shots removed at 1:50")
+	check(encounter.friendly_shots.size(), 0, "friendly shots removed at 1:50")
+	check(encounter.enemies.size(), 0, "battery removed at 1:50")
+	step_until(encounter, 120)
+	check(encounter.rank, 1, "no upgrade from a cell still active at 1:50")
+	check(encounter.hull, 3, "no damage from an attack still active at 1:50")
+
+
+func test_real_w9_calm_previews_are_harmless_and_clamps_start_at_2_00() -> void:
+	var encounter := Encounter.new(null, LATCH)
+	var guard := 0
+	while encounter.ticks < 6600 and encounter.outcome == Encounter.Outcome.RUNNING and guard < 7000:
+		encounter.step(PILOT.approach_drag(encounter, true))
+		guard += 1
+	check(encounter.ticks, 6600, "reached 1:50")
+	check(encounter.phase, Encounter.Phase.CALM, "CALM starts at 1:50")
+	check([encounter.enemies.size(), encounter.enemy_shots.size(), encounter.cells.size(), encounter.friendly_shots.size()], [0, 0, 0, 0], "1:50 clears enemies, shots and cells")
+	check(encounter.stripes.size(), 0, "no stripes remain entering 1:50")
+	check(encounter.hull, 3, "reached 1:50 without losing hull")
+	check(encounter.rank, 1, "pilot kept rank 1 by skipping cells")
+	# Park in the middle lane; previews pick lane 180 and must do no damage.
+	encounter.step(Vector2(180.0 - encounter.ship.x, 520.0 - encounter.ship.y))
+	var previews: Array = []
+	var strikes: Array = []
+	var preview_ticks: Array = []
+	while encounter.ticks < 7200:
+		encounter.step(Vector2.ZERO)
+		for event in encounter.events:
+			if event.type == &"stripe_warning":
+				previews.append(event)
+				preview_ticks.append([encounter.ticks, int(event.lane), bool(event.harmful)])
+			elif event.type == &"stripe_strike":
+				strikes.append(event)
+	check(encounter.phase, Encounter.Phase.CLAMPS, "CLAMPS starts at 2:00")
+	check(encounter.hull, 3, "preview stripes do no damage")
+	check(encounter.rank, 1, "no upgrade in calm")
+	check(preview_ticks, [[6900, 2, false], [7020, 2, false]], "harmless previews at 1:55 and 1:57 in lane 180")
+	check(strikes.size(), 2, "both preview stripes strike harmlessly")
+	for event in strikes:
+		check(event.harmful, false, "preview strike is harmless")
+	check(encounter.stripes.size(), 0, "no stripe remains at 2:00")
+
+
+func test_rank1_pilot_dodging_only_after_warnings_reaches_2_00_in_both_fighters() -> void:
+	for fighter: Fighter in [LATCH, SWEEPER]:
+		var encounter := Encounter.new(null, fighter)
+		var hull_hits := 0
+		var hits_taken_by := 0
+		var guard := 0
+		while encounter.ticks < 7200 and encounter.outcome == Encounter.Outcome.RUNNING and guard < 8000:
+			var drag: Vector2 = PILOT.approach_drag(encounter, true)
+			encounter.step(drag)
+			for event in events_of(encounter.events, &"hull_hit"):
+				hull_hits += 1
+				hits_taken_by += 1
+			guard += 1
+		check(encounter.ticks, 7200, "%s pilot reaches 2:00" % fighter.id)
+		check(encounter.outcome, Encounter.Outcome.RUNNING, "%s run alive at 2:00" % fighter.id)
+		check(hull_hits, 0, "%s takes no hull hits through the approach" % fighter.id)
+		check(encounter.hull, 3, "%s keeps all 3 hull" % fighter.id)
+		check(encounter.rank, 1, "%s stays rank 1" % fighter.id)
+
+
+func test_pause_mid_warning_resumes_with_the_same_ticks_left() -> void:
+	var main: Node = await start_main()
+	var guard := 0
+	while main.encounter.stripes.is_empty() and main.encounter.outcome == Encounter.Outcome.RUNNING and guard < 5000:
+		main._drag = PILOT.approach_drag(main.encounter, true)
+		main.advance_tick()
+		guard += 1
+	check(main.encounter.stripes.size(), 1, "a battery warning is active")
+	var stripe: Encounter.LaneStripe = main.encounter.stripes[0]
+	check(stripe.harmful, true, "harmful battery warning")
+	check(stripe.start_tick, 3240, "first W5 warning at 0:54")
+	var warn_ticks: int = main.encounter.stage.stripe_warning_ticks
+	for i in 20:
+		main._drag = PILOT.approach_drag(main.encounter, true)
+		main.advance_tick()
+	check(main.encounter.ticks, 3260, "20 ticks into the warning")
+	var ticks_before: int = main.encounter.ticks
+	var left_before: int = warn_ticks - (ticks_before - stripe.start_tick)
+	check(left_before, 40, "40 warning ticks left at pause")
+	var pause_btn: Vector2 = main.hud.pause_rect().get_center()
+	touch(1, pause_btn, true)
+	check(main.paused, true, "Pause tapped mid-warning")
+	touch(1, pause_btn, false)
+	tick_main(main, 45)
+	check(main.encounter.ticks, ticks_before, "warning clock frozen while paused")
+	check(main.encounter.stripes.size(), 1, "stripe still shown")
+	check(warn_ticks - (main.encounter.ticks - stripe.start_tick), left_before, "same ticks left while paused")
+	var resume: Vector2 = main.hud.resume_rect().get_center()
+	touch(1, resume, true)
+	touch(1, resume, false)
+	check(main.paused, false, "Resume lifted")
+	var strike_at := -1
+	var left_after_resume: int = warn_ticks - (main.encounter.ticks - stripe.start_tick)
+	check(left_after_resume, 40, "resumes with the same 40 ticks left")
+	for i in 40:
+		main._drag = PILOT.approach_drag(main.encounter, true)
+		main.advance_tick()
+		for event in events_of(main.encounter.events, &"stripe_strike"):
+			if int(event.lane) >= 0:
+				strike_at = main.encounter.ticks
+	check(strike_at, 3300, "strike starts 40 ticks after resume")
+	check(main.encounter.hull, 3, "pilot stepped out of the lane after resume")
+	for i in 15:
+		main._drag = PILOT.approach_drag(main.encounter, true)
+		main.advance_tick()
+	check(main.encounter.stripes.size(), 0, "warning and strike finished")
+	check(main.encounter.hull, 3, "still no hull lost")
 	main.free()
 
 

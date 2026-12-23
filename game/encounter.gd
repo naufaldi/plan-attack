@@ -102,7 +102,11 @@ func _init(launch_rail: LaunchRail = null, chosen_fighter: Fighter = null) -> vo
 	stage = launch_rail if launch_rail != null else LaunchRail.new()
 	fighter = chosen_fighter if chosen_fighter != null else load("res://fighters/latch.tres") as Fighter
 	ship = stage.start
-	_spawn_queue = stage.spawns.duplicate()
+	_spawn_queue.clear()
+	for i in stage.spawns.size():
+		var copy: Dictionary = stage.spawns[i].duplicate()
+		copy["_order"] = i
+		_spawn_queue.append(copy)
 	_spawn_queue.sort_custom(_spawn_before)
 	# 0:00 entries are present before the first tick.
 	while next_spawn < _spawn_queue.size() and int(_spawn_queue[next_spawn].get("tick", 0)) <= 0:
@@ -111,7 +115,11 @@ func _init(launch_rail: LaunchRail = null, chosen_fighter: Fighter = null) -> vo
 
 
 static func _spawn_before(a: Dictionary, b: Dictionary) -> bool:
-	return int(a.get("tick", 0)) < int(b.get("tick", 0))
+	var ta: int = int(a.get("tick", 0))
+	var tb: int = int(b.get("tick", 0))
+	if ta != tb:
+		return ta < tb
+	return int(a.get("_order", 0)) < int(b.get("_order", 0))
 
 
 ## Advances one tick in TRD T7 order. Drag is in arena units for this tick.
@@ -251,7 +259,11 @@ func _enter_clamps() -> void:
 
 
 func _schedule_calm_previews() -> void:
-	pass
+	for i in stage.calm_preview_offsets.size():
+		if ticks == stage.calm_tick + int(stage.calm_preview_offsets[i]):
+			var clamp_index: int = mini(i, stage.clamp_positions.size() - 1)
+			var side: int = clamp_index % 2
+			_start_stripe(&"preview", clamp_index, side, stage.clamp_positions[clamp_index].y + stage.clamp_size.y / 2.0, false)
 
 
 ## Schedules sentry flashes and battery warnings that start on this tick.
