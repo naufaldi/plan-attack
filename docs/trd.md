@@ -144,7 +144,7 @@ The order of the waves, the enemy types in each, the number of sentries, batteri
 | Rank 3 | Two at x −4 and +4, 2 damage each | Four at x −15, −9, +9 and +15, 1 damage each |
 | Forward damage per volley | 2, then 4 at rank 3 | 2, then 4 at rank 3 |
 
-x is measured from the fighter's center. R39 fixes the equal totals. The offsets are tentative.
+x is measured from the fighter's center. R39 fixes the equal totals. The offsets are tentative, but keep the Sweeper's barrels less than 28 units apart. That is a scout's width, and a wider gap would let a centered scout slip between the shots.
 
 Hit boxes match the drawn sizes in [T10](#art-and-depth), and a friendly shot counts as a point at its center. That gives each gun its own aiming window. This table is for rank 1. "Within" is how far the fighter's center can be from the target's, and the time assumes every such shot lands.
 
@@ -163,11 +163,11 @@ Scout health is 3, not 4, on purpose. Latch needs two volleys either way, but on
 
 **Lane stripe, shared by batteries and clamps.** Five 60-unit lanes are centered at x = 60, 120, 180, 240 and 300. A left strike uses lanes 1 to 3, a right strike 3 to 5. It takes the one nearest the fighter when the warning starts, then stays there. The warning lasts 60 ticks†, the strike 15. Deadbolt then rests 120 ticks†. A lone battery starts on the fighter's side and alternates.
 
-**Deadbolt's parts.** Clamps are centered at (90, 100) and (270, 100), the drive at (180, 110). A stripe edge runs under each clamp, so stepping between x 82 and x 98 escapes the left clamp's stripes while every forward shot of either gun still lands. The right side mirrors it.
+**Deadbolt's parts.** Clamps are centered at (90, 100) and (270, 100), the drive at (180, 110). A stripe edge runs under each clamp, so stepping between x 82 and x 98 escapes the left clamp's stripes while every forward shot of either gun still lands. The right side mirrors it. The diagonals start far enough out to miss a clamp or drive straight ahead, even from the top of the flight area, so rank 2 doesn't shorten the boss for a centered pilot.
 
-**Drive.** Closed 0.4 s, warning 0.5 s, wall falling from y = 150 at 150 units/s (about 3.3 s), open 120 ticks†. The gap is 80 units wide. Its center follows a fixed loop: 180, 125, 235, 290, 180, 70. No move is over 110 units.
+**Drive.** Closed 0.4 s, warning 0.5 s, wall falling from y = 150 at 150 units/s (about 3.3 s), open 120 ticks†. The gap is 80 units wide and is shown during the warning. Its center follows a fixed loop: 180, 125, 235, 290, 180, 70. No move is over 110 units.
 
-**Boss length on paper.** At rank 1, a clamp takes about 27 seconds if 60% of shots land. The drive breaks in the fifth opening, about 30 seconds in, if every shot in an opening lands. Rank 3 needs a third opening, at about 17 seconds, so it still sees the gap move twice.
+**Boss length on paper.** At rank 1, a clamp takes about 27 seconds if 60% of shots land. The drive breaks in the fifth opening, about 30 seconds in, if every shot in an opening lands. The gun never stops, so shots already in the air when the drive opens count. Rank 3 needs a third opening, at about 17 seconds, so it still sees the gap move twice.
 
 These times hold for both fighters when both Sweeper barrels land. A pilot who lands only one barrel all fight takes twice as long on the clamp, about 53 seconds, and needs nine openings, about 56 seconds. They can still win, because the boss has no time limit. [Step 7](implementation-plan.md#7-decide-whether-it-is-fun) checks how close real players come to that.
 
@@ -181,11 +181,11 @@ Times are when things enter. An enemy that isn't destroyed leaves at the time sh
 | --- | --- |
 | W1 | 0:00 two scouts cross, one from each side · 0:02.5 sentry x 230, flash 0:05, leaves 0:08.5 · 0:03.5 scout crosses from the right · 0:05 scout crosses from the left |
 | W2 | 0:09.5 sentry x 130, flash 0:12, leaves 0:15.5 · scouts drop 0:12.5 x 80, 0:13.3 x 110, 0:14.1 x 80 |
-| W3 | 0:20 skiff crosses from the left edge to the right at y 210, 60 units/s, gone by 0:26.8 · nothing else until 0:34 |
+| W3 | 0:20 skiff crosses from the left edge to the right at y 160, 40 units/s, gone by 0:30.2 · nothing else until 0:34 |
 | W4 | scout pairs drop at x 95 and 265 at 0:34, 0:36.5, 0:41.5, 0:45.5 · 0:38 sentry x 180, flash 0:40.5, leaves 0:46 |
 | W5 | 0:52 battery x 300, warnings 0:54, 0:57, 1:00, 1:03, leaves 1:04.5 · scouts 0:55.5 drops x 90, 0:57 crosses from the right, 0:59.5 drops x 120, 1:01 crosses from the left |
 | W6 | 1:05 batteries x 60 and 300, leave 1:19.5 · left warnings 1:06, 1:11, 1:16 · right 1:08.5, 1:13.5 · scouts 1:06.5 drops x 180, 1:08.5 crosses from the left, 1:10.5 drops x 160, 1:12 crosses from the right, 1:14 drops x 200, 1:16 crosses from the left |
-| W7 | 1:20 skiff enters at the top, x 300, straight down at 85 units/s, gone by 1:28.1 · 1:21.5 sentry x 120, flashes 1:24, 1:28, leaves 1:32 · scouts 1:26 drops x 70, 1:29 crosses from the right, 1:31 drops x 110, 1:33 crosses from the left |
+| W7 | 1:20 sentry x 120, flashes 1:22.5, 1:26.5, leaves 1:30.5 · 1:21 skiff enters at the top, x 300, straight down at 85 units/s, gone by 1:29.1 · scouts 1:26 drops x 70, 1:29 crosses from the right, 1:31 drops x 110, 1:33 crosses from the left |
 | W8 | 1:38 battery x 120, warnings 1:40, 1:43.5, 1:47, leaves 1:49.5 · 1:39 sentry x 260, flashes 1:41.5, 1:45.25, leaves 1:49 · scouts 1:39.5 and 1:44 cross from the left, 1:41 and 1:45 from the right, 1:42.5 drops x 180, 1:46 drops x 200 |
 | W9 | 1:50 clear the arena · 1:53 clamps close · 1:55 left and 1:57 right harmless preview stripes |
 
@@ -212,7 +212,7 @@ This budget is worked out from the spawn list and health table. Update it when t
 | W4 | 18 s | 8, 1, 0, 0 | 34 | 19% | 4 | 1 shot |
 | W5 | 13 s | 4, 0, 1, 0 | 28 | 22% | 3 | 4 stripes |
 | W6 | 15 s | 6, 0, 2, 0 | 50 | 33% | 5 | 5 stripes |
-| W7 | 18 s | 4, 1, 0, 1 | 30 | 17% | 3 | 2 shots |
+| W7 | 18 s | 4, 1, 0, 1 | 30 | 17% | 4 | 2 shots |
 | W8 | 12 s | 6, 1, 1, 0 | 44 | 37% | 6 | 3 stripes, 2 shots |
 | W1 to W8 | 110 s | 35, 5, 4, 2 | 235 | 21% | 6 | 12 stripes, 7 shots |
 

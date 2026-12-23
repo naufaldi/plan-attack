@@ -125,7 +125,7 @@ These are the open questions about two fighters. The thresholds are tentative. F
 
 | Question | Good enough | If not |
 | --- | --- | --- |
-| Can players feel the difference? | Four of five describe it after flying both, muted | Widen the Sweeper's barrels once, to ±14. If that fails, bring Naufaldi the looks-only option |
+| Can players feel the difference? | Four of five describe it after flying both, muted | Make the two trails and hit sparks easier to see, then retest. The barrels can't go much wider. If that fails, bring Naufaldi the looks-only option |
 | Does the Sweeper drag against Deadbolt? | At the same rank, a player's Sweeper boss time is at most 1.25 times their Latch time, for most players who reach the end in both | Narrow the barrels toward ±8, which widens the aim that lands both. Don't change boss health for one fighter |
 | Is one fighter plainly safer? | On average, hull lost before 2:00 differs by at most one point between fighters | Check which attack caused it, then tune that warning |
 | Is the choice real? | When asked which they'd fly next, players don't all name the same one | Improve the preview before touching the guns. First picks don't count, because Latch is preselected |
