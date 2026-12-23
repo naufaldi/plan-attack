@@ -50,7 +50,7 @@ Both specs are [the agreement](prd.md#the-agreement). T1 to T17 are fixed, and s
 
 This split makes a clean retry simple. `Main` drops the old `Encounter` and creates a new one, so no timer, shot or touch can survive. It also lets tests play a full stage without a screen. Don't use `SceneTreeTimer`, tweens or animation callbacks for rules, because they would outlive that boundary.
 
-**T17.** A fighter only supplies a firing pattern. `Encounter` never asks which craft it is, so damage, waves, boss and endings have no per-fighter branches.
+**T17.** A fighter only supplies a firing pattern. `Encounter` never asks which craft it is, so damage, waves, boss and endings have no per-fighter branches. Its hit events say which shots of a volley landed. The view uses that for the sparks in R44, and debug builds count it.
 
 Overlaps are circle and rectangle checks inside `step`, not `Area2D` signals. The rules need every hit from one tick resolved together. Shots move at most 10 units a tick, less than the smallest target, so they can't skip through one.
 
@@ -95,7 +95,7 @@ Pause is a flag allowed only in `LAUNCH`, `PLAYING` and `VICTORY`. While it is s
 | `TILT` | Clamp breaks. Cancel stripes, remove shots | 1.0 s | Nothing |
 | `DRIVE` | Tilt ends | Drive reaches zero | Drive, only while open |
 
-`DRIVE` repeats closed, warning, wall, open. The wall step ends when its last shot leaves the arena. Outcome is `RUNNING`, `WON` or `LOST`. Once it leaves `RUNNING`, `step` does nothing.
+`DRIVE` repeats warning, wall, parting, open. The wall step ends when its last shot leaves the arena. During parting the plates start to move, but the drive still takes no damage. Outcome is `RUNNING`, `WON` or `LOST`. Once it leaves `RUNNING`, `step` does nothing.
 
 ## One tick, in order
 
@@ -136,7 +136,8 @@ The order of the waves, the enemy types in each, the number of sentries, batteri
 | Hit radius; hull; immunity | 8 units; 3†; 60 ticks† |
 | Fire interval; shot speed | 12 ticks; 600 units/s |
 | Diagonals, both fighters | 16° from straight up, starting 20 units left and right of center, 1 damage each |
-| Cell fall speed; collect radius | 150 units/s; 26 units |
+| Cell fall speed; collect radius | 150 units/s; 26 units, starting 0.5 s after the drop |
+| Where shots start | At the fighter's center height, y 0 |
 
 | Forward shots | Latch | Rail Sweeper |
 | --- | --- | --- |
@@ -146,16 +147,16 @@ The order of the waves, the enemy types in each, the number of sentries, batteri
 
 x is measured from the fighter's center. R39 fixes the equal totals. The offsets are tentative, but keep the Sweeper's barrels less than 28 units apart. That is a scout's width, and a wider gap would let a centered scout slip between the shots.
 
-Hit boxes match the drawn sizes in [T10](#art-and-depth), and a friendly shot counts as a point at its center. That gives each gun its own aiming window. This table is for rank 1. "Within" is how far the fighter's center can be from the target's, and the time assumes every such shot lands.
+Every target's hit box is a full rectangle, listed below as width × height, and a friendly shot counts as a point at its center. Don't shrink a box to flatter the art. A scout much narrower than 28 would slip between the Sweeper's barrels. That gives each gun its own aiming window. This table is for rank 1. "Within" is how far the fighter's center can be from the target's, and the time assumes every such shot lands.
 
-| Target | Health | Latch | Sweeper, both shots | Sweeper, one shot |
-| --- | --- | --- | --- | --- |
-| Scout | 3 | Within 14, 0.4 s | Within 2, 0.4 s | Within 26, 0.6 s |
-| Skiff | 8 | Within 24, 0.8 s | Within 12, 0.8 s | Within 36, 1.6 s |
-| Sentry | 10 | Within 18, 1.0 s | Within 6, 1.0 s | Within 30, 2.0 s |
-| Battery | 16 | Within 20, 1.6 s | Within 8, 1.6 s | Within 32, 3.2 s |
-| Clamp, each | 160 | Within 32, 16 s | Within 20, 16 s | Within 44, 32 s |
-| Drive, open time | 90 | Within 36, 9 s | Within 24, 9 s | Within 48, 18 s |
+| Target | Hit box | Health | Latch | Sweeper, both shots | Sweeper, one shot |
+| --- | --- | --- | --- | --- | --- |
+| Scout | 28×28 | 3 | Within 14, 0.4 s | Within 2, 0.4 s | Within 26, 0.6 s |
+| Skiff | 48×48 | 8 | Within 24, 0.8 s | Within 12, 0.8 s | Within 36, 1.6 s |
+| Sentry | 36×36 | 10 | Within 18, 1.0 s | Within 6, 1.0 s | Within 30, 2.0 s |
+| Battery | 40×40 | 16 | Within 20, 1.6 s | Within 8, 1.6 s | Within 32, 3.2 s |
+| Clamp, each | 64×80 | 160 | Within 32, 16 s | Within 20, 16 s | Within 44, 32 s |
+| Drive, open time | 72×56 | 90 | Within 36, 9 s | Within 24, 9 s | Within 48, 18 s |
 
 Scout health is 3, not 4, on purpose. Latch needs two volleys either way, but one Sweeper barrel needs three instead of four. That is what makes the Sweeper good at crossing scouts. At 4 it would match or trail Latch against every enemy.
 
@@ -163,13 +164,24 @@ Scout health is 3, not 4, on purpose. Latch needs two volleys either way, but on
 
 **Lane stripe, shared by batteries and clamps.** Five 60-unit lanes are centered at x = 60, 120, 180, 240 and 300. A left strike uses lanes 1 to 3, a right strike 3 to 5. It takes the one nearest the fighter when the warning starts, then stays there. The warning lasts 60 ticks†, the strike 15. Deadbolt then rests 120 ticks†. A lone battery starts on the fighter's side and alternates.
 
-**Deadbolt's parts.** Clamps are centered at (90, 100) and (270, 100), the drive at (180, 110). A stripe edge runs under each clamp, so stepping between x 82 and x 98 escapes the left clamp's stripes while every forward shot of either gun still lands. The right side mirrors it. The diagonals start far enough out to miss a clamp or drive straight ahead, even from the top of the flight area, so rank 2 doesn't shorten the boss for a centered pilot.
+**Deadbolt's parts.** Clamps are centered at (90, 100) and (270, 100), the drive at (180, 110). A stripe edge runs under each clamp, so stepping between x 82 and x 98 escapes the left clamp's stripes while every forward shot of either gun still lands. The right side mirrors it.
 
-**Drive.** Closed 0.4 s, warning 0.5 s, wall falling from y = 150 at 150 units/s (about 3.3 s), open 120 ticks†. The gap is 80 units wide and is shown during the warning. Its center follows a fixed loop: 180, 125, 235, 290, 180, 70. No move is over 110 units.
+**Diagonals against the boss.** From the starting height, y 520, the diagonals pass well outside the part being shot. At the top edge, y 220, they pass 43 units or more to each side of center. A centered pilot still misses with both, and both can never hit the same part. A pilot at the top who drifts 8 units off the drive's center, or 11 off a clamp's, lands one, for 1 extra damage a volley. At rank 3 that is enough to break the drive in two openings instead of three. The effect fades out by about y 320. Accept it as a reward for flying close, where a wall arrives 0.9 s after its warning starts.
 
-**Boss length on paper.** At rank 1, a clamp takes about 27 seconds if 60% of shots land. The drive breaks in the fifth opening, about 30 seconds in, if every shot in an opening lands. The gun never stops, so shots already in the air when the drive opens count. Rank 3 needs a third opening, at about 17 seconds, so it still sees the gap move twice.
+**Drive.** Warning 0.5 s, wall falling from y = 150 at 150 units/s (about 3.3 s), parting 0.4 s, open 120 ticks†. One cycle is 6.2 s. The gap is 80 units wide and is marked for the whole warning. From that moment the pilot has 2.9 s at y 520, or 0.9 s at y 220, to move at most 83 units from the drive's center. Its center follows a fixed loop: 180, 125, 235, 290, 180, 70. No move is over 110 units.
 
-These times hold for both fighters when both Sweeper barrels land. A pilot who lands only one barrel all fight takes twice as long on the clamp, about 53 seconds, and needs nine openings, about 56 seconds. They can still win, because the boss has no time limit. [Step 7](implementation-plan.md#7-decide-whether-it-is-fun) checks how close real players come to that.
+**Boss length on paper.** At rank 1, a clamp takes about 27 seconds if 60% of shots land. The drive breaks in the fifth opening, about 30 seconds in, if every shot in an opening lands. That needs the pilot to line up early. Shots take 0.64 s to reach the drive from y 520 and 0.14 s from y 220. The gun never stops, so a shot fired before the drive opens counts if it arrives after. At y 520 the wall passes 0.5 s before the pilot has to be lined up. That is what the parting step is for.
+
+| Rank 1 drive phase | Shots landing per opening | Openings | Time |
+| --- | --- | --- | --- |
+| Lined up early, any height | 10 volleys | 5 | 30 s |
+| Lines up only once it opens, y 520 | 6 to 7 volleys | 7 to 8 | 43 to 49 s |
+| One Sweeper barrel, lined up early | 10 half volleys | 9 | 56 s |
+| One Sweeper barrel, lines up late, y 520 | 6 to 7 half volleys | 13 to 15 | 80 to 93 s |
+
+Rank 3 needs a third opening, at about 17 seconds, so it still sees the gap move twice.
+
+These times hold for both fighters when both Sweeper barrels land. A pilot who lands only one barrel all fight takes twice as long on the clamp, about 53 seconds, and at least nine openings. They can still win, because the boss has no time limit. [Step 7](implementation-plan.md#7-decide-whether-it-is-fun) checks how close real players come to that.
 
 With two minutes of approach, a rank 1 clear comes to about three minutes.
 
@@ -263,6 +275,7 @@ This budget is worked out from the spawn list and health table. Update it when t
 | Second finger lands or first lifts | No jump, no takeover | 2 |
 | Pause during a warning, twice, or by call and lock together | One pause. Same ticks left on resume | 2, 4 |
 | Skiff destroyed at the arena edge | Cell drops inside x 28 to 332, where it can be reached | 3 |
+| Skiff destroyed right in front of the fighter | The cell shows for 0.5 s before it can be collected | 3 |
 | Cell collected and hull hit on one tick | Both apply | 3 |
 | Cell or attack still active at 1:50 | Removed, no upgrade, no damage | 4 |
 | Battery destroyed mid-warning | Its strike never lands | 4 |

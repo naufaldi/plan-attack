@@ -100,6 +100,7 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 - **R7.** Two marked supply skiffs each drop one hollow, spinning cell when destroyed. The cell falls straight down. Collecting it raises the gun one rank, up to 3.
 - **R8.** Rank 2 adds two weaker diagonal shots. Rank 3 keeps them and doubles the forward fire. Both fighters gain the same damage at each rank. Each rank changes the pattern, the lit barrels, the sound and the **GUN** label.
 - **R9.** Missing a skiff or cell costs only that upgrade. The stage can be cleared at rank 1, and enemies never change with rank.
+- **R44.** Every friendly shot that lands makes a small spark where it hits. When both Sweeper shots land, the two sparks join into one larger spark. A single shot leaves one small spark on its own side, so the player can see which way to move. This must read muted and in grayscale.
 
 ### Enemies
 
@@ -138,7 +139,7 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 ### Deadbolt
 
 - **R13. Phase 1.** Left and right clamps take turns: one second of warning, one strike, two seconds of rest. Either clamp can be damaged. Breaking one stops both lane guns, tilts the hull and exposes the drive. Both fighters can keep hitting a clamp while stepping out of its stripe.
-- **R14. Phase 2.** The drive sends a wall of slow shots with one gap. The gap moves between walls, never during one. After each wall leaves, the drive opens for two seconds. Only an open drive takes damage, and a closed one never shows a damage flash.
+- **R14. Phase 2.** The drive sends a wall of slow shots with one gap. Each gap is marked before its wall starts. The gap moves between walls, never during one. After each wall leaves, the drive opens for two seconds. Only an open drive takes damage, and a closed one never shows a damage flash.
 - **R15.** The boss has no time limit. Each phase should last about 30 seconds at rank 1 (tentative).
 
 ### Endings and interruption
@@ -187,7 +188,7 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 | A9 | Ranks, warnings and endings can be heard on a phone speaker, and a full clear works muted | R31 to R33 |
 | A10 | The HUD and buttons are readable and reachable on a short and a tall phone | R34 to R36 |
 | A11 | At least four of five new players explain the cell, and at least three choose to retry or replay | Outcome |
-| A12 | After flying both, at least four of five players can say how the guns differ, muted | R37, R39 |
+| A12 | After flying both, at least four of five players can say how the guns differ, muted | R37, R39, R44 |
 | A13 | A player gets from opening the app to flight in either fighter, and after a clear can say that Scrap Belt is next and can't be played yet | R38, R40 |
 | A14 | After W1, at least four of five players can describe two enemies that behave differently | R41, R43 |
 

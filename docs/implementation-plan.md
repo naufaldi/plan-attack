@@ -52,14 +52,16 @@ Only steps 9 and 10 can run side by side. Before step 1, try the [paper flight](
 
 ### 3. Collect the cells
 
-**Result:** a player sees either gun grow and can ignore it safely. Covers R6 to R9, R39 and T17.
+**Result:** a player sees either gun grow and can ignore it safely. Covers R6 to R9, R39, R44 and T17.
 
-**Build:** two `Fighter` resources, two skiffs, cells, three fire patterns for each fighter, the GUN label, placeholder sounds. Add a debug-only fighter switch, absent from release builds. The real choice arrives in step 6. **Needs:** 2.
+**Build:** two `Fighter` resources, two skiffs, cells, three fire patterns for each fighter, the GUN label, the single and joined hit sparks, placeholder sounds. Add a debug-only fighter switch, absent from release builds. The real choice arrives in step 6. **Needs:** 2.
 
 **Proof**
 - In either fighter, collecting neither cell, only the second, or both ends at rank 1, 2 or 3.
 - Against a clamp-sized target at rank 1, a centered Sweeper and a centered Latch do equal damage. A Sweeper with one barrel on target does half.
 - Against a scout-sized target 20 units off center, the Sweeper destroys it in three volleys and Latch misses.
+- A skiff destroyed at the top edge of the flight area leaves a cell that shows for half a second before it can be collected.
+- Captures show the joined spark and each single spark, in color and grayscale.
 - A cell collected between shots changes the next shot and leaves those in flight alone. A hull hit leaves rank alone.
 - Captures show all three patterns of both fighters and a cell beside an enemy shot, in color and grayscale.
 
@@ -89,7 +91,7 @@ Only steps 9 and 10 can run side by side. Before step 1, try the [paper flight](
 - Hits on the drive in phase 1, or while it is closed, leave its health unchanged.
 - The gap stays put while a wall is falling and has moved by the next one.
 - When the drive and the last hull point go on one tick, the outcome is a win.
-- Scripted rank 1 and rank 3 fights end in a win in both fighters. Record the four lengths against the TRD's paper numbers.
+- Scripted rank 1 and rank 3 fights end in a win in both fighters. Record the four lengths, and the shots landing in each opening from y 220 and y 520, against the TRD's paper numbers.
 - A scripted Sweeper that lands only one barrel still wins at rank 1. Record its length.
 - Captures cover both clamp warnings, the tilt, the wall, and the drive open and closed.
 
@@ -121,12 +123,16 @@ Only steps 9 and 10 can run side by side. Before step 1, try the [paper flight](
 | Players can't say what hit them | Fix the warnings in step 4 or 5 |
 | Players understand it but stop after one run | Tune wave timing or gun feel, not art. New waves or attacks are a scope change |
 
-These are the open questions about two fighters. The thresholds are tentative. Five players can point to a problem but can't prove balance.
+These are the open questions about two fighters and the new enemy schedule. The thresholds are tentative. Five players can point to a problem but can't prove balance.
 
 | Question | Good enough | If not |
 | --- | --- | --- |
 | Can players feel the difference? | Four of five describe it after flying both, muted | Make the two trails and hit sparks easier to see, then retest. The barrels can't go much wider. If that fails, bring Naufaldi the looks-only option |
-| Does the Sweeper drag against Deadbolt? | At the same rank, a player's Sweeper boss time is at most 1.25 times their Latch time, for most players who reach the end in both | Narrow the barrels toward ±8, which widens the aim that lands both. Don't change boss health for one fighter |
+| Can Sweeper pilots line up both barrels? | For four of five, at least 60% of the volleys that hit Deadbolt land both shots. The debug build counts them | Make the joined spark clearer, then narrow the barrels toward ±8 |
+| Does the Sweeper drag against Deadbolt? | At the same rank, a player's Sweeper boss time is at most 1.25 times their Latch time, for most players who reach the end in both | Same as above. Don't change boss health for one fighter |
+| Does the drive phase drag? | The middle rank 1 time is 45 seconds or less in each fighter | Speed the wall up toward 180 units/s and recheck the dodge. Keep drive health above 80, or rank 3 skips its third opening |
+| Is each gap marked early enough? | At most one wall in five hits the player | Mark the gap earlier, while the drive is still open |
+| Do the two drops read? | Four of five see the first cell before collecting it. Three of five meet the second sentry's flash while going for the second cell | Move the skiff or the flash, not the health |
 | Is one fighter plainly safer? | On average, hull lost before 2:00 differs by at most one point between fighters | Check which attack caused it, then tune that warning |
 | Is the choice real? | When asked which they'd fly next, players don't all name the same one | Improve the preview before touching the guns. First picks don't count, because Latch is preselected |
 | Is W1 too much at once? | At most one of five loses hull in W1, and four describe two enemies | Delay the first flash, then slow the shot |
