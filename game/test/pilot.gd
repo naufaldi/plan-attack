@@ -14,10 +14,13 @@ static func forbidden_intervals(encounter: Encounter, ship_y: float, avoid_cells
 	var reach: float = encounter.stage.hit_radius + encounter.stage.enemy_shot_radius + 6.0
 	for enemy in encounter.enemies:
 		if enemy.kind == &"sentry" and enemy.flashing:
-			var dir: Vector2 = enemy.lock_direction
-			if dir.y > 0.001:
-				var line_x: float = enemy.position.x + dir.x / dir.y * (ship_y - enemy.position.y)
-				intervals.append(Vector2(line_x - reach, line_x + reach))
+			var dirs: PackedVector2Array = enemy.lock_directions
+			if dirs.is_empty():
+				dirs = PackedVector2Array([enemy.lock_direction])
+			for dir: Vector2 in dirs:
+				if dir.y > 0.001:
+					var line_x: float = enemy.position.x + dir.x / dir.y * (ship_y - enemy.position.y)
+					intervals.append(Vector2(line_x - reach, line_x + reach))
 	for shot in encounter.enemy_shots:
 		if shot.passing:
 			continue

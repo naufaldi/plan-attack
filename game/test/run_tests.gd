@@ -762,28 +762,30 @@ func test_w2_parked_sweeper_clears_all_three_scouts_and_latch_clears_none() -> v
 
 func test_rank2_at_start_destroys_w4_first_pair_with_diagonals_before_34s() -> void:
 	for fighter: Fighter in [LATCH, SWEEPER]:
-		var encounter := Encounter.new(null, fighter)
-		encounter.rank = 2
-		var pair_ids: Dictionary = {}
-		var destroyed_at: Dictionary = {}
-		var diagonal_hits: Dictionary = {}
-		for i in 2040:
-			encounter.step(Vector2.ZERO)
-			for event in encounter.events:
-				if event.type == &"enemy_entered" and event.kind == &"scout" and int(event.tick) == 1800:
-					pair_ids[event.enemy_id] = true
-				elif event.type == &"shot_hit" and pair_ids.has(event.target_id):
-					if bool(event.diagonal):
-						diagonal_hits[event.target_id] = int(diagonal_hits.get(event.target_id, 0)) + 1
-				elif event.type == &"enemy_destroyed" and pair_ids.has(event.enemy_id):
-					destroyed_at[event.enemy_id] = encounter.ticks
-		check(pair_ids.size(), 2, "%s W4 first pair enters at tick 1800" % fighter.id)
-		check(destroyed_at.size(), 2, "%s destroys both scouts of W4's first pair" % fighter.id)
-		for id: int in pair_ids:
-			check(destroyed_at.has(id) and int(destroyed_at[id]) < 2040, true,
-				"%s destroys W4 scout before 0:34 (tick %s)" % [fighter.id, destroyed_at.get(id)])
-			check(diagonal_hits.get(id, 0), 3, "%s side shots alone land three 1-damage hits" % fighter.id)
-		check(encounter.outcome, Encounter.Outcome.RUNNING, "%s run still running at 0:34" % fighter.id)
+		for mode in [0, 1]:
+			var label: String = "%s mode %d" % [fighter.id, mode]
+			var encounter := Encounter.new(null, fighter, mode)
+			encounter.rank = 2
+			var pair_ids: Dictionary = {}
+			var destroyed_at: Dictionary = {}
+			var diagonal_hits: Dictionary = {}
+			for i in 2040:
+				encounter.step(Vector2.ZERO)
+				for event in encounter.events:
+					if event.type == &"enemy_entered" and event.kind == &"scout" and int(event.tick) == 1800:
+						pair_ids[event.enemy_id] = true
+					elif event.type == &"shot_hit" and pair_ids.has(event.target_id):
+						if bool(event.diagonal):
+							diagonal_hits[event.target_id] = int(diagonal_hits.get(event.target_id, 0)) + 1
+					elif event.type == &"enemy_destroyed" and pair_ids.has(event.enemy_id):
+						destroyed_at[event.enemy_id] = encounter.ticks
+			check(pair_ids.size(), 2, label + " W4 first pair enters at tick 1800")
+			check(destroyed_at.size(), 2, label + " destroys both scouts of W4's first pair")
+			for id: int in pair_ids:
+				check(destroyed_at.has(id) and int(destroyed_at[id]) < 2040, true,
+					"%s destroys W4 scout before 0:34 (tick %s)" % [label, destroyed_at.get(id)])
+				check(diagonal_hits.get(id, 0), 3, label + " side shots alone land three 1-damage hits")
+			check(encounter.outcome, Encounter.Outcome.RUNNING, label + " run still running at 0:34")
 
 
 func test_opening_practice_stops_at_34s_then_retry_restarts_clean() -> void:
@@ -869,25 +871,28 @@ const PILOT = preload("res://test/pilot.gd")
 
 func expected_full_spawn_list() -> Array:
 	return [
-		[0, &"scout", &"cross_left", 20.0], [0, &"scout", &"cross_right", 340.0],
-		[150, &"sentry", &"hover", 230.0], [210, &"scout", &"cross_right", 340.0], [300, &"scout", &"cross_left", 20.0],
-		[570, &"sentry", &"hover", 130.0], [750, &"scout", &"drop", 80.0], [798, &"scout", &"drop", 110.0], [846, &"scout", &"drop", 80.0],
-		[1200, &"skiff", &"skiff_cross", -24.0],
-		[1800, &"scout", &"drop", 95.0], [1800, &"scout", &"drop", 265.0],
-		[1980, &"scout", &"drop", 95.0], [1980, &"scout", &"drop", 265.0],
-		[2280, &"sentry", &"hover", 180.0],
-		[2490, &"scout", &"drop", 95.0], [2490, &"scout", &"drop", 265.0],
-		[2730, &"scout", &"drop", 95.0], [2730, &"scout", &"drop", 265.0],
-		[3120, &"battery", &"hover", 300.0], [3330, &"scout", &"drop", 90.0], [3420, &"scout", &"cross_right", 340.0],
-		[3570, &"scout", &"drop", 120.0], [3660, &"scout", &"cross_left", 20.0],
-		[3900, &"battery", &"hover", 60.0], [3900, &"battery", &"hover", 300.0], [3990, &"scout", &"drop", 180.0],
-		[4110, &"scout", &"cross_left", 20.0], [4230, &"scout", &"drop", 160.0], [4320, &"scout", &"cross_right", 340.0],
-		[4440, &"scout", &"drop", 200.0], [4560, &"scout", &"cross_left", 20.0],
-		[4800, &"sentry", &"hover", 120.0], [4860, &"skiff", &"skiff_down", 300.0], [5160, &"scout", &"drop", 70.0],
-		[5340, &"scout", &"cross_right", 340.0], [5460, &"scout", &"drop", 110.0], [5580, &"scout", &"cross_left", 20.0],
-		[5880, &"battery", &"hover", 120.0], [5940, &"sentry", &"hover", 260.0], [5970, &"scout", &"cross_left", 20.0],
-		[6060, &"scout", &"cross_right", 340.0], [6150, &"scout", &"drop", 180.0], [6240, &"scout", &"cross_left", 20.0],
-		[6300, &"scout", &"cross_right", 340.0], [6360, &"scout", &"drop", 200.0],
+		[0, &"scout", &"cross_left", 20.0, &""], [0, &"scout", &"cross_right", 340.0, &""],
+		[150, &"sentry", &"hover", 230.0, &""], [210, &"scout", &"cross_right", 340.0, &""], [300, &"scout", &"cross_left", 20.0, &""],
+		[570, &"sentry", &"hover", 130.0, &""], [750, &"scout", &"drop", 80.0, &""], [798, &"scout", &"drop", 110.0, &""], [846, &"scout", &"drop", 80.0, &""],
+		[1200, &"skiff", &"skiff_cross", -24.0, &""],
+		[1800, &"scout", &"drop", 95.0, &""], [1800, &"scout", &"drop", 265.0, &""],
+		[1980, &"scout", &"drop", 95.0, &""], [1980, &"scout", &"drop", 265.0, &""],
+		[2280, &"sentry", &"hover", 180.0, &"twin_sentry"],
+		[2490, &"scout", &"drop", 95.0, &"weaver"], [2490, &"scout", &"drop", 265.0, &"weaver"],
+		[2730, &"scout", &"drop", 95.0, &"weaver"], [2730, &"scout", &"drop", 265.0, &"weaver"],
+		[3120, &"battery", &"hover", 300.0, &""], [3330, &"scout", &"drop", 110.0, &"bulwark"],
+		[3420, &"scout", &"cross_right", 340.0, &""], [3570, &"scout", &"drop", 120.0, &""], [3660, &"scout", &"drop", 95.0, &"weaver"],
+		[3900, &"battery", &"hover", 60.0, &""], [3900, &"battery", &"hover", 300.0, &"carriage_battery"],
+		[3990, &"scout", &"drop", 180.0, &""], [4110, &"scout", &"cross_left", 20.0, &""],
+		[4230, &"scout", &"drop", 160.0, &"weaver"], [4320, &"scout", &"cross_right", 340.0, &""],
+		[4440, &"scout", &"drop", 200.0, &"weaver"], [4560, &"scout", &"cross_left", 20.0, &""],
+		[4800, &"sentry", &"hover", 120.0, &"twin_sentry"], [4860, &"skiff", &"skiff_down", 300.0, &"escort"],
+		[5160, &"scout", &"drop", 90.0, &"bulwark"], [5340, &"scout", &"cross_right", 340.0, &""],
+		[5460, &"scout", &"drop", 110.0, &"weaver"], [5580, &"scout", &"cross_left", 20.0, &""],
+		[5880, &"battery", &"hover", 120.0, &"carriage_battery"], [5940, &"sentry", &"hover", 260.0, &"twin_sentry"],
+		[5970, &"scout", &"cross_left", 20.0, &""], [6060, &"scout", &"cross_right", 340.0, &""],
+		[6150, &"scout", &"drop", 180.0, &"bulwark"], [6240, &"scout", &"cross_left", 20.0, &""],
+		[6300, &"scout", &"drop", 265.0, &"weaver"], [6360, &"scout", &"drop", 200.0, &"weaver"],
 	]
 
 
@@ -895,26 +900,33 @@ func test_full_spawn_list_matches_trd_at_listed_ticks_in_both_fighters_and_ranks
 	var expected: Array = expected_full_spawn_list()
 	check(expected.size(), 46, "T9 lists 46 entries")
 	for fighter: Fighter in [LATCH, SWEEPER]:
-		for rank: int in [1, 3]:
-			var encounter := Encounter.new(null, fighter)
-			encounter.rank = rank
-			var actual: Array = []
-			for event in encounter.events:
-				if event.type == &"enemy_entered":
-					actual.append([0, event.kind, event.move, event.x])
-			for i in 6600:
-				encounter.step(Vector2.ZERO)
-				encounter.hull = 3
+		for mode in [0, 1]:
+			for rank: int in [1, 3]:
+				var encounter := Encounter.new(null, fighter, mode)
+				encounter.rank = rank
+				var actual: Array = []
+				var variants: Dictionary = {}
 				for event in encounter.events:
 					if event.type == &"enemy_entered":
-						actual.append([encounter.ticks, event.kind, event.move, event.x])
-			check(actual.size(), 46, "%s rank %d: 46 entries before 1:50" % [fighter.id, rank])
-			check(actual, expected, "%s rank %d: entries at listed ticks" % [fighter.id, rank])
-			var kinds := {&"scout": 0, &"sentry": 0, &"battery": 0, &"skiff": 0}
-			for item: Array in actual:
-				kinds[item[1]] += 1
-			check(kinds, {&"scout": 35, &"sentry": 5, &"battery": 4, &"skiff": 2}, "%s rank %d: 35/5/4/2 mix" % [fighter.id, rank])
-			check(encounter.phase, Encounter.Phase.CALM, "%s rank %d enters CALM at 1:50" % [fighter.id, rank])
+						actual.append([0, event.kind, event.move, event.x, event.variant])
+						variants[event.variant] = int(variants.get(event.variant, 0)) + 1
+				for i in 6600:
+					encounter.step(Vector2.ZERO)
+					encounter.hull = 3
+					for event in encounter.events:
+						if event.type == &"enemy_entered":
+							actual.append([encounter.ticks, event.kind, event.move, event.x, event.variant])
+							variants[event.variant] = int(variants.get(event.variant, 0)) + 1
+				var label: String = "%s mode %d rank %d" % [fighter.id, mode, rank]
+				check(actual.size(), 46, label + ": 46 entries before 1:50")
+				check(actual, expected, label + ": entries at listed ticks")
+				var kinds := {&"scout": 0, &"sentry": 0, &"battery": 0, &"skiff": 0}
+				for item: Array in actual:
+					kinds[item[1]] += 1
+				check(kinds, {&"scout": 35, &"sentry": 5, &"battery": 4, &"skiff": 2}, label + ": 35/5/4/2 mix")
+				check(variants, {&"": 27, &"weaver": 10, &"bulwark": 3, &"twin_sentry": 3, &"carriage_battery": 2, &"escort": 1},
+					label + ": subtype counts")
+				check(encounter.phase, Encounter.Phase.CALM, label + ": enters CALM at 1:50")
 
 
 func test_pressure_ceilings_and_warning_spacing_hold_when_nothing_is_destroyed() -> void:
@@ -1599,9 +1611,9 @@ func loop_tick(encounter: Encounter, until_tick: int) -> void:
 		encounter.step(Vector2.ZERO)
 
 
-func run_boss_script(fighter: Fighter, rank: int, side: int, one_barrel: bool, ship_y: float) -> Dictionary:
+func run_boss_script(fighter: Fighter, rank: int, side: int, one_barrel: bool, ship_y: float, mode: int = 0) -> Dictionary:
 	var stage: LaunchRail = PILOT.boss_stage(ship_y, side)
-	var encounter := Encounter.new(stage, fighter)
+	var encounter := Encounter.new(stage, fighter, mode)
 	encounter.rank = rank
 	var volleys_by_open: Dictionary = {}
 	var dmg_by_open: Dictionary = {}
@@ -1695,8 +1707,12 @@ func test_debug_boss_and_rank_shortcuts() -> void:
 	check(main.encounter.rank, 2, "boss starts at the debug rank")
 	check(main.encounter.fighter, LATCH, "boss uses the debug fighter")
 	check(main.encounter.ticks, 0, "boss shortcut starts at 0:00")
+	check(main.encounter.sector_index(), 3, "debug boss route starts in Clamp Head")
+	check(main.encounter.gun_mode, 0, "debug boss defaults to mode 0")
 	tick_main(main, 1)
 	check(main.encounter.phase, Encounter.Phase.CLAMPS, "boss run reaches CLAMPS on tick 1")
+	check(main.encounter.sector_index(), 3, "debug boss route stays in Clamp Head")
+	check(events_of(main.encounter.events, &"sector_entered").size(), 0, "debug boss route emits no route chime")
 	check(main.encounter.enemies.size(), 0, "no approach waves in the boss shortcut")
 	main._debug_key(KEY_F2)
 	check(main.encounter.rank, 3, "F2 cycles to rank 3 and restarts the boss")
@@ -1711,6 +1727,10 @@ func test_debug_boss_and_rank_shortcuts() -> void:
 	check(main.encounter.rank, 3, "rank kept on F1")
 	tick_main(main, 1)
 	check(main.encounter.phase, Encounter.Phase.CLAMPS, "restarted Sweeper boss reaches CLAMPS")
+	main._debug_mode = 1
+	main._debug_key(KEY_F3)
+	check(main.encounter.gun_mode, 1, "debug --mode=alt reaches the encounter")
+	check(main.encounter.sector_index(), 3, "alternate-mode boss shortcut starts in Clamp Head")
 	main.free()
 
 
@@ -2656,3 +2676,848 @@ func test_two_enemy_shots_on_one_tick_cost_one_hull_point() -> void:
 	check(hit_tick, 58, "both shots arrive together at tick 58")
 	check(encounter.hull, 2, "only one hull point is lost")
 	check(encounter.enemy_shots.size(), 0, "both hitting shots are removed")
+
+
+# ---- orbit-rich: sectors, gun modes and subtypes ---------------------------
+
+func volley_shots(encounter: Encounter, volley_id: int) -> Array:
+	var out: Array = []
+	for shot in encounter.friendly_shots:
+		if shot.volley == volley_id:
+			out.append([shot.offset_x, shot.damage, shot.diagonal, shot.group])
+	return out
+
+
+func test_sector_index_and_route_chime_only_at_boundary_ticks() -> void:
+	var stage := LaunchRail.new()
+	check(stage.sector_ticks, PackedInt32Array([0, 1200, 3900, 6600]), "sector boundaries")
+	check(stage.sector_names, PackedStringArray(["BERTH YARD", "CAPACITOR SPINE", "LOCKDOWN GATE", "CLAMP HEAD"]), "sector names")
+	check(stage.sector_labels, PackedStringArray(["0:00", "0:20", "1:05", "1:50"]), "sector labels")
+	stage.spawns = []
+	var encounter := Encounter.new(stage, LATCH)
+	check(encounter.sector_index(), 0, "sector 0 at tick 0")
+	var boundaries: Array = []
+	var clamps_tick := -1
+	while encounter.ticks < 7200:
+		encounter.step(Vector2.ZERO)
+		for event in events_of(encounter.events, &"sector_entered"):
+			boundaries.append([encounter.ticks, int(event.sector), event.name])
+		if encounter.events.any(func(e: Dictionary) -> bool: return e.type == &"clamps_started"):
+			clamps_tick = encounter.ticks
+		match encounter.ticks:
+			1199: check(encounter.sector_index(), 0, "still sector 0 at tick 1199")
+			1200: check(encounter.sector_index(), 1, "sector 1 at tick 1200")
+			3899: check(encounter.sector_index(), 1, "still sector 1 at tick 3899")
+			3900: check(encounter.sector_index(), 2, "sector 2 at tick 3900")
+			6599: check(encounter.sector_index(), 2, "still sector 2 at tick 6599")
+			6600: check(encounter.sector_index(), 3, "sector 3 at tick 6600")
+			7200: check(encounter.sector_index(), 3, "sector 3 at boss start 7200")
+	check(boundaries, [[1200, 1, "CAPACITOR SPINE"], [3900, 2, "LOCKDOWN GATE"], [6600, 3, "CLAMP HEAD"]],
+		"route chime events only on boundary ticks")
+	check(clamps_tick, 7200, "boss clamps start at 2:00")
+	for i in 10:
+		encounter.step(Vector2.ZERO)
+		check(events_of(encounter.events, &"sector_entered").size(), 0, "no repeated chime at tick %d" % encounter.ticks)
+	# Debug boss route starts in Clamp Head at tick 0 with no route chime.
+	var boss_stage := LaunchRail.new()
+	boss_stage.spawns = []
+	boss_stage.calm_tick = 0
+	boss_stage.clamps_tick = 0
+	boss_stage.calm_preview_offsets = PackedInt32Array()
+	var boss := Encounter.new(boss_stage, LATCH)
+	check(boss.sector_index(), 3, "debug boss route starts in sector 3")
+	var boss_chimes := 0
+	for i in 5:
+		boss.step(Vector2.ZERO)
+		boss_chimes += events_of(boss.events, &"sector_entered").size()
+	check(boss.sector_index(), 3, "debug boss route stays in sector 3")
+	check(boss.phase, Encounter.Phase.CLAMPS, "debug boss route enters CLAMPS")
+	check(boss_chimes, 0, "debug boss route emits no route chime")
+
+
+func test_fighter_mode_data_and_backward_compatible_shots() -> void:
+	check(LATCH.mode_count(), 2, "Latch has two modes")
+	check([LATCH.mode_title(0), LATCH.mode_title(1)], ["SPEAR", "SLUG"], "Latch mode titles")
+	check([LATCH.mode_id(0), LATCH.mode_id(1)], [&"spear", &"slug"], "Latch mode ids")
+	check([LATCH.forward_interval(0), LATCH.forward_interval(1)], [12, 18], "Latch forward intervals")
+	check([LATCH.alternates_forward(0), LATCH.alternates_forward(1)], [false, false], "Latch modes do not alternate")
+	check([SWEEPER.mode_title(0), SWEEPER.mode_title(1)], ["TWIN", "RAPID"], "Sweeper mode titles")
+	check([SWEEPER.mode_id(0), SWEEPER.mode_id(1)], [&"twin", &"rapid"], "Sweeper mode ids")
+	check([SWEEPER.forward_interval(0), SWEEPER.forward_interval(1)], [12, 6], "Sweeper forward intervals")
+	check([SWEEPER.alternates_forward(0), SWEEPER.alternates_forward(1)], [false, true], "only Rapid alternates")
+	for rank in [1, 2, 3]:
+		check(Array(LATCH.forward_shots(rank)), Array(LATCH.forward_shots(rank, 0, 0)), "Latch rank %d mode 0 default" % rank)
+		check(Array(SWEEPER.forward_shots(rank)), Array(SWEEPER.forward_shots(rank, 0, 1)), "Sweeper rank %d mode 0 ignores parity" % rank)
+	check(Array(LATCH.forward_shots(1)), [Vector3(0, 2, 0)], "Latch Spear R1")
+	check(Array(LATCH.forward_shots(3)), [Vector3(-4, 2, 0), Vector3(4, 2, 1)], "Latch Spear R3")
+	check(Array(SWEEPER.forward_shots(1)), [Vector3(-12, 1, 0), Vector3(12, 1, 0)], "Sweeper Twin R1")
+	check(Array(SWEEPER.forward_shots(3)), [Vector3(-15, 1, 0), Vector3(-9, 1, 0), Vector3(9, 1, 1), Vector3(15, 1, 1)], "Sweeper Twin R3")
+	var latch_slug: Dictionary = {
+		1: [Vector3(0, 3, 0)],
+		2: [Vector3(0, 3, 0)],
+		3: [Vector3(-5, 3, 0), Vector3(5, 3, 1)],
+	}
+	for rank in [1, 2, 3]:
+		check(Array(LATCH.forward_shots(rank, 1)), latch_slug[rank], "Latch Slug R%d" % rank)
+		check(Array(LATCH.forward_shots(rank, 1, 1)), latch_slug[rank], "Slug R%d ignores parity" % rank)
+	for rank in [1, 2]:
+		check(Array(SWEEPER.forward_shots(rank, 1, 0)), [Vector3(-10, 1, 0)], "Rapid R%d left volley" % rank)
+		check(Array(SWEEPER.forward_shots(rank, 1, 1)), [Vector3(10, 1, 1)], "Rapid R%d right volley" % rank)
+	check(Array(SWEEPER.forward_shots(3, 1, 0)), [Vector3(-14, 1, 0), Vector3(-8, 1, 0)], "Rapid R3 left bank")
+	check(Array(SWEEPER.forward_shots(3, 1, 1)), [Vector3(8, 1, 1), Vector3(14, 1, 1)], "Rapid R3 right bank")
+	check(Array(LATCH.forward_shots(1, 9)), Array(LATCH.forward_shots(1, 1)), "mode index clamps high")
+	check(LATCH.forward_interval(-3), 12, "interval clamps low")
+	check(Encounter.new(bare_stage(), LATCH).gun_mode, 0, "default gun mode 0")
+	check(Encounter.new(bare_stage(), LATCH, 1).gun_mode, 1, "gun mode 1")
+	check(Encounter.new(bare_stage(), LATCH, 5).gun_mode, 1, "gun mode clamps high")
+	check(Encounter.new(bare_stage(), SWEEPER, -2).gun_mode, 0, "gun mode clamps low")
+	var default_event := Encounter.new(bare_stage(), LATCH, 0)
+	check(default_event.gun_mode, 0, "default encounter keeps mode 0")
+	default_event.step(Vector2.ZERO)
+	var fired0 := events_of(default_event.events, &"volley_fired")
+	check([int(fired0[0].mode), fired0[0].style, bool(fired0[0].forward), bool(fired0[0].diagonal)],
+		[0, &"spear", true, false], "default volley event carries mode 0 flags and style")
+	var sweeper_event := Encounter.new(bare_stage(), SWEEPER, 0)
+	sweeper_event.step(Vector2.ZERO)
+	var fired_sw := events_of(sweeper_event.events, &"volley_fired")
+	check([int(fired_sw[0].mode), fired_sw[0].style, Array(fired_sw[0].offsets)],
+		[0, &"twin", [-12.0, 12.0]], "Twin volley event lists both offsets")
+
+
+func test_all_four_modes_deal_equal_dps_at_each_rank() -> void:
+	for fighter: Fighter in [LATCH, SWEEPER]:
+		for mode in [0, 1]:
+			for rank in [1, 2, 3]:
+				var stage := bare_stage()
+				stage.hover_ticks = 0
+				stage.battery_size = Vector2(64, 80)
+				stage.battery_health = 100000
+				stage.spawns = [{"tick": 0, "kind": &"battery", "move": &"hover", "x": 180.0, "y": 140.0, "warnings": PackedInt32Array()}]
+				var encounter := Encounter.new(stage, fighter, mode)
+				encounter.rank = rank
+				var damage := 0
+				# Hits on ticks 34..1833 are all shots fired on ticks 1..1800.
+				for i in 1833:
+					encounter.step(Vector2.ZERO)
+					if encounter.ticks >= 34 and encounter.ticks <= 1833:
+						for event in events_of(encounter.events, &"shot_hit"):
+							if event.target == &"enemy":
+								damage += int(event.damage)
+				check(damage, 300 if rank < 3 else 600,
+					"%s mode %d rank %d: 10 dps at R1-2, 20 dps at R3" % [fighter.id, mode, rank])
+
+
+func test_diagonal_cycle_stays_12_ticks_with_independent_forward_cadence() -> void:
+	for fighter: Fighter in [LATCH, SWEEPER]:
+		for rank in [2, 3]:
+			var encounter := Encounter.new(bare_stage(), fighter, 1)
+			encounter.rank = rank
+			var forward_count := 0
+			var diagonal_count := 0
+			var forward_ticks: Array[int] = []
+			var diagonal_ticks: Array[int] = []
+			var both_ticks: Array[int] = []
+			var parity := 0
+			var expected_volley := 1
+			for i in 120:
+				encounter.step(Vector2.ZERO)
+				var events := events_of(encounter.events, &"volley_fired")
+				var forward_due: bool = (encounter.ticks - 1) % fighter.forward_interval(1) == 0
+				var diagonal_due: bool = (encounter.ticks - 1) % 12 == 0
+				check(events.size(), 1 if forward_due or diagonal_due else 0,
+					"%s rank %d one volley event on tick %d" % [fighter.id, rank, encounter.ticks])
+				if events.is_empty():
+					continue
+				var event: Dictionary = events[0]
+				check(event.volley, expected_volley, "volley ids increase once per firing tick")
+				expected_volley += 1
+				check(event.mode, 1, "event records mode 1")
+				check(event.style, fighter.mode_id(1), "event records style")
+				check(event.rank, rank, "event records rank")
+				check(bool(event.forward), forward_due, "forward flag on tick %d" % encounter.ticks)
+				check(bool(event.diagonal), diagonal_due, "diagonal flag on tick %d" % encounter.ticks)
+				var expected_offsets := PackedFloat32Array()
+				if forward_due:
+					forward_count += 1
+					forward_ticks.append(encounter.ticks)
+					var shots: PackedVector3Array = fighter.forward_shots(rank, 1, parity)
+					for v in shots:
+						expected_offsets.append(v.x)
+					if parity == 0:
+						if fighter == LATCH:
+							check(Array(event.forward_offsets), [-5.0, 5.0] if rank == 3 else [0.0], "Slug forward offsets")
+						else:
+							check(Array(event.forward_offsets), [-14.0, -8.0] if rank == 3 else [-10.0], "Rapid left offsets")
+					else:
+						check(Array(event.forward_offsets), [8.0, 14.0] if rank == 3 else [10.0], "Rapid right offsets")
+					if fighter == SWEEPER:
+						parity = 1 - parity
+					if diagonal_due:
+						both_ticks.append(encounter.ticks)
+				else:
+					check(event.forward_offsets, PackedFloat32Array(), "no forward offsets on diagonal-only tick")
+				if diagonal_due:
+					diagonal_count += 1
+					diagonal_ticks.append(encounter.ticks)
+					check(Array(event.diagonal_offsets), [-20.0, 20.0], "diagonals start at x -20 and +20")
+					expected_offsets.append_array(PackedFloat32Array([-20.0, 20.0]))
+				else:
+					check(event.diagonal_offsets, PackedFloat32Array(), "no diagonal offsets on forward-only tick")
+				check(event.offsets, expected_offsets, "volley event lists every offset for its muzzles")
+				check(int(event.count), expected_offsets.size(), "event count matches offsets")
+			check(diagonal_ticks, [1, 13, 25, 37, 49, 61, 73, 85, 97, 109], "%s rank %d diagonals every 12 ticks" % [fighter.id, rank])
+			check(diagonal_count, 10, "%s rank %d ten diagonal volleys in 120 ticks" % [fighter.id, rank])
+			if fighter == LATCH:
+				check(forward_ticks, [1, 19, 37, 55, 73, 91, 109], "Slug forward every 18 ticks")
+				check(both_ticks, [1, 37, 73, 109], "Slug overlap ticks keep one volley")
+			else:
+				check(forward_ticks, [1, 7, 13, 19, 25, 31, 37, 43, 49, 55, 61, 67, 73, 79, 85, 91, 97, 103, 109, 115], "Rapid forward every 6 ticks")
+				check(both_ticks, [1, 13, 25, 37, 49, 61, 73, 85, 97, 109], "Rapid overlap ticks keep one volley")
+	# Actual shots created on overlap, diagonal-only and forward-only ticks.
+	var slug := Encounter.new(bare_stage(), LATCH, 1)
+	slug.rank = 2
+	slug.step(Vector2.ZERO)
+	check(volley_shots(slug, 1), [[0.0, 3, false, 0], [-20.0, 1, true, -1], [20.0, 1, true, -2]], "Slug R2 tick 1 creates forward plus diagonals")
+	step_until(slug, 13)
+	check(volley_shots(slug, 2), [[-20.0, 1, true, -1], [20.0, 1, true, -2]], "Slug tick 13 creates diagonals only")
+	step_until(slug, 19)
+	check(volley_shots(slug, 3), [[0.0, 3, false, 0]], "Slug tick 19 creates forward only")
+	slug.rank = 3
+	slug.friendly_shots.clear()
+	slug.step(Vector2.ZERO)  # tick 20
+	step_until(slug, 37)
+	check(volley_shots(slug, 5), [[-5.0, 3, false, 0], [5.0, 3, false, 1], [-20.0, 1, true, -1], [20.0, 1, true, -2]],
+		"Slug R3 overlap tick creates two barrels plus diagonals")
+	var rapid := Encounter.new(bare_stage(), SWEEPER, 1)
+	rapid.rank = 3
+	rapid.step(Vector2.ZERO)
+	check(volley_shots(rapid, 1), [[-14.0, 1, false, 0], [-8.0, 1, false, 0], [-20.0, 1, true, -1], [20.0, 1, true, -2]],
+		"Rapid R3 tick 1 fires left bank plus diagonals")
+	step_until(rapid, 7)
+	check(volley_shots(rapid, 2), [[8.0, 1, false, 1], [14.0, 1, false, 1]], "Rapid R3 tick 7 fires right bank only")
+	step_until(rapid, 13)
+	check(volley_shots(rapid, 3), [[-14.0, 1, false, 0], [-8.0, 1, false, 0], [-20.0, 1, true, -1], [20.0, 1, true, -2]],
+		"Rapid R3 tick 13 fires left bank plus diagonals")
+
+
+func test_rapid_parity_survives_cell_pickup_and_resets_on_new_encounter() -> void:
+	var stage := bare_stage()
+	stage.start = Vector2(100, 520)
+	stage.hover_ticks = 0
+	stage.spawns = [{"tick": 0, "kind": &"skiff", "move": &"hover", "x": 100.0, "y": 250.0}]
+	var encounter := Encounter.new(stage, SWEEPER, 1)
+	encounter.rank = 2
+	var forward_by_tick: Dictionary = {}
+	var pickup_tick := -1
+	var pickup_rank := 0
+	var destroyed_tick := -1
+	for i in 140:
+		var drag := Vector2.ZERO
+		if not encounter.cells.is_empty():
+			var cell: Encounter.Cell = encounter.cells[0]
+			drag = Vector2(cell.position.x - encounter.ship.x, cell.position.y + 2.5 - encounter.ship.y)
+		encounter.step(drag)
+		for event in events_of(encounter.events, &"enemy_destroyed"):
+			if event.kind == &"skiff":
+				destroyed_tick = encounter.ticks
+		for event in events_of(encounter.events, &"cell_collected"):
+			pickup_tick = encounter.ticks
+			pickup_rank = int(event.rank)
+		for event in events_of(encounter.events, &"volley_fired"):
+			if bool(event.forward):
+				forward_by_tick[encounter.ticks] = [int(event.rank), Array(event.forward_offsets)]
+	check(destroyed_tick, 67, "escort-free skiff fixture breaks on tick 67")
+	check(pickup_tick, 97, "cell is collected on tick 97, after the tick-97 volley")
+	check(pickup_rank, 3, "cell raises rank 2 to 3")
+	check(forward_by_tick.get(61), [2, [-10.0]], "Rapid tick 61 left volley at rank 2")
+	check(forward_by_tick.get(91), [2, [10.0]], "Rapid tick 91 right volley at rank 2")
+	check(forward_by_tick.get(97), [2, [-10.0]], "tick 97 fires before pickup, still rank 2 and left")
+	check(forward_by_tick.get(103), [3, [8.0, 14.0]], "next volley after pickup uses rank 3 and keeps odd parity")
+	check(forward_by_tick.get(109), [3, [-14.0, -8.0]], "parity continues after the pickup volley")
+	var fresh := Encounter.new(stage, SWEEPER, 1)
+	fresh.rank = 2
+	fresh.step(Vector2.ZERO)
+	var fresh_events := events_of(fresh.events, &"volley_fired")
+	check(fresh_events.size(), 1, "new encounter fires once on tick 1")
+	check(Array(fresh_events[0].forward_offsets), [-10.0], "new encounter resets Rapid parity to the left side")
+	check(fresh.forward_parity, 1, "new encounter starts at parity 0 then toggles")
+
+
+func test_rank1_warning_only_pilot_reaches_2_00_in_all_four_modes() -> void:
+	for fighter: Fighter in [LATCH, SWEEPER]:
+		for mode in [0, 1]:
+			var encounter := Encounter.new(null, fighter, mode)
+			var hull_hits := 0
+			var guard := 0
+			while encounter.ticks < 7200 and encounter.outcome == Encounter.Outcome.RUNNING and guard < 8000:
+				encounter.step(PILOT.approach_drag(encounter, true))
+				hull_hits += events_of(encounter.events, &"hull_hit").size()
+				guard += 1
+			var label: String = "%s mode %d" % [fighter.id, mode]
+			check(encounter.ticks, 7200, label + ": pilot reaches 2:00")
+			check(encounter.outcome, Encounter.Outcome.RUNNING, label + ": run alive at 2:00")
+			check(hull_hits, 0, label + ": takes no hull hits through the approach")
+			check(encounter.hull, 3, label + ": keeps all 3 hull")
+			check(encounter.rank, 1, label + ": stays rank 1")
+
+
+func test_all_four_modes_win_boss_from_both_sides_at_ranks_1_and_3() -> void:
+	var modes: Array = [
+		[LATCH, 0, "latch-spear"],
+		[LATCH, 1, "latch-slug"],
+		[SWEEPER, 0, "sweeper-twin"],
+		[SWEEPER, 1, "sweeper-rapid"],
+	]
+	for entry: Array in modes:
+		var fighter: Fighter = entry[0]
+		var mode: int = entry[1]
+		for rank in [1, 3]:
+			for side in [0, 1]:
+				var r: Dictionary = run_boss_script(fighter, rank, side, false, 520.0, mode)
+				var label: String = "%s r%d side%d" % [entry[2], rank, side]
+				check(r.outcome, Encounter.Outcome.WON, label + " wins")
+				check(r.frozen, true, label + " freezes after win")
+				check(r.hull, 3, label + " hull intact")
+				check(r.hull_hits, 0, label + " took no hits")
+				if rank == 1:
+					check(r.openings, 5, label + " breaks the drive in the 5th opening")
+					check(r.clamp_break >= 950 and r.clamp_break <= 1010, true, label + " clamp breaks near 16 s (tick %d)" % r.clamp_break)
+					check(r.drive_ticks >= 1770 and r.drive_ticks <= 1810, true, label + " drive falls near 30 s (%d ticks)" % r.drive_ticks)
+				else:
+					check(r.openings, 3, label + " breaks the drive in the 3rd opening")
+					check(r.drive_ticks >= 1000 and r.drive_ticks <= 1060, true, label + " rank 3 drive falls near 17 s (%d ticks)" % r.drive_ticks)
+				if side == 0:
+					print("MODEBOSS %s win_tick=%d clamp_break=%d drive_start=%d drive_ticks=%d openings=%d volleys=%s damage=%s" % [
+						label, r.win_tick, r.clamp_break, r.drive_start, r.drive_ticks, r.openings, str(r.volleys), str(r.damage)])
+
+
+func test_weaver_variant_motion_health_and_harmless() -> void:
+	var stage := bare_stage()
+	stage.hover_ticks = 0
+	stage.start = Vector2(300, 520)
+	stage.spawns = [{"tick": 0, "kind": &"scout", "variant": &"weaver", "move": &"drop", "x": 95.0, "y": 0.0}]
+	var encounter := Encounter.new(stage, LATCH)
+	var enemy: Encounter.Enemy = encounter.enemies[0]
+	check([enemy.kind, enemy.variant, enemy.health, enemy.size], [&"scout", &"weaver", 3, Vector2(28, 28)], "weaver stats")
+	var fired := 0
+	for i in 240:
+		encounter.step(Vector2.ZERO)
+		fired += events_of(encounter.events, &"sentry_fired").size()
+		match encounter.ticks:
+			1:
+				check_near(enemy.position.x, 95.0 + 40.0 * sin(TAU / 90.0), 0.001, "weaver x at tick 1")
+				check_near(enemy.position.y, 160.0 / 60.0, 0.001, "weaver descends at 160 u/s")
+			23:
+				check_near(enemy.position.x, 95.0 + 40.0 * sin(TAU * 23.0 / 90.0), 0.001, "weaver swings right")
+			45:
+				check_near(enemy.position.x, 95.0, 0.001, "weaver returns to base x at tick 45")
+				check_near(enemy.position.y, 120.0, 0.001, "weaver y at 2 s")
+			68:
+				check_near(enemy.position.x, 95.0 + 40.0 * sin(TAU * 68.0 / 90.0), 0.001, "weaver swings left")
+			239:
+				check(encounter.enemies.size(), 1, "weaver still present at tick 239")
+	check(encounter.enemies.size(), 0, "weaver leaves at y 640 on tick 240")
+	check(fired, 0, "weaver never fires")
+	check(encounter.enemy_shots.size(), 0, "weaver creates no shots")
+	check(encounter.hull, 3, "weaver is harmless")
+
+
+func test_pressure_ceilings_hold_in_every_gun_mode() -> void:
+	# Health is huge so no subtype can die mid-step in any mode.
+	var high_health := LaunchRail.new()
+	high_health.scout_health = 100000
+	high_health.sentry_health = 100000
+	high_health.battery_health = 100000
+	high_health.skiff_health = 100000
+	high_health.bulwark_health = 100000
+	for fighter: Fighter in [LATCH, SWEEPER]:
+		for mode in [0, 1]:
+			var encounter := Encounter.new(high_health, fighter, mode)
+			var max_enemies := 0
+			var max_armed := 0
+			var warnings := 0
+			var sentry_ticks: Array[int] = []
+			for i in 6600:
+				encounter.step(Vector2.ZERO)
+				encounter.hull = 3
+				max_enemies = maxi(max_enemies, encounter.enemies.size())
+				var armed := 0
+				for enemy in encounter.enemies:
+					if enemy.kind == &"sentry" or enemy.kind == &"battery":
+						armed += 1
+				max_armed = maxi(max_armed, armed)
+				var active_warnings := 0
+				for enemy in encounter.enemies:
+					if enemy.kind == &"sentry" and enemy.flashing:
+						active_warnings += 1
+				for stripe in encounter.stripes:
+					if stripe.harmful:
+						active_warnings += 1
+				if active_warnings > 1:
+					check(active_warnings, 1, "at most one warning on tick %d" % encounter.ticks)
+				for event in encounter.events:
+					match event.type:
+						&"sentry_flash":
+							warnings += 1
+							sentry_ticks.append(encounter.ticks)
+						&"stripe_warning":
+							if bool(event.harmful):
+								warnings += 1
+			var label: String = "%s mode %d" % [fighter.id, mode]
+			check(max_enemies, 6, label + ": W1-W8 reaches six at most")
+			check(max_armed, 2, label + ": W1-W8 reaches two armed at most")
+			check(warnings, 19, label + ": 12 stripes and 7 sentry flashes")
+			check(sentry_ticks, [300, 720, 2430, 4950, 5190, 6090, 6315], label + ": sentry flash schedule")
+			check(encounter.phase, Encounter.Phase.CALM, label + ": enters CALM at 1:50")
+			check([encounter.enemies.size(), encounter.stripes.size(), encounter.enemy_shots.size()], [0, 0, 0], label + ": calm clears the arena")
+
+
+func test_bulwark_health_size_slow_drop_and_harmless_body() -> void:
+	var stage := bare_stage()
+	stage.hover_ticks = 0
+	stage.start = Vector2(300, 520)
+	stage.spawns = [{"tick": 0, "kind": &"scout", "variant": &"bulwark", "move": &"drop", "x": 180.0, "y": 0.0}]
+	var enc := Encounter.new(stage, LATCH)
+	var b: Encounter.Enemy = enc.enemies[0]
+	check([b.kind, b.variant, b.health, b.max_health, b.size], [&"scout", &"bulwark", 6, 6, Vector2(48, 40)], "bulwark stats")
+	check(b.position, Vector2(180, 0), "bulwark starts at entry")
+	step_until(enc, 60)
+	check_near(b.position.y, 60.0, 0.001, "bulwark drops at 60 u/s (1 s)")
+	check(b.position.x, 180.0, "bulwark keeps its column")
+	step_until(enc, 639)
+	check(enc.enemies.size(), 1, "bulwark still present at tick 639")
+	step_until(enc, 640)
+	check(enc.enemies.size(), 0, "bulwark leaves at y 640 on tick 640")
+	check(enc.hull, 3, "bulwark never shoots")
+	var hit_stage := bare_stage()
+	hit_stage.hover_ticks = 0
+	hit_stage.start = Vector2(180, 520)
+	hit_stage.spawns = [{"tick": 0, "kind": &"scout", "variant": &"bulwark", "move": &"hover", "x": 180.0, "y": 520.0}]
+	var hit_enc := Encounter.new(hit_stage, LATCH)
+	check(hit_enc.enemies[0].health, 6, "bulwark fixture health 6")
+	var destroyed_tick := -1
+	for i in 40:
+		hit_enc.step(Vector2.ZERO)
+		for event in events_of(hit_enc.events, &"enemy_destroyed"):
+			if event.variant == &"bulwark":
+				destroyed_tick = hit_enc.ticks
+	check(destroyed_tick, 25, "three 2-damage Latch volleys break a bulwark on tick 25")
+	check(hit_enc.hull, 3, "touching a bulwark for 25 ticks costs no hull")
+
+
+func test_twin_arc_lock_pair_symmetry_warning_lines_and_fire_match() -> void:
+	var stage := bare_stage()
+	stage.hover_ticks = 0
+	stage.start = Vector2(230, 520)
+	stage.spawns = [{"tick": 0, "kind": &"sentry", "variant": &"twin_sentry", "move": &"hover", "x": 180.0, "y": 150.0, "flashes": PackedInt32Array([10])}]
+	var enc := Encounter.new(stage, LATCH)
+	var sentry: Encounter.Enemy = enc.enemies[0]
+	check([sentry.kind, sentry.variant, sentry.health, sentry.size], [&"sentry", &"twin_sentry", 10, Vector2(36, 36)], "twin sentry stats")
+	step_until(enc, 9)
+	check(sentry.flashing, false, "not flashing before tick 10")
+	enc.step(Vector2.ZERO)
+	check(sentry.flashing, true, "flash starts at tick 10")
+	var delta := Vector2(230 - 180, 520 - 150)
+	var base_angle := atan2(delta.x, delta.y)
+	var spread := deg_to_rad(14.0)
+	var d0 := Vector2(sin(base_angle - spread), cos(base_angle - spread))
+	var d1 := Vector2(sin(base_angle + spread), cos(base_angle + spread))
+	check(sentry.lock_directions.size(), 2, "two locked directions")
+	check_near(sentry.lock_directions[0].x, d0.x, 0.001, "left twin direction x")
+	check_near(sentry.lock_directions[0].y, d0.y, 0.001, "left twin direction y")
+	check_near(sentry.lock_directions[1].x, d1.x, 0.001, "right twin direction x")
+	check_near(sentry.lock_directions[1].y, d1.y, 0.001, "right twin direction y")
+	check_near(rad_to_deg(atan2(d0.x, d0.y) - base_angle), -14.0, 0.001, "first line is -14 deg from base")
+	check_near(rad_to_deg(atan2(d1.x, d1.y) - base_angle), 14.0, 0.001, "second line is +14 deg from base")
+	check_near(sentry.lock_direction.x, sin(base_angle), 0.001, "base lock direction x")
+	check_near(sentry.lock_direction.y, cos(base_angle), 0.001, "base lock direction y")
+	check(Array(enc.sentry_aim_directions(sentry)), Array(sentry.lock_directions), "helper exposes exact twin lines")
+	var flash_events := events_of(enc.events, &"sentry_flash")
+	check(flash_events.size(), 1, "one twin flash event")
+	check(bool(flash_events[0].twin), true, "flash event marks twin")
+	check(int(flash_events[0].fires_tick), 46, "twin fires 36 ticks after flash")
+	check(Array(flash_events[0].directions), Array(sentry.lock_directions), "flash event carries both directions")
+	step_until(enc, 45)
+	check(sentry.flashing, true, "warning lines stay through the flash")
+	check(enc.enemy_shots.size(), 0, "no shot before flash ends")
+	check(Array(enc.sentry_aim_directions(sentry)), Array(sentry.lock_directions), "lines unchanged during flash")
+	enc.step(Vector2.ZERO)
+	check(sentry.flashing, false, "flash ends at tick 46")
+	check(enc.enemy_shots.size(), 2, "twin fires two shots at flash end")
+	var fired_events := events_of(enc.events, &"sentry_fired")
+	check(fired_events.size(), 1, "one twin fired event")
+	check(int(fired_events[0].count), 2, "fired event count 2")
+	check(Array(fired_events[0].directions), Array(sentry.lock_directions), "fired event directions match warning lines")
+	if enc.enemy_shots.size() == 2:
+		check_near(enc.enemy_shots[0].velocity.x, d0.x * 240.0, 0.01, "left shot vx matches line")
+		check_near(enc.enemy_shots[0].velocity.y, d0.y * 240.0, 0.01, "left shot vy matches line")
+		check_near(enc.enemy_shots[1].velocity.x, d1.x * 240.0, 0.01, "right shot vx matches line")
+		check_near(enc.enemy_shots[1].velocity.y, d1.y * 240.0, 0.01, "right shot vy matches line")
+	step_until(enc, 200)
+	check(enc.hull, 3, "symmetric V misses a ship on the locked base line")
+	check(enc.sentry_aim_directions(sentry), PackedVector2Array(), "helper empty after flash")
+
+
+func test_twin_arc_clamps_aim_down_at_lane_edges_and_cancels_when_destroyed() -> void:
+	var stage := bare_stage()
+	stage.hover_ticks = 0
+	stage.start = Vector2(332, 220)
+	stage.spawns = [{"tick": 0, "kind": &"sentry", "variant": &"twin_sentry", "move": &"hover", "x": 120.0, "y": 150.0, "flashes": PackedInt32Array([5])}]
+	var enc := Encounter.new(stage, LATCH)
+	step_until(enc, 5)
+	var sentry: Encounter.Enemy = enc.enemies[0]
+	check(sentry.flashing, true, "corner twin flashes at tick 5")
+	check_near(rad_to_deg(atan2(sentry.lock_direction.x, sentry.lock_direction.y)), 70.0, 0.001, "base aim clamps to 70 deg from down")
+	check(sentry.lock_directions.size(), 2, "clamped pair has two directions")
+	check_near(rad_to_deg(atan2(sentry.lock_directions[0].x, sentry.lock_directions[0].y)), 56.0, 0.001, "low line is 14 deg left of base")
+	check_near(rad_to_deg(atan2(sentry.lock_directions[1].x, sentry.lock_directions[1].y)), 84.0, 0.001, "high line is 14 deg right of base")
+	check(sentry.lock_directions[0].y > 0.0 and sentry.lock_directions[1].y > 0.0, true, "both directions point down at lane edge")
+	step_until(enc, 41)
+	check(enc.enemy_shots.size(), 2, "clamped twin fires both shots")
+	for shot in enc.enemy_shots:
+		check(shot.velocity.y > 0.0, true, "clamped twin shots travel downward")
+	var cancel_stage := bare_stage()
+	cancel_stage.hover_ticks = 0
+	cancel_stage.start = Vector2(180, 520)
+	cancel_stage.sentry_health = 4
+	cancel_stage.spawns = [{"tick": 0, "kind": &"sentry", "variant": &"twin_sentry", "move": &"hover", "x": 180.0, "y": 150.0, "flashes": PackedInt32Array([40])}]
+	var ce := Encounter.new(cancel_stage, LATCH)
+	var fired_count := 0
+	var destroyed_tick := -1
+	var flashing_at_40 := false
+	for i in 100:
+		ce.step(Vector2.ZERO)
+		fired_count += events_of(ce.events, &"sentry_fired").size()
+		for event in events_of(ce.events, &"enemy_destroyed"):
+			if event.variant == &"twin_sentry":
+				destroyed_tick = ce.ticks
+		if ce.ticks == 40:
+			flashing_at_40 = ce.enemies.size() == 1 and ce.enemies[0].flashing
+	check(flashing_at_40, true, "twin sentry alive and flashing at tick 40")
+	check(destroyed_tick >= 40 and destroyed_tick < 76, true, "twin sentry destroyed during its flash (tick %s)" % destroyed_tick)
+	check(ce.enemies.size(), 0, "twin sentry removed")
+	check(fired_count, 0, "destroyed twin fires neither shot")
+	check(ce.enemy_shots.size(), 0, "no twin shots in the air")
+	check(ce.hull, 3, "no damage from the canceled twin")
+
+
+func test_carriage_battery_glides_between_warnings_and_locks() -> void:
+	var stage := bare_stage()
+	stage.hover_ticks = 0
+	stage.start = Vector2(28, 520)
+	stage.spawns = [{"tick": 0, "kind": &"battery", "variant": &"carriage_battery", "move": &"hover", "x": 300.0, "y": 130.0, "leave_tick": 100000, "strike_side": &"right", "warnings": PackedInt32Array([120, 300]), "rail_xs": PackedFloat32Array([240.0, 300.0])}]
+	var enc := Encounter.new(stage, LATCH)
+	var battery: Encounter.Enemy = enc.enemies[0]
+	check([battery.kind, battery.variant, battery.health, battery.size], [&"battery", &"carriage_battery", 16, Vector2(40, 40)], "carriage battery stats")
+	var warning_ticks: Array = []
+	var strike_ticks: Array = []
+	while enc.ticks < 400:
+		enc.step(Vector2.ZERO)
+		for event in events_of(enc.events, &"stripe_warning"):
+			warning_ticks.append([enc.ticks, int(event.owner_id), event.source])
+		for event in events_of(enc.events, &"stripe_strike"):
+			strike_ticks.append([enc.ticks, int(event.owner_id)])
+		match enc.ticks:
+			59: check_near(battery.position.x, 241.0, 0.001, "carriage glides left at 1 unit per tick")
+			60: check_near(battery.position.x, 240.0, 0.001, "carriage waits at first rail x")
+			120: check_near(battery.position.x, 240.0, 0.001, "carriage locks on warning tick")
+			160: check_near(battery.position.x, 240.0, 0.001, "carriage frozen mid warning")
+			194: check_near(battery.position.x, 240.0, 0.001, "carriage frozen through strike")
+			195: check_near(battery.position.x, 241.0, 0.001, "carriage resumes glide after lock")
+			254: check_near(battery.position.x, 300.0, 0.001, "carriage reaches second rail x")
+			300: check_near(battery.position.x, 300.0, 0.001, "carriage second warning locks at 300")
+			360: check_near(battery.position.x, 300.0, 0.001, "carriage frozen at 300 through second strike")
+	check(warning_ticks, [[120, 1, &"battery"], [300, 1, &"battery"]], "two carriage warnings on schedule")
+	check(strike_ticks, [[180, 1], [360, 1]], "carriage stripes strike 60 ticks after warning")
+	check(enc.hull, 3, "right-side carriage stripes miss ship at x 28")
+
+
+func test_carriage_battery_destroyed_mid_warning_cancels_stripe() -> void:
+	var stage := bare_stage()
+	stage.hover_ticks = 0
+	stage.start = Vector2(180, 520)
+	stage.battery_size = Vector2(64, 80)
+	stage.battery_health = 4
+	stage.spawns = [{"tick": 0, "kind": &"battery", "variant": &"carriage_battery", "move": &"hover", "x": 180.0, "y": 130.0, "warnings": PackedInt32Array([40]), "strike_side": &"left", "rail_xs": PackedFloat32Array([180.0])}]
+	var enc := Encounter.new(stage, LATCH)
+	var stripes_at_40 := 0
+	var strike_count := 0
+	var destroyed_tick := -1
+	for i in 120:
+		enc.step(Vector2.ZERO)
+		if enc.ticks == 40:
+			stripes_at_40 = enc.stripes.size()
+		for event in enc.events:
+			if event.type == &"stripe_strike":
+				strike_count += 1
+			elif event.type == &"enemy_destroyed":
+				destroyed_tick = enc.ticks
+	check(stripes_at_40, 1, "warning active at tick 40")
+	check(destroyed_tick >= 40 and destroyed_tick < 100, true, "carriage battery destroyed during its warning (tick %s)" % destroyed_tick)
+	check(strike_count, 0, "canceled stripe never strikes")
+	check(enc.stripes.size(), 0, "stripe removed on destruction")
+	check(enc.hull, 3, "no damage")
+
+
+func test_real_w6_w8_carriage_glide_and_w7_escort_clears_before_w8() -> void:
+	var stage := LaunchRail.new()
+	stage.start = Vector2(28, 520)
+	var enc := Encounter.new(stage, LATCH)
+	var escort_ys: Dictionary = {}
+	var escort_gone_tick := -1
+	var escort_seen := false
+	var escort_x_ok := true
+	var carriage_x: Dictionary = {}
+	var twin_flash_dirs := -1
+	var w7_start_ok := true
+	for i in 6600:
+		enc.step(Vector2.ZERO)
+		enc.hull = 3
+		enc.rank = 1
+		var escort_alive := false
+		for enemy in enc.enemies:
+			if enemy.variant == &"escort":
+				escort_alive = true
+				escort_seen = true
+				escort_ys[enc.ticks] = enemy.position.y
+				if enemy.position.x != 300.0:
+					escort_x_ok = false
+			elif enemy.variant == &"carriage_battery" and enemy.entry_tick == 3900:
+				if enc.ticks in [4110, 4184, 4185, 4244, 4410, 4484]:
+					carriage_x[enc.ticks] = enemy.position.x
+			elif enemy.variant == &"carriage_battery" and enemy.entry_tick == 5880:
+				if enc.ticks in [6000, 6074, 6075, 6134, 6210, 6284, 6344, 6420, 6484]:
+					carriage_x[enc.ticks] = enemy.position.x
+		if escort_seen and not escort_alive and escort_gone_tick < 0:
+			escort_gone_tick = enc.ticks
+		if enc.ticks == 2430:
+			for event in events_of(enc.events, &"sentry_flash"):
+				if bool(event.twin):
+					twin_flash_dirs = Array(event.directions).size()
+		if enc.ticks == 5880:
+			for enemy in enc.enemies:
+				if enemy.entry_tick < 5880:
+					w7_start_ok = false
+	check_near(carriage_x.get(4110, -1.0), 240.0, 0.001, "W6 carriage locked at 240 on first warning")
+	check_near(carriage_x.get(4184, -1.0), 240.0, 0.001, "W6 carriage stays 240 through strike")
+	check_near(carriage_x.get(4185, -1.0), 241.0, 0.001, "W6 carriage resumes glide after lock")
+	check_near(carriage_x.get(4244, -1.0), 300.0, 0.001, "W6 carriage arrives at 300")
+	check_near(carriage_x.get(4410, -1.0), 300.0, 0.001, "W6 carriage locked at 300 on second warning")
+	check_near(carriage_x.get(4484, -1.0), 300.0, 0.001, "W6 carriage stays 300 through second strike")
+	check_near(carriage_x.get(6000, -1.0), 120.0, 0.001, "W8 carriage warning 1 at 120")
+	check_near(carriage_x.get(6074, -1.0), 120.0, 0.001, "W8 carriage locked at 120")
+	check_near(carriage_x.get(6075, -1.0), 121.0, 0.001, "W8 carriage resumes toward 180")
+	check_near(carriage_x.get(6134, -1.0), 180.0, 0.001, "W8 carriage arrives at 180")
+	check_near(carriage_x.get(6210, -1.0), 180.0, 0.001, "W8 carriage warning 2 at 180")
+	check_near(carriage_x.get(6284, -1.0), 180.0, 0.001, "W8 carriage locked at 180")
+	check_near(carriage_x.get(6344, -1.0), 120.0, 0.001, "W8 carriage returns to 120")
+	check_near(carriage_x.get(6420, -1.0), 120.0, 0.001, "W8 carriage warning 3 at 120")
+	check_near(carriage_x.get(6484, -1.0), 120.0, 0.001, "W8 carriage stays 120 through strike")
+	check(escort_seen, true, "W7 escort skiff appeared")
+	check(escort_x_ok, true, "W7 escort keeps x 300")
+	check(escort_gone_tick, 5405, "W7 escort leaves on tick 5405 (1:30.08)")
+	check_near(escort_ys.get(5031, -1.0), 219.6667, 0.001, "escort still descending before pause")
+	check_near(escort_ys.get(5032, -1.0), 221.0833, 0.001, "escort reaches pause height on tick 5032")
+	check_near(escort_ys.get(5092, -1.0), 221.0833, 0.001, "escort still paused at tick 5092")
+	check_near(escort_ys.get(5093, -1.0), 222.5, 0.001, "escort resumes on tick 5093")
+	check_near(escort_ys.get(5404, -1.0), 663.0833, 0.001, "escort last visible y at tick 5404")
+	var held := 0
+	for t in range(5033, 5093):
+		if is_equal_approx(float(escort_ys.get(t, -1.0)), float(escort_ys.get(t - 1, -2.0))):
+			held += 1
+	check(held, 60, "escort pauses for 60 ticks")
+	check(w7_start_ok, true, "no W7 or earlier enemy remains when W8 starts at tick 5880")
+	check(twin_flash_dirs, 2, "real W4 twin-arc flash carries two directions")
+
+
+func test_escort_pause_still_allows_cell_pickup() -> void:
+	var stage := bare_stage()
+	stage.start = Vector2(180, 520)
+	stage.spawns = [{"tick": 0, "kind": &"skiff", "variant": &"escort", "move": &"skiff_down", "x": 300.0, "y": -24.0}]
+	var enc := Encounter.new(stage, LATCH)
+	var first_skiff: Encounter.Enemy = enc.enemies[0]
+	check([first_skiff.kind, first_skiff.variant, first_skiff.health, first_skiff.size],
+		[&"skiff", &"escort", 8, Vector2(48, 48)], "escort skiff stats")
+	var unchanged := 0
+	var prev_y := 0.0
+	var has_prev := false
+	var destroyed_tick := -1
+	var collect_tick := -1
+	for i in 420:
+		var drag := Vector2(120.0, 0.0) if enc.ticks == 180 else Vector2.ZERO
+		enc.step(drag)
+		if not enc.enemies.is_empty() and enc.enemies[0].variant == &"escort":
+			var y: float = enc.enemies[0].position.y
+			if has_prev and is_equal_approx(y, prev_y):
+				unchanged += 1
+			prev_y = y
+			has_prev = true
+			if enc.ticks == 181:
+				check_near(y, -24.0 + 173.0 * 85.0 / 60.0, 0.001, "escort holds at y 221.08 during pause")
+		for event in enc.events:
+			if event.type == &"enemy_destroyed" and event.variant == &"escort":
+				destroyed_tick = enc.ticks
+			elif event.type == &"cell_collected":
+				collect_tick = enc.ticks
+	check(unchanged, 60, "escort holds still for 60 ticks")
+	check(destroyed_tick > 181, true, "escort destroyed while paused or after (tick %s)" % destroyed_tick)
+	check(collect_tick > destroyed_tick and enc.rank == 2, true, "escort cell drops and raises rank")
+	check(enc.cells.size(), 0, "escort cell collected")
+
+
+func test_main_gun_mode_toggle_persists_and_retry_replay_keep_it() -> void:
+	var main: Node = await start_main()
+	check([main.fighter_index, main.gun_mode], [0, 0], "fresh Main: Latch with Spear")
+	main._fighter_action(&"mode")
+	check(main.gun_mode, 1, "mode action toggles Latch to Slug")
+	main._fighter_action(&"card_1")
+	check([main.fighter_index, main.gun_mode], [1, 0], "Sweeper card loads its own default Twin")
+	main._fighter_action(&"mode")
+	check(main.gun_mode, 1, "mode action toggles Sweeper to Rapid")
+	main._fighter_action(&"card_0")
+	check([main.fighter_index, main.gun_mode], [0, 1], "Latch remembers Slug")
+	main._fighter_action(&"card_1")
+	check([main.fighter_index, main.gun_mode], [1, 1], "Sweeper remembers Rapid")
+	main._fighter_action(&"choose")
+	check(main.screen, Main.Screen.MAP, "Choose goes to MAP")
+	main._map_action(&"launch")
+	check(main.screen, Main.Screen.LAUNCH, "Launch goes to LAUNCH")
+	check(main.encounter.fighter, SWEEPER, "launch uses the selected fighter")
+	check(main.encounter.gun_mode, 1, "launch passes the selected Rapid mode")
+	tick_main(main, 120)
+	check(main.screen, Main.Screen.PLAYING, "drop finishes")
+	main.advance_tick()
+	var first_volley := events_of(main.encounter.events, &"volley_fired")
+	check(first_volley.size(), 1, "tick 1 fires one volley")
+	check(Array(first_volley[0].forward_offsets), [-10.0], "Rapid starts on the left side")
+	check(main.encounter.forward_parity, 1, "parity toggles after the first volley")
+	# Retry keeps the fighter and mode, resets parity.
+	main._enter_lost()
+	tick_main(main, 48)
+	main._retry()
+	check(main.screen, Main.Screen.PLAYING, "Retry starts W1 immediately")
+	check(main.encounter.fighter, SWEEPER, "Retry keeps the Rail Sweeper")
+	check(main.encounter.gun_mode, 1, "Retry keeps Rapid")
+	check(main.encounter.forward_parity, 0, "Retry resets Rapid parity")
+	check(main.encounter.rank, 1, "Retry resets rank to 1")
+	main.advance_tick()
+	first_volley = events_of(main.encounter.events, &"volley_fired")
+	check(Array(first_volley[0].forward_offsets), [-10.0], "Retry Rapid starts on the left side")
+	# Replay keeps the fighter and mode, resets parity.
+	main._enter_clear()
+	main._replay()
+	check(main.screen, Main.Screen.PLAYING, "Replay starts W1 immediately")
+	check(main.encounter.gun_mode, 1, "Replay keeps Rapid")
+	check(main.encounter.forward_parity, 0, "Replay resets Rapid parity")
+	main.advance_tick()
+	first_volley = events_of(main.encounter.events, &"volley_fired")
+	check(Array(first_volley[0].forward_offsets), [-10.0], "Replay Rapid starts on the left side")
+	main.free()
+
+
+func test_main_field_log_actions_block_map_and_reset() -> void:
+	var main: Node = await start_main()
+	main._choose()
+	check(main.screen, Main.Screen.MAP, "on MAP")
+	check([main.log_open, main.log_tab, main.log_sector], [false, 0, 0], "log starts closed")
+	main._map_action(&"log")
+	check([main.log_open, main.log_tab, main.log_sector], [true, 0, 0], "Log opens Route on sector 0")
+	main._map_action(&"craft")
+	check(main.log_tab, 1, "Craft tab selects 1")
+	main._map_action(&"threats")
+	check(main.log_tab, 2, "Threats tab selects 2")
+	main._map_action(&"route")
+	check(main.log_tab, 0, "Route tab selects 0")
+	main._map_action(&"launch")
+	check(main.screen, Main.Screen.MAP, "launch behind the log does nothing")
+	check(main.encounter, null, "no run created behind the log")
+	main._map_action(&"back")
+	check(main.screen, Main.Screen.MAP, "back behind the log does nothing")
+	check(main.log_open, true, "log stays open after blocked taps")
+	main._launch()
+	check(main.screen, Main.Screen.MAP, "direct launch is blocked while the log is open")
+	check(main.encounter, null, "still no run")
+	main._map_action(&"sector_2")
+	check(main.log_sector, 0, "sector pins behind the log do nothing")
+	main._map_action(&"close")
+	check([main.log_open, main.log_tab, main.log_sector], [false, 0, 0], "Close shuts the log and clears tabs")
+	for i in 4:
+		main._map_action(StringName("sector_%d" % i))
+		check([main.log_open, main.log_tab, main.log_sector], [true, 0, i], "sector pin %d opens Route on that sector" % i)
+		main._map_action(&"close")
+		check(main.log_open, false, "closed after sector %d" % i)
+	main._map_action(&"log")
+	main._map_action(&"threats")
+	check([main.log_open, main.log_tab, main.log_sector], [true, 2, 0], "log open on Threats")
+	main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(main.screen, Main.Screen.MAP, "Back closes the log and stays on MAP")
+	check([main.log_open, main.log_tab, main.log_sector], [false, 0, 0], "Back resets log state")
+	main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(main.screen, Main.Screen.FIGHTER, "Back on the plain map returns to FIGHTER")
+	main._choose()
+	main._map_action(&"sector_3")
+	main._map_action(&"craft")
+	check([main.log_open, main.log_tab, main.log_sector], [true, 1, 3], "overlay state set before reset checks")
+	main._enter_map()
+	check([main.log_open, main.log_tab, main.log_sector], [false, 0, 0], "entering MAP resets the overlay")
+	main._map_action(&"log")
+	check(main.log_open, true, "log reopened on MAP")
+	main._enter_fighter()
+	check([main.log_open, main.log_tab, main.log_sector], [false, 0, 0], "entering FIGHTER resets the overlay")
+	main._choose()
+	main._map_action(&"log")
+	main._start_run(LATCH, LaunchRail.new(), 1, false, false)
+	check([main.log_open, main.log_tab, main.log_sector], [false, 0, 0], "new run resets the overlay")
+	check(main.encounter.gun_mode, 0, "new run without mode arg uses Main.gun_mode 0")
+	main._enter_map()
+	main._map_action(&"sector_1")
+	main._map_action(&"close")
+	main._map_action(&"launch")
+	check(main.screen, Main.Screen.LAUNCH, "Launch works after closing the log")
+	main.free()
+
+
+func test_fresh_start_has_default_gun_mode_and_closed_log() -> void:
+	var main: Node = await start_main()
+	check([main.gun_mode, main.log_open, main.log_tab, main.log_sector], [0, false, 0, 0], "fresh Main defaults")
+	main._fighter_action(&"mode")
+	main._choose()
+	main._map_action(&"sector_3")
+	check(main.gun_mode, 1, "state changed before restart")
+	check(main.log_open, true, "log opened before restart")
+	main.free()
+	await process_frame
+	var fresh: Node = await start_main()
+	check([fresh.fighter_index, fresh.gun_mode], [0, 0], "fresh app forgets gun mode")
+	check([fresh.log_open, fresh.log_tab, fresh.log_sector], [false, 0, 0], "fresh app closes the log")
+	fresh.free()
+
+
+func test_sfx_has_mode_and_route_cues() -> void:
+	var main: Node = await start_main()
+	var streams: Dictionary = main.sfx._streams
+	for id: StringName in [&"shot1", &"shot2", &"shot3", &"shot_slug1", &"shot_slug2", &"shot_slug3",
+			&"shot_rapid1", &"shot_rapid2", &"shot_rapid3", &"sector_chime", &"warn", &"warn_low"]:
+		check(streams.has(id), true, "sfx stream %s exists" % id)
+	var slug_event: Array[Dictionary] = [{"type": &"volley_fired", "rank": 2, "style": &"slug"}]
+	main.sfx.play_events(slug_event)
+	var saw_slug := false
+	for player in main.sfx._players:
+		if player.stream == streams.get(&"shot_slug2"):
+			saw_slug = true
+	check(saw_slug, true, "slug volley plays shot_slug2")
+	var rapid_event: Array[Dictionary] = [{"type": &"volley_fired", "rank": 3, "style": &"rapid"}]
+	main.sfx.play_events(rapid_event)
+	var saw_rapid := false
+	for player in main.sfx._players:
+		if player.stream == streams.get(&"shot_rapid3"):
+			saw_rapid = true
+	check(saw_rapid, true, "rapid volley plays shot_rapid3")
+	var route_event: Array[Dictionary] = [{"type": &"sector_entered", "sector": 1}]
+	main.sfx.play_events(route_event)
+	var saw_chime := false
+	for player in main.sfx._players:
+		if player.stream == streams.get(&"sector_chime"):
+			saw_chime = true
+	check(saw_chime, true, "sector_entered plays sector_chime")
+	main.free()
