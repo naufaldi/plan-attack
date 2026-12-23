@@ -50,6 +50,28 @@ Check the second drop with both basic guns. If the skiff leaves before a pilot w
 
 At 1:50, stop spawning, remove wave enemies, bullets and cells, and cancel pending attacks. Spend ten seconds showing the clamps and harmless warnings. Start the fight at 2:00 with the player's current hull and gun.
 
+### Check the opening with three people
+
+Do this once W1 to W3 and the first scouts of W4 work, before building anything after 0:34. Use plain shapes, the debug opening build and a muted phone. Pick people who have never seen the game, and don't use them again for the full run in section 8. Don't tell them what comes later.
+
+1. Show the map picture for five seconds, then put it away. Ask: “What's going on there? What do you think you'd have to do?” Don't correct the answer.
+2. Set the fighter yourself. Start the first and third person in Latch and the second in the Rail Sweeper. Hand over the phone and say only “Try this flight.”
+3. Say nothing while they play. If they ask what to do, say “Whatever you think.”
+4. When **Retry** appears, stay quiet for twenty seconds. Don't look at the button. Write down what they do.
+5. Then ask: “Talk me through that.” After they finish: “How did you know when to move?” and “Did your ship stay the same the whole time?”
+6. Switch the fighter and say “Try this one.” Afterwards ask: “What was that one like?” Only if they don't compare the two, ask “Same or different?” and note that you had to.
+
+| Write down | Because |
+| --- | --- |
+| When they first drag, and whether they try tapping first | Nothing on screen explains steering |
+| Hit or missed by the 0:05 shot, then by the 0:12 shot | Missing the second one after seeing the first suggests they learned it. Standing somewhere else by luck doesn't, so check it against what they say |
+| Whether they aim at scouts or drift through them | Unarmed scouts may feel pointless |
+| When they get the cell, and what they do until 0:30 | The quiet stretch may be too long |
+| Another go before you speak, after you speak, or none | Only the first counts |
+| Their own words for the flash, the cell and each gun | Later screens can use them |
+
+Write what happened, not what you think they felt. Compare the notes with the [table in step 4a](implementation-plan.md#4a-fly-the-opening), change one thing and test again.
+
 ## 6. Build Deadbolt one phase at a time
 
 First, give each clamp its own health. Alternate left and right: one second of warning, one strike, two seconds of rest. Destroy either clamp to cancel both guns and expose the drive. Try each side separately. Shooting the drive early should do nothing.
@@ -62,7 +84,7 @@ Tune health with rank 1 first, in both fighters. Count how many forward shots la
 
 Resolve damage together at the end of each simulation tick. Check for a destroyed drive before checking for zero hull so a simultaneous finish awards the clear. Trigger only one ending.
 
-- **Before launch:** Show both fighters firing, then the map with the briefing and one launchable stop. Back returns to the fighters.
+- **Before launch:** Show both fighters firing, then the map with its picture of the blocked rail, the briefing and one launchable stop. Back returns to the fighters.
 - **Win:** Stop attacks, remove shots, release the second clamp and light the rails. Let the transport pass before showing **Stage 1 clear**, the Scrap Belt reveal, **Replay** and **Map**.
 - **Loss:** Freeze the final hit and show **Retry** and **Map**.
 - **Either restart:** Discard the old encounter, including pending timers and touches. Restore the parked convoy, both clamps, closed drive, two future drops, three hull points and rank 1. Keep the chosen fighter. Start the first wave immediately.
@@ -71,8 +93,10 @@ Lose after collecting both cells, retry, win and replay. Look for stale bullets,
 
 ## 8. Hand over the phone
 
-Use the smallest available phone, muted. Say “Try this flight.” Don't explain the cells or the guns. After the first run, wait to see whether they play again. Then ask: “What changed your shots? What hit you? What did the first enemies do? What opened the rail? Where next?” Finally ask them to fly the other fighter and say what was different. Watch whether the player deliberately goes for a drop and retries without help. If you skip ahead to show the boss, record that separately from full runs.
+Use the smallest available phone, muted. Pick people who have never seen the game, including the opening check. Say “Try this flight.” Don't explain the cells or the guns. After the first run, stay quiet for twenty seconds and see whether they play again. A second run you suggested doesn't count.
 
-Log the device, build, fighter, pickups, first confusing moment, time to clear or cause of defeat, and one change to try. If a player confuses a cell with a bullet, fix its shape before adding text. If they miss the convoy leaving, hold the result screen back a little longer.
+Then ask “Talk me through that,” and let them finish before asking anything narrower. Follow with: “What hit you, and could you see it coming? Did your ship change, and what did that? What did the first enemies do? What opened the rail? Where next?” Finally ask them to fly the other fighter and say what it was like. Watch whether the player deliberately goes for a drop and retries without help. If you skip ahead to show the boss, record that separately from full runs.
+
+Log the device, build, fighter, pickups, first confusing moment, time to clear or time and cause of defeat, and one change to try. If a player confuses a cell with a bullet, fix its shape before adding text. If they miss the convoy leaving, hold the result screen back a little longer.
 
 **Stop when** you've observed a full phone clear with upgraded fire and another at rank 1 in each fighter, and a new player can explain the pickup and the rescue. Cut music, chatter and extra formations before cutting either fighter's gun, either drop, a warning or the ending. Leave saved unlocks, medals and a hangar out of this build.
