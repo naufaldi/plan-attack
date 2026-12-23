@@ -182,12 +182,11 @@ func step(drag: Vector2) -> void:
 		_fire_volley(forward_due, diagonal_due)
 
 	# 4. Record start points, move everything and advance attack timers.
-	_record_prev_positions()
 	_move_shots()
 	_move_enemies()
 	_advance_attack_timers()
 
-	# 5 and 6. Overlaps from the final positions: targets first, then one hull point.
+	# 5 and 6. Resolve friendly hits first, then sweep the hull past surviving threats.
 	_resolve_friendly_hits()
 	_resolve_ship_hits()
 	_finish_target_phase_changes()
@@ -416,7 +415,7 @@ func _advance_drive_step() -> void:
 
 ## Wall shots fall from y 150 with an 80-unit gap. Shots too close to the gap
 ## zone (gap half-width + ship hit radius + shot radius) are left out so the
-## whole marked gap is safe for the ship's center.
+## whole opening is safe for the ship's center.
 func _spawn_drive_wall() -> void:
 	var exclusion: float = stage.drive_gap_width / 2.0 + stage.hit_radius + stage.enemy_shot_radius
 	var x: float = stage.wall_first_x
@@ -626,17 +625,11 @@ func _fire_volley(forward_due: bool, diagonal_due: bool) -> void:
 
 # ---- step 4 ----------------------------------------------------------------
 
-func _record_prev_positions() -> void:
-	for shot in enemy_shots:
-		shot.prev_position = shot.position
-	for enemy in enemies:
-		enemy.prev_position = enemy.position
-
-
 func _move_shots() -> void:
 	for shot in friendly_shots:
 		shot.position += shot.velocity / TICKS_PER_SECOND
 	for shot in enemy_shots:
+		shot.prev_position = shot.position
 		shot.position += shot.velocity / TICKS_PER_SECOND
 	for cell in cells:
 		cell.position.y += stage.cell_fall_speed / TICKS_PER_SECOND
@@ -646,6 +639,7 @@ func _move_enemies() -> void:
 	for enemy in enemies:
 		if enemy.destroyed:
 			continue
+		enemy.prev_position = enemy.position
 		enemy.move_ticks += 1
 		var m: float = float(enemy.move_ticks)
 		match enemy.motion:
@@ -846,26 +840,13 @@ func _stripe_is_striking(stripe: LaneStripe) -> bool:
 	return age >= stage.stripe_warning_ticks and age < stage.stripe_warning_ticks + stage.stripe_strike_ticks
 
 
-func _ship_in_stripe(stripe: LaneStripe) -> bool:
-	if absf(ship.x - stripe.center_x) >= stage.lane_width / 2.0 + stage.hit_radius:
-		return false
-	if ship.y + stage.hit_radius <= stripe.top:
-		return false
-	return ship.y - stage.nose_offset - stage.hit_radius < ARENA.y
-
-
-## Swept solid hull vs a full-height lane beam between prev_ship and ship.
-func _ship_swept_in_stripe(prev: Vector2, stripe: LaneStripe) -> bool:
-	var reach: float = stage.lane_width / 2.0 + stage.hit_radius
-	if maxf(prev.x, ship.x) <= stripe.center_x - reach:
-		return false
-	if minf(prev.x, ship.x) >= stripe.center_x + reach:
-		return false
-	var hull_top: float = minf(prev.y, ship.y) - stage.nose_offset - stage.hit_radius
-	var hull_bottom: float = maxf(prev.y, ship.y) + stage.hit_radius
-	if hull_bottom <= stripe.top:
-		return false
-	return hull_top < ARENA.y
+## Sweeping the core against a beam extended by the nose offset is equivalent
+## to sweeping the full capsule. Test the path, including the beam's corners.
+func _ship_swept_in_stripe(stripe: LaneStripe) -> bool:
+	var half := stage.lane_width * 0.5
+	var start := Vector2(stripe.center_x - half, stripe.top)
+	var end := Vector2(stripe.center_x + half, ARENA.y + stage.nose_offset)
+	return _segment_rect_dist_sq(prev_ship, ship, start, end) < stage.hit_radius * stage.hit_radius
 
 
 ## Relative shot path against the ship's fixed hull capsule.
@@ -945,16 +926,21 @@ func _resolve_ship_hits() -> void:
 		for stripe in stripes:
 			if not stripe.harmful or not _stripe_is_striking(stripe):
 				continue
-			if not _ship_swept_in_stripe(prev_ship, stripe):
+			if not _ship_swept_in_stripe(stripe):
 				continue
+			var half := stage.lane_width * 0.5
+			var contact := Vector2(clampf(ship.x, stripe.center_x - half, stripe.center_x + half),
+				maxf(ship.y, stripe.top))
 			if was_immune:
 				if not stripe.immune_marked:
 					stripe.immune_marked = true
-					events.append({"type": &"immune_block", "cause": &"stripe", "at": ship})
+					events.append({"type": &"immune_block", "cause": &"stripe", "at": contact})
 			elif hit_cause == &"":
+				# Do not suggest a block the tick after this same strike dealt damage.
+				stripe.immune_marked = true
 				hit_cause = &"stripe"
 				hit_stripe = stripe
-				hit_at = ship
+				hit_at = contact
 				break
 
 	if immune_ticks > 0:

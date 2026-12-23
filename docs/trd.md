@@ -106,7 +106,7 @@ Pause is a flag allowed only in `LAUNCH`, `PLAYING` and `VICTORY`. While it is s
 
 ## One tick, in order
 
-**T7.** Every tick resolves in this order. The fighter's solid hull is a shared vertical capsule: a circle of radius `hit_radius` (15 units) at its center joined to the same radius 15 units above (`nose_offset` 14). One hull point is lost at most per tick.
+**T7.** Every tick resolves in this order. Both fighters use a vertical capsule. Its two circles each have a radius of 15 units (`hit_radius`). The lower circle sits on the bright core and the upper one sits 14 units above it (`nose_offset`). One hull point is lost at most per tick.
 
 1. Advance the clock, change phase if due and spawn what is due.
 2. Record `prev_ship`, move the fighter by the drag, then clamp it to the flight area. Discard the excess so reversing responds at once. The swept path is `prev_ship` to the clamped `ship`.
@@ -178,9 +178,9 @@ Scout health is 3, not 4, on purpose. Spear needs two volleys and Twin's single 
 
 **Deadbolt's parts.** Clamps are centered at (90, 100) and (270, 100), the drive at (180, 110). With the solid hull, a left clamp escape keeps all forward barrels on the 64-wide clamp at x <= 75 or x >= 105 inside [58, 122]: escape x 74..75 or 105..106, which keeps Rail Sweeper's ±15 barrels inside the clamp. The right clamp mirrors it at x <= 255 or x >= 285 inside [238, 302].
 
-**Diagonals against the boss.** From the starting height, y 520, the diagonals pass well outside the part being shot. At the top edge, y 220, they pass 43 units or more to each side of center. A centered pilot still misses with both, and both can never hit the same part. A pilot at the top who drifts 8 units off the drive's center, or 11 off a clamp's, lands one, for 1 extra damage a volley. At rank 3 that is enough to break the drive in two openings instead of three. The effect fades out by about y 320. Accept it as a reward for flying close, where a wall arrives 0.9 s after its warning starts.
+**Diagonals against the boss.** From the starting height, y 520, the diagonals pass well outside the part being shot. At the top edge, y 220, they pass 43 units or more to each side of center. A centered pilot still misses with both, and both can never hit the same part. A pilot at the top who drifts 8 units off the drive's center, or 11 off a clamp's, lands one, for 1 extra damage a volley. At rank 3 that is enough to break the drive in two openings instead of three. The effect fades out by about y 320. Accept it as a reward for flying close, where a pellet can touch the nose about 0.73 s after the drive lights up.
 
-**Drive.** Warning 0.5 s with a local charge glow on the drive housing only, then a wall spawns at y = 150 and falls at 150 units/s (about 3.3 s), parting 0.4 s, open 120 ticks†. One cycle is 6.2 s. The wall keeps an 80-unit gap with exclusion `drive_gap_width / 2 + hit_radius + enemy_shot_radius` = 60 from the gap center, leaving red pellets on both sides for every gap center and a clear navigable opening of at least 80 units. The gap is never marked; read it from the falling red pellets. The gap center follows a fixed loop 180, 125, 235, 290, 180, 70, frozen during one wall. No move is over 110 units. From the wall spawn the pilot has 2.9 s at y 520, or 0.9 s at y 220, to move at most 83 units from the drive's center.
+**Drive.** Warning 0.5 s with a local charge glow on the drive housing only, then a wall spawns at y = 150 and falls at 150 units/s (about 3.3 s), parting 0.4 s, open 120 ticks†. One cycle is 6.2 s. The wall keeps an 80-unit gap with exclusion `drive_gap_width / 2 + hit_radius + enemy_shot_radius` = 60 from the gap center, leaving red pellets on both sides for every gap center and a clear navigable opening of at least 80 units. The gap is never marked; read it from the falling red pellets. The gap center follows a fixed loop 180, 125, 235, 290, 180, 70, frozen during one wall. The farthest gap center is 110 units from the drive. At y 520 a centered pellet reaches the nose about 2.23 s after the row first appears. At y 220 that margin falls to about 0.23 s. A close pilot can use the half-second charge to drop back before reading the opening.
 
 **Boss length on paper.** All four modes land the same forward damage a second. At rank 1, a clamp takes about 27 seconds if 60% of rounds land, in any mode. The drive breaks in the fifth opening, about 30 seconds in, if every shot in an opening lands. That needs the pilot to line up early. Shots take 0.64 s to reach the drive from y 520 and 0.14 s from y 220. The gun never stops, so a shot fired before the drive opens counts if it arrives after. At y 520 the wall passes 0.5 s before the pilot has to be lined up. That is what the parting step is for. Slug and Rapid fire at different intervals, so they land a different count of volleys for the same damage.
 
@@ -286,11 +286,11 @@ Depth comes from four drawn cues, the same on every object:
 | Sentry / twin-arc | Warning | Existing local muzzle light(s), one or two; no trajectory line |
 | Drive wall | Warning and falling wall | Local drive-housing charge glow during warning; then solid red pellets with their natural empty gap only, no band, brackets, chevrons or pip |
 
-- Charge progress is elapsed warning ticks divided by `stripe_warning_ticks`, read from `Encounter`. It never runs on its own timer or animation, so a pause freezes it. A canceled warning disappears on that tick.
+- Use elapsed encounter ticks divided by `stripe_warning_ticks` for a battery or clamp and `drive_warning_ticks` for the drive. It never runs on its own timer or animation, so a pause freezes it. A canceled warning disappears on that tick.
 - Nothing in a warning blinks, pulses or slides; the local glow grows steadily with elapsed ticks and the active beam appears once (R30). The harmless preview beams are never drawn.
 - Keep active beams in their existing drawing order under enemies, the fighter and enemy shots so threats stay readable.
 - On a loss, the lethal active beam stays visible as the frozen causal hazard through the hold, including after its battery or clamp is canceled.
-- Enemy shots stay solid red pellets with a dark outline and the existing muzzle flashes stay local. An immune overlap shows a small pale local glint at the contact point while the immune fighter frame remains visible, so a pellet never silently ghosts through.
+- Live shots stay solid red with dark outlines. A blocked hit produces one small pale glint while the fighter is shielded. A spent pellet continues as dim debris. A beam that cost a hull point only shows the damage spark for that strike.
 
 ### Route sectors and progress
 

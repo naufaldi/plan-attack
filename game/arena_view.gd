@@ -573,14 +573,14 @@ func _draw_stripe(stripe: Encounter.LaneStripe) -> void:
 		return
 	var half: float = encounter.stage.lane_width / 2.0
 	var left: float = stripe.center_x - half
-	var right: float = stripe.center_x + half
 	var top: float = stripe.top
 	var height: float = Encounter.ARENA.y - top
-	# Only the live damaging beam is drawn; charging stays on its emitter.
+	# A hot core and amber edges occupy the exact width of the live attack.
 	draw_rect(Rect2(left - 2.0, top - 2.0, half * 2.0 + 4.0, height + 2.0), EDGE_DARK)
-	draw_rect(Rect2(left, top, half * 2.0, height), STRIKE)
-	draw_rect(Rect2(left, top, 2.0, height), Color(1.0, 1.0, 1.0, 0.55))
-	draw_rect(Rect2(right - 2.0, top, 2.0, height), Color(1.0, 1.0, 1.0, 0.55))
+	draw_rect(Rect2(left, top, half * 2.0, height), ENEMY_SHOT)
+	draw_rect(Rect2(left + 2.0, top, half * 2.0 - 4.0, height), GOLD)
+	draw_rect(Rect2(left + 6.0, top, half * 2.0 - 12.0, height), STRIKE)
+	draw_rect(Rect2(stripe.center_x - half * 0.4, top, half * 0.8, height), Color("fffcef"))
 
 
 # ---- boss (Deadbolt) -------------------------------------------------------
@@ -720,15 +720,17 @@ func _draw_boss(d: Dictionary) -> void:
 			_draw_clamp_charge_glow(pos, row)
 			_draw_clamp_meter(pos, row)
 	Art.frame(self, TEX_DRIVE, DRIVE_FRAME, drive_col, 0, DRIVE_PIVOT, drive_pos)
-	if phase == Encounter.Phase.DRIVE and not defeated and encounter.drive_step == Encounter.DriveStep.WARNING:
-		var drive_charge: float = clampf(
-			float(encounter.ticks - encounter.drive_step_start_tick) / float(maxi(stage.drive_warning_ticks, 1)),
-			0.0, 1.0)
-		_draw_charge_glow(drive_pos + Vector2(0.0, 14.0), drive_charge)
 	if shutters:
 		var dx: float = 14.0 + 21.0 * open_amount
 		Art.frame(self, TEX_SHUTTERS, SHUTTER_FRAME, 0, 0, SHUTTER_PIVOT, drive_pos + Vector2(-dx, 0.0))
 		Art.frame(self, TEX_SHUTTERS, SHUTTER_FRAME, 1, 0, SHUTTER_PIVOT, drive_pos + Vector2(dx, 0.0))
+	if phase == Encounter.Phase.DRIVE and not defeated and encounter.drive_step == Encounter.DriveStep.WARNING:
+		# The drive charges behind closed shutters. Put the lamps on their
+		# visible faces, clear of the player's central stream of shots.
+		var elapsed := encounter.ticks - encounter.drive_step_start_tick
+		var fraction := float(elapsed) / float(maxi(stage.drive_warning_ticks, 1))
+		_draw_charge_glow(drive_pos + Vector2(-14, 5), fraction)
+		_draw_charge_glow(drive_pos + Vector2(14, 5), fraction)
 	if is_phase2 or defeated:
 		_draw_drive_meter(drive_pos, defeated)
 
@@ -764,13 +766,13 @@ func _draw_charge_glow(center: Vector2, fraction: float) -> void:
 	if f <= 0.0:
 		return
 	var c: Vector2 = center.round()
-	var arm: float = 3.0 + floorf(f * 4.0)
+	var arm: float = 4.0 + floorf(f * 5.0)
 	draw_rect(Rect2(c.x - arm - 1.0, c.y - 3.0, arm * 2.0 + 2.0, 6.0), INK)
 	draw_rect(Rect2(c.x - 3.0, c.y - arm - 1.0, 6.0, arm * 2.0 + 2.0), INK)
 	draw_rect(Rect2(c.x - arm, c.y - 1.0, arm * 2.0, 2.0), ENEMY_SHOT)
 	draw_rect(Rect2(c.x - 1.0, c.y - arm, 2.0, arm * 2.0), ENEMY_SHOT)
 	if f >= 0.35:
-		var core: float = 1.0 + floorf(f * 2.0)
+		var core: float = 2.0 + floorf(f * 2.0)
 		draw_rect(Rect2(c.x - core, c.y - core, core * 2.0, core * 2.0), ENEMY_SHOT_HI)
 		draw_rect(Rect2(c.x - 1.0, c.y - 1.0, 2.0, 2.0), Color.WHITE)
 
@@ -956,7 +958,13 @@ func _draw_cell(cell: Encounter.Cell, ticks_now: float) -> void:
 
 func _draw_enemy_shots() -> void:
 	for shot in encounter.enemy_shots:
-		_draw_enemy_shot_sprite(shot.position)
+		if shot.passing:
+			# A pellet spent against a shield is no longer a live red threat.
+			var p := shot.position.round()
+			draw_rect(Rect2(p - Vector2(2, 2), Vector2(4, 4)), Color("345267"))
+			draw_rect(Rect2(p - Vector2(1, 1), Vector2(2, 2)), Color("82a8b3"))
+		else:
+			_draw_enemy_shot_sprite(shot.position)
 	# R17: on loss, keep the lethal sentry or wall shot visible on the frozen hit
 	# above every other effect during the hold.
 	if encounter.outcome == Encounter.Outcome.LOST:

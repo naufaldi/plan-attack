@@ -3925,7 +3925,14 @@ func test_fast_drag_across_pellet_beam_and_body_cannot_tunnel() -> void:
 		check(beam_hits.size(), 1, "%s beam fast drag emits one hull_hit" % fighter.id)
 		if beam_hits.size() == 1:
 			check(beam_hits[0].cause, &"stripe", "%s beam fast drag cause" % fighter.id)
+			check(beam_hits[0].at, Vector2(210, 520), "%s impact stays on the beam when the swipe ends beyond it" % fighter.id)
 		check(beam.immune_ticks, 60, "%s beam hit grants 60 ticks immunity" % fighter.id)
+		# The drag's bounding box overlaps this beam, but the ship crosses
+		# above it. Independent tests of x and y would report a phantom hit.
+		var diagonal := Encounter.new(bst, fighter)
+		diagonal.stripes.append(_active_stripe(180.0, 490.0, true))
+		diagonal.step(Vector2(220, -300))
+		check(diagonal.hull, 3, "%s diagonal clear of the beam corner is safe" % fighter.id)
 		# A harmless preview or a charging warning never hurts across the same drag.
 		var harmless_stage := bare_stage()
 		harmless_stage.start = Vector2(65, 520)
@@ -4103,6 +4110,12 @@ func test_body_contact_started_under_immunity_is_absorbed_until_separation() -> 
 func test_stripe_overlap_while_immune_marks_once_and_hurts_nothing() -> void:
 	var stage := bare_stage()
 	stage.start = Vector2(180, 520)
+	var unshielded := Encounter.new(stage, LATCH)
+	unshielded.stripes.append(_active_stripe(180.0, 150.0, true))
+	unshielded.step(Vector2.ZERO)
+	check(unshielded.hull, 2, "the live beam hits an unshielded fighter")
+	unshielded.step(Vector2.ZERO)
+	check(events_of(unshielded.events, &"immune_block").size(), 0, "the same beam does not show a block after dealing damage")
 	var enc := Encounter.new(stage, LATCH)
 	enc.immune_ticks = 60
 	enc.stripes.append(_active_stripe(180.0, 150.0, true))

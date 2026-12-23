@@ -74,7 +74,7 @@ The player gets one of everything the stage is about before 0:34: a target to ch
 | 0:20 | Chases the skiff and catches the cell | That made my gun bigger |
 | 0:30 | Watches the side shots hit scouts on both flanks | I want to see what it does next |
 
-- **R46.** The opening offers all six rows before 0:34, in either fighter. A quick pilot can silence a sentry before it flashes, and anyone can miss the cell. The first scouts the side shots can reach arrive at 0:30 (tentative), so a player with a new gun soon has something to use it on. A pilot parked at the start through 0:34 is never lost: only two shots are fired and the fighter has three hull points. Because enemy bodies now hurt on contact, a pilot who deliberately rams an opening scout can lose earlier.
+- **R46.** The opening offers all six rows before 0:34, in either fighter. A quick pilot can silence a sentry before it flashes, and anyone can miss the cell. The first scouts the side shots can reach arrive at 0:30 (tentative), so a player with a new gun soon has something to use it on. A parked fighter can survive the first 34 seconds on its three hull points. Pilots who fly into scouts can lose earlier.
 
 These are aims. No one has played it. Step 4 builds this part first, so it can be tried [in plain shapes](implementation-plan.md#4a-fly-the-opening) before the later waves and Deadbolt exist. Showing it to a few new people then is recommended, not required.
 
@@ -117,8 +117,8 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 - **R1.** Dragging anywhere moves the fighter by the distance dragged. Touching down never makes it jump. Only the first finger steers.
 - **R2.** The gun fires by itself. Lifting the finger leaves the fighter in place and firing.
 - **R3.** The fighter stays inside the flight area and above the thumb. Dragging past an edge and back responds at once.
-- **R4.** The fighter has three hull points. Its solid central hull — bright center, armored inner pods and nose — can be hit; outer wing tips and exhaust are cosmetic and safe. A hit costs one point, gives one second of visible immunity and never lowers gun rank.
-- **R5.** Shots, active lane beams, boss wall pellets and colliding enemy bodies hurt. Every hit costs the same one hull point, whichever enemy it came from. Ramming an enemy hurts only the fighter, the enemy stays intact, and one continuous contact costs at most one point. Fast drags across a shot, body or active beam cannot tunnel through without the same check.
+- **R4.** The fighter has three hull points. A hit on the bright center, inner armor or nose counts. The outer wing tips and exhaust are safe to graze. A hit costs one point, gives one second of visible immunity and never lowers gun rank.
+- **R5.** Shots, active lane beams, boss wall pellets and colliding enemy bodies hurt. Every hit costs the same one hull point, whichever enemy it came from. Ramming leaves the enemy intact. A continuous collision costs at most one point. Check the whole path of a drag so a quick swipe still registers a hit.
 
 ### Gun and cells
 
@@ -177,7 +177,7 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 ### Deadbolt
 
 - **R13. Phase 1.** Left and right clamps take turns: one second of local charge, one solid beam strike down one lane, two seconds of rest. Either clamp can be damaged. Breaking one stops both lane guns, tilts the hull and exposes the drive. Both fighters can keep hitting a clamp while stepping out of its beam lane.
-- **R14. Phase 2.** The drive charges locally on its housing, then sends a wall of slow red shots with one natural gap. The gap is never marked; read it from the falling pellets. The gap moves between walls, never during one. After each wall leaves, the drive opens for two seconds. Only an open drive takes damage, and a closed one never shows a damage flash.
+- **R14. Phase 2.** The drive charges locally on its housing, then sends a wall of slow red shots with one natural gap. Players see the opening between the pellets without a marker. The gap moves between walls, never during one. After each wall leaves, the drive opens for two seconds. Only an open drive takes damage, and a closed one never shows a damage flash.
 - **R15.** The boss has no time limit. Each phase should last about 30 seconds at rank 1 (tentative).
 
 ### Endings and interruption

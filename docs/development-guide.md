@@ -55,7 +55,7 @@ Start the fighter above the thumb. Track one finger from touch down. Apply each 
 
 Add a stationary square to shoot, one slow incoming bullet and three hull marks. Remove shots on impact or exit. Give enemy bullets solid outlines, friendly shots thin trails and cells hollow centers. Test in grayscale with sound off.
 
-**Check on the phone:** Regrip at either edge without jumping. Clip a wing for no damage. Take two center hits less than a second apart and lose only one hull point. Confirm the thumb doesn't hide the next threat.
+**Check on the phone:** Regrip at either edge without jumping. Graze an outer wing tip safely. Ram a scout and check that the collision costs one point even while you overlap. Swipe through a live shot and confirm that the hit registers. Take two hits less than a second apart and lose only one hull point. Confirm the thumb doesn't hide the next threat.
 
 ## 4. Make the second shot worth chasing
 
@@ -73,7 +73,7 @@ Update the gun number and sound on collection. Keep the stage number at 1. Add t
 
 ## 5. Join the waves
 
-Use the [spawn list](trd.md#spawn-list), not the summary in the design. Keep every change inside the [enemy limits](trd.md#enemy-behavior). Run the clock only during active play. Try each group alone before joining them. In W1, check that a quick Latch pilot can destroy the sentry before it flashes, and that a slow one still has room to step aside. Scroll the rails behind the enemies. Let the sentry lock its aim before firing, and make the battery's striped warning fill for a full second. Destroying a battery cancels its pending strike.
+Use the [spawn list](trd.md#spawn-list), not the summary in the design. Keep every change inside the [enemy limits](trd.md#enemy-behavior). Run the clock only during active play. Try each group alone before joining them. In W1, check that a quick Latch pilot can destroy the sentry before it flashes, and that a slow one still has room to step aside. Scroll the rails behind the enemies. Light the sentry gun when it locks its aim. Charge the battery at its own muzzle for one second. Draw the beam only while it can hurt the fighter. Destroying a battery cancels its pending strike.
 
 Check the second drop with both basic guns. If the skiff leaves before a pilot who lines up immediately can destroy it, slow it down. If the cell lands in an unavoidable strike, offset the warning. Keep the same spawns for every rank.
 
@@ -107,7 +107,7 @@ Write what happened, not what you think they felt. A second go here is a hint, b
 
 First, give each clamp its own health. Alternate left and right: one second of warning, one strike, two seconds of rest. Destroy either clamp to cancel both guns and expose the drive. Try each side separately. Shooting the drive early should do nothing.
 
-Next, spawn one wall of slow shots. Move the gap between walls, never while a wall is crossing the fighter. When the wall clears the arena, open the drive for two seconds. Show the opening with retracting plates. Close them before firing again. Only an open drive takes damage.
+Light the closed drive housing. After half a second, spawn a wall of slow red shots. Let the player find the gap between pellets. Move it only between walls. When the wall clears the arena, open the drive for two seconds. Show the opening with retracting plates. Close them before firing again. Only an open drive takes damage.
 
 Tune health with rank 1 first, in both fighters. Count how many forward shots land in a good opening. The Sweeper needs both barrels on target to keep up, so also try it off center and see how long the fight gets. Then try rank 3. If the boss dies before the player sees a gap change, adjust the health or firing rate. Aim for roughly a minute across both phases, with no timeout.
 
