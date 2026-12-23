@@ -111,6 +111,7 @@ func consume(events: Array[Dictionary], encounter_now: Encounter) -> void:
 				effects.append({
 					"kind": &"hull_hit", "pos": event.at, "ttl": 30, "max_ttl": 30,
 					"cause": event.get("cause", &""),
+					"lethal_stripe": event.get("lethal_stripe"),
 				})
 			&"sentry_fired":
 				effects.append({"kind": &"muzzle_enemy", "pos": event.at, "ttl": 5, "max_ttl": 5, "dir": Vector2.DOWN})
@@ -355,6 +356,11 @@ func _draw_track(scroll_px: float, coils_lit_from_y: float) -> void:
 func _draw_stripes() -> void:
 	for stripe in encounter.stripes:
 		_draw_stripe(stripe)
+	if encounter.outcome == Encounter.Outcome.LOST:
+		for fx in effects:
+			var lethal: Encounter.LaneStripe = fx.get("lethal_stripe")
+			if lethal != null and not encounter.stripes.has(lethal):
+				_draw_stripe(lethal)
 
 
 func _draw_stripe(stripe: Encounter.LaneStripe) -> void:

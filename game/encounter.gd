@@ -664,6 +664,7 @@ func _ship_in_stripe(stripe: LaneStripe) -> bool:
 func _resolve_ship_hits() -> void:
 	var hit_cause: StringName = &""
 	var hit_at: Vector2 = ship
+	var hit_stripe: LaneStripe
 	var kept: Array[EnemyShot] = []
 	for shot in enemy_shots:
 		var overlaps: bool = not shot.passing and shot.position.distance_to(ship) < stage.hit_radius + shot.radius
@@ -681,14 +682,19 @@ func _resolve_ship_hits() -> void:
 		for stripe in stripes:
 			if stripe.harmful and _stripe_is_striking(stripe) and _ship_in_stripe(stripe):
 				hit_cause = &"stripe"
-				hit_at = ship
+				hit_stripe = stripe
 				break
 	if immune_ticks > 0:
 		immune_ticks -= 1
 	elif hit_cause != &"":
 		hull -= 1
 		immune_ticks = IMMUNITY_TICKS
-		events.append({"type": &"hull_hit", "hull": hull, "cause": hit_cause, "at": hit_at})
+		var hit := {"type": &"hull_hit", "hull": hull, "cause": hit_cause, "at": hit_at}
+		# R17: the battery or clamp may also break this tick. Keep the lane
+		# that hit the ship for the loss frame while still cancelling the attack.
+		if hull == 0 and hit_stripe != null:
+			hit["lethal_stripe"] = hit_stripe
+		events.append(hit)
 
 
 # ---- steps 7, 8, 9 ---------------------------------------------------------
