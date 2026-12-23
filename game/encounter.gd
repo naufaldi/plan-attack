@@ -108,7 +108,6 @@ func _init(launch_rail: LaunchRail = null, chosen_fighter: Fighter = null) -> vo
 	while next_spawn < _spawn_queue.size() and int(_spawn_queue[next_spawn].get("tick", 0)) <= 0:
 		_spawn(_spawn_queue[next_spawn])
 		next_spawn += 1
-	events.clear()
 
 
 static func _spawn_before(a: Dictionary, b: Dictionary) -> bool:
@@ -229,6 +228,10 @@ func _spawn(entry: Dictionary) -> void:
 			enemy.move_start = Vector2(x, y)
 			enemy.position = enemy.move_start
 	enemies.append(enemy)
+	events.append({
+		"type": &"enemy_entered", "enemy_id": enemy.id, "kind": enemy.kind, "move": enemy.motion,
+		"tick": ticks, "x": enemy.position.x, "y": enemy.position.y,
+	})
 
 
 func _enter_calm() -> void:

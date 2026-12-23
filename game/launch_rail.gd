@@ -55,29 +55,33 @@ extends Resource
 
 func _init() -> void:
 	if spawns.is_empty():
-		spawns = practice_spawns()
+		spawns = opening_spawns()
 
 
-## Temporary target field for step 3; the real nine waves replace it in 4a/4b.
-static func practice_spawns() -> Array[Dictionary]:
+## W1 to W3 and W4's first two scout pairs, in ticks (60 a second). The rest of
+## the nine waves is added in step 4b.
+static func opening_spawns() -> Array[Dictionary]:
 	return [
+		# W1 Crossing (0:00)
 		{"tick": 0, "kind": &"scout", "move": &"cross_left", "x": 20.0, "y": 0.0},
 		{"tick": 0, "kind": &"scout", "move": &"cross_right", "x": 340.0, "y": 0.0},
-		{"tick": 30, "kind": &"sentry", "move": &"hover", "x": 230.0, "y": 150.0, "leave_tick": 2400, "flashes": PackedInt32Array([480, 660, 840, 1020, 1200, 1380, 1560, 1740, 1920, 2100, 2280])},
-		{"tick": 120, "kind": &"scout", "move": &"cross_left", "x": 20.0, "y": 0.0},
-		{"tick": 180, "kind": &"skiff", "move": &"skiff_cross", "x": -24.0, "y": 180.0},
-		{"tick": 240, "kind": &"scout", "move": &"drop", "x": 95.0, "y": 0.0},
-		{"tick": 300, "kind": &"scout", "move": &"drop", "x": 265.0, "y": 0.0},
-		{"tick": 360, "kind": &"scout", "move": &"cross_right", "x": 340.0, "y": 0.0},
-		{"tick": 480, "kind": &"scout", "move": &"cross_left", "x": 20.0, "y": 0.0},
-		{"tick": 540, "kind": &"scout", "move": &"drop", "x": 120.0, "y": 0.0},
-		{"tick": 600, "kind": &"skiff", "move": &"skiff_down", "x": 260.0, "y": -24.0},
-		{"tick": 660, "kind": &"scout", "move": &"drop", "x": 200.0, "y": 0.0},
-		{"tick": 780, "kind": &"scout", "move": &"cross_left", "x": 20.0, "y": 0.0},
-		{"tick": 840, "kind": &"scout", "move": &"cross_right", "x": 340.0, "y": 0.0},
-		{"tick": 960, "kind": &"scout", "move": &"drop", "x": 80.0, "y": 0.0},
-		{"tick": 1080, "kind": &"scout", "move": &"drop", "x": 110.0, "y": 0.0},
-		{"tick": 1200, "kind": &"scout", "move": &"cross_right", "x": 340.0, "y": 0.0},
-		{"tick": 1260, "kind": &"scout", "move": &"drop", "x": 80.0, "y": 0.0},
-		{"tick": 1320, "kind": &"scout", "move": &"cross_left", "x": 20.0, "y": 0.0},
+		{"tick": 150, "kind": &"sentry", "move": &"hover", "x": 230.0, "y": 150.0, "leave_tick": 510, "flashes": PackedInt32Array([300])},
+		{"tick": 210, "kind": &"scout", "move": &"cross_right", "x": 340.0, "y": 0.0},
+		{"tick": 300, "kind": &"scout", "move": &"cross_left", "x": 20.0, "y": 0.0},
+		# W2 Bait (0:09)
+		{"tick": 570, "kind": &"sentry", "move": &"hover", "x": 130.0, "y": 150.0, "leave_tick": 930, "flashes": PackedInt32Array([720])},
+		{"tick": 750, "kind": &"scout", "move": &"drop", "x": 80.0, "y": 0.0},
+		{"tick": 798, "kind": &"scout", "move": &"drop", "x": 110.0, "y": 0.0},
+		{"tick": 846, "kind": &"scout", "move": &"drop", "x": 80.0, "y": 0.0},
+		# W3 First skiff (0:20)
+		{"tick": 1200, "kind": &"skiff", "move": &"skiff_cross", "x": -24.0, "y": 160.0},
+		# W4 Flanks, first pair: 0:30 and 0:33
+		{"tick": 1800, "kind": &"scout", "move": &"drop", "x": 95.0, "y": 0.0},
+		{"tick": 1800, "kind": &"scout", "move": &"drop", "x": 265.0, "y": 0.0},
+		{"tick": 1980, "kind": &"scout", "move": &"drop", "x": 95.0, "y": 0.0},
+		{"tick": 1980, "kind": &"scout", "move": &"drop", "x": 265.0, "y": 0.0},
 	]
+
+
+static func practice_spawns() -> Array[Dictionary]:
+	return opening_spawns()

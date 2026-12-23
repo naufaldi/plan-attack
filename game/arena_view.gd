@@ -142,7 +142,12 @@ func _draw() -> void:
 	if encounter == null:
 		draw_rect(_visible_rect(), SPACE)
 		return
+	if main != null and OS.is_debug_build() and main.sketch_mode:
+		_draw_map_picture()
+		return
 	_draw_gameplay()
+	if main != null and OS.is_debug_build() and main.opening_mode and main.opening_done:
+		_draw_opening_overlay()
 
 
 # ---- gameplay --------------------------------------------------------------
@@ -759,3 +764,189 @@ func _draw_dashed(from: Vector2, to: Vector2, color: Color, width: float, dash: 
 		var end: float = minf(pos + dash, length)
 		draw_line(from + dir * pos, from + dir * end, color, width)
 		pos += dash + gap
+
+
+# ---- debug opening overlay (replaced by real menus in step 6) --------------
+
+func _draw_opening_overlay() -> void:
+	draw_rect(_visible_rect(), Color(0.02, 0.03, 0.055, 0.72))
+	if int(main.opening_hold) < int(main.LOST_HOLD_TICKS):
+		return
+	var view_rect: Rect2 = main.opening_retry_rect()
+	var local := Rect2(view_rect.position - position, view_rect.size)
+	var panel := Rect2(local.position.x - 26.0, local.position.y - 106.0, local.size.x + 52.0, 190.0)
+	draw_panel_box(panel, Color("0e1829"), Color("3a516e"), 12.0, 2.0)
+	var font := ThemeDB.fallback_font
+	draw_string(font, Vector2(panel.position.x, panel.position.y + 44.0), "OPENING CHECK",
+		HORIZONTAL_ALIGNMENT_CENTER, panel.size.x, 22, IVORY)
+	draw_string(font, Vector2(panel.position.x, panel.position.y + 72.0), "0:34",
+		HORIZONTAL_ALIGNMENT_CENTER, panel.size.x, 14, Color("ffd98c"))
+	draw_button_face(local, "RETRY", true)
+
+
+func draw_panel_box(rect: Rect2, fill: Color, border: Color, radius: float = 10.0, border_width: int = 2) -> void:
+	var box := StyleBoxFlat.new()
+	box.bg_color = fill
+	box.border_color = border
+	box.set_border_width_all(border_width)
+	box.set_corner_radius_all(int(radius))
+	box.anti_aliasing = true
+	draw_style_box(box, rect)
+
+
+func draw_button_face(rect: Rect2, label: String, primary: bool) -> void:
+	var font := ThemeDB.fallback_font
+	if primary:
+		draw_panel_box(Rect2(rect.position.x, rect.position.y + 3.0, rect.size.x, rect.size.y), Color("a8955f"), Color("5f5230"), 10.0, 2)
+		draw_panel_box(rect, IVORY, Color("fffbe8"), 10.0, 2)
+		draw_string(font, Vector2(rect.position.x, rect.position.y + rect.size.y / 2.0 + 7.5), label,
+			HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 20, Color("0a111e"))
+	else:
+		draw_panel_box(rect, Color("0e1829"), Color("b9c6d8"), 10.0, 2)
+		draw_string(font, Vector2(rect.position.x, rect.position.y + rect.size.y / 2.0 + 6.0), label,
+			HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 16, IVORY)
+
+
+# ---- orbital map picture (shared by the step 4a sketch and step 6 map) -----
+
+func _draw_map_picture() -> void:
+	var visible := _visible_rect()
+	draw_rect(visible, SPACE)
+	draw_rect(Rect2(0.0, visible.position.y, 360.0, visible.size.y), SPACE_BAND)
+	# Static stars.
+	for i in 56:
+		var sx: float = fposmod(float(i) * 173.3 + 11.0, 352.0) + 4.0
+		var sy: float = fposmod(float(i) * 197.7 + 29.0, 840.0) - 100.0
+		if sy < visible.position.y or sy > visible.end.y:
+			continue
+		var big: bool = i % 8 == 0
+		draw_rect(Rect2(sx, sy, 2.0 if big else 1.0, 2.0 if big else 1.0), Color(STAR.r, STAR.g, STAR.b, 0.5))
+	# Distant quiet orbital silhouettes at the edges.
+	draw_circle(Vector2(30.0, 336.0), 84.0, Color("0d1728"))
+	draw_arc(Vector2(30.0, 336.0), 84.0, -1.1, 1.1, 28, Color("1b2d49"), 3.0)
+	draw_circle(Vector2(338.0, 430.0), 62.0, Color("0d1728"))
+	draw_arc(Vector2(338.0, 430.0), 62.0, 1.9, 4.3, 24, Color("1b2d49"), 3.0)
+
+	# Twin rail: lower segment up to the break, upper segment above it.
+	_draw_map_rail(258.0, 520.0, false)
+	_draw_map_rail(30.0, 196.0, true)
+	# Unlit coils above, lit coils below the break.
+	for y: float in [58.0, 86.0, 114.0]:
+		_draw_map_coil(y, false)
+	for y: float in [300.0, 344.0, 388.0, 432.0, 476.0, 520.0]:
+		_draw_map_coil(y, true)
+
+	# The break in the rail: bright ivory jagged ends and loose chips.
+	_draw_map_rail_break(196.0, 258.0)
+
+	# Deadbolt clamped across the rail near the top (silhouette only, no tactics).
+	_draw_map_deadbolt()
+
+	# Convoy parked at the bottom, flanking the launch rails, windows lit.
+	_draw_map_transport(Rect2(22.0, 520.0, 118.0, 96.0))
+	_draw_map_transport(Rect2(220.0, 520.0, 118.0, 96.0))
+	# Docking arms from each transport toward the rail base.
+	draw_rect(Rect2(140.0, 548.0, 10.0, 8.0), Color("2f4568"))
+	draw_rect(Rect2(210.0, 548.0, 10.0, 8.0), Color("2f4568"))
+
+
+func _draw_map_rail(top: float, bottom: float, upper: bool) -> void:
+	var y: float = top + 12.0
+	while y < bottom - 2.0:
+		draw_rect(Rect2(141.0, y, 78.0, 4.0), Color("17323c") if upper else TIE)
+		y += 26.0
+	var rail_col: Color = Color("22484f") if upper else RAIL
+	var edge_col: Color = Color("2f6068") if upper else RAIL_EDGE
+	for rx: float in [149.0, 205.0]:
+		draw_rect(Rect2(rx - 1.0, top, 8.0, bottom - top), RAIL_DARK)
+		draw_rect(Rect2(rx, top, 6.0, bottom - top), rail_col)
+		draw_rect(Rect2(rx, top, 2.0, bottom - top), edge_col)
+
+
+func _draw_map_coil(y: float, lit: bool) -> void:
+	for cx: float in [135.0, 215.0]:
+		draw_rect(Rect2(cx - 1.0, y - 11.0, 12.0, 22.0), OUTLINE)
+		draw_rect(Rect2(cx, y - 10.0, 10.0, 20.0), COIL_ON if lit else Color("182e38"))
+		if lit:
+			draw_rect(Rect2(cx + 2.0, y - 7.0, 3.0, 14.0), COIL_CORE)
+
+
+func _draw_map_rail_break(gap_top: float, gap_bottom: float) -> void:
+	# Upper rail ends point down with jagged teeth; lower ends point up.
+	for rx: float in [149.0, 205.0]:
+		# Dark gap backing so the break reads as missing rail.
+		draw_rect(Rect2(rx - 2.0, gap_top, 10.0, gap_bottom - gap_top), Color("060b14"))
+		var top_tip := PackedVector2Array([
+			Vector2(rx, gap_top - 4.0), Vector2(rx, gap_top + 12.0), Vector2(rx + 3.0, gap_top + 4.0),
+			Vector2(rx + 6.0, gap_top + 13.0), Vector2(rx + 6.0, gap_top - 4.0),
+		])
+		draw_colored_polygon(top_tip, EDGE_LIGHT)
+		var bottom_tip := PackedVector2Array([
+			Vector2(rx, gap_bottom + 4.0), Vector2(rx, gap_bottom - 12.0), Vector2(rx + 3.0, gap_bottom - 4.0),
+			Vector2(rx + 6.0, gap_bottom - 13.0), Vector2(rx + 6.0, gap_bottom + 4.0),
+		])
+		draw_colored_polygon(bottom_tip, EDGE_LIGHT)
+		draw_rect(Rect2(rx, gap_top - 14.0, 6.0, 12.0), EDGE_LIGHT)
+		draw_rect(Rect2(rx, gap_bottom + 2.0, 6.0, 12.0), EDGE_LIGHT)
+	# Loose chips in the break.
+	draw_rect(Rect2(158.0, gap_top + 22.0, 7.0, 4.0), EDGE_LIGHT)
+	draw_rect(Rect2(196.0, gap_top + 34.0, 6.0, 4.0), EDGE_LIGHT)
+	draw_rect(Rect2(164.0, gap_top + 44.0, 5.0, 3.0), Color("d8c68f"))
+	draw_rect(Rect2(190.0, gap_top + 10.0, 5.0, 3.0), Color("d8c68f"))
+
+
+func _draw_map_deadbolt() -> void:
+	# The rail inside Deadbolt's grip is dark.
+	draw_rect(Rect2(148.0, 110.0, 8.0, 86.0), Color("0c1824"))
+	draw_rect(Rect2(204.0, 110.0, 8.0, 86.0), Color("0c1824"))
+	# Heavy hull across the rails (no drive, no warning markings).
+	var hull := PackedVector2Array([
+		Vector2(108.0, 112.0), Vector2(252.0, 112.0), Vector2(274.0, 132.0), Vector2(268.0, 164.0),
+		Vector2(240.0, 184.0), Vector2(120.0, 184.0), Vector2(92.0, 164.0), Vector2(86.0, 132.0),
+	])
+	draw_colored_polygon(hull, Color("22344d"))
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(108.0, 112.0), Vector2(252.0, 112.0), Vector2(270.0, 128.0), Vector2(90.0, 128.0),
+	]), Color("33496b"))
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(120.0, 184.0), Vector2(240.0, 184.0), Vector2(268.0, 164.0), Vector2(92.0, 164.0),
+	]), Color("142033"))
+	var closed := PackedVector2Array(hull)
+	closed.append(hull[0])
+	draw_polyline(closed, OUTLINE, 3.0)
+	# Two clamp jaws straddling the rails.
+	for cx: float in [139.0, 195.0]:
+		var jaw := Rect2(cx, 94.0, 32.0, 82.0)
+		draw_rect(jaw, Color("1a2a40"))
+		draw_rect(Rect2(cx, 94.0, 32.0, 6.0), Color("4d6a90"))
+		draw_rect(Rect2(cx, 94.0, 5.0, 82.0), Color("3a5375"))
+		draw_rect(jaw, OUTLINE, false, 2.5)
+		for by: float in [110.0, 148.0]:
+			draw_circle(Vector2(cx + 17.0, by), 3.5, Color("5c7a9f"))
+		# Grip notch showing where the jaw closes on the rail.
+		draw_rect(Rect2(cx + 11.0, 170.0, 10.0, 8.0), Color("0a131f"))
+	# A few rivet lines on the hull.
+	draw_line(Vector2(124.0, 142.0), Vector2(236.0, 142.0), Color("17263b"), 2.0)
+	draw_line(Vector2(130.0, 158.0), Vector2(230.0, 158.0), Color("17263b"), 2.0)
+
+
+func _draw_map_transport(rect: Rect2) -> void:
+	# Engine nozzles above, docking feet below.
+	draw_rect(Rect2(rect.position.x + 14.0, rect.position.y - 10.0, 16.0, 10.0), Color("2a3f5f"))
+	draw_rect(Rect2(rect.end.x - 30.0, rect.position.y - 10.0, 16.0, 10.0), Color("2a3f5f"))
+	draw_rect(Rect2(rect.position.x + 10.0, rect.end.y, 12.0, 8.0), Color("2a3f5f"))
+	draw_rect(Rect2(rect.end.x - 22.0, rect.end.y, 12.0, 8.0), Color("2a3f5f"))
+	# Hull with top-left light face and dark lower edge.
+	draw_rect(rect, Color("1b2b44"))
+	draw_rect(Rect2(rect.position.x, rect.position.y, rect.size.x, 8.0), Color("2d4467"))
+	draw_rect(Rect2(rect.position.x, rect.end.y - 10.0, rect.size.x, 10.0), Color("132036"))
+	draw_rect(rect, Color("3a557d"), false, 2.0)
+	draw_rect(Rect2(rect.position.x + 4.0, rect.position.y + 14.0, rect.size.x - 8.0, rect.size.y - 30.0), Color("152338"))
+	# Lit amber windows: 4 columns by 3 rows.
+	for row in 3:
+		for col in 4:
+			var wx: float = rect.position.x + 10.0 + float(col) * 25.5
+			var wy: float = rect.position.y + 20.0 + float(row) * 20.0
+			draw_rect(Rect2(wx - 1.0, wy - 1.0, 20.0, 13.0), Color("2a2a25"))
+			draw_rect(Rect2(wx, wy, 18.0, 11.0), WINDOW_LIT)
+			draw_rect(Rect2(wx, wy, 18.0, 3.0), Color("ffe0a3"))

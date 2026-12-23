@@ -679,6 +679,214 @@ func test_cell_collected_and_hull_hit_on_one_tick_both_apply() -> void:
 	check(types.has(&"stripe_strike"), true, "stripe_strike on tick 86")
 
 
+# ---- step 4a: the opening --------------------------------------------------
+
+func test_opening_spawn_list_matches_trd_at_listed_ticks() -> void:
+	var expected: Array = [
+		[0, &"scout", &"cross_left", 20.0], [0, &"scout", &"cross_right", 340.0],
+		[150, &"sentry", &"hover", 230.0], [210, &"scout", &"cross_right", 340.0], [300, &"scout", &"cross_left", 20.0],
+		[570, &"sentry", &"hover", 130.0], [750, &"scout", &"drop", 80.0], [798, &"scout", &"drop", 110.0], [846, &"scout", &"drop", 80.0],
+		[1200, &"skiff", &"skiff_cross", -24.0],
+		[1800, &"scout", &"drop", 95.0], [1800, &"scout", &"drop", 265.0],
+		[1980, &"scout", &"drop", 95.0], [1980, &"scout", &"drop", 265.0],
+	]
+	var encounter := Encounter.new()
+	var actual: Array = []
+	for event in encounter.events:
+		if event.type == &"enemy_entered":
+			actual.append([encounter.ticks, event.kind, event.move, event.x])
+	for i in 2040:
+		encounter.step(Vector2.ZERO)
+		for event in encounter.events:
+			if event.type == &"enemy_entered":
+				actual.append([encounter.ticks, event.kind, event.move, event.x])
+	check(actual.size(), expected.size(), "opening has 14 entries")
+	check(actual, expected, "opening entries at their listed ticks")
+
+
+func test_w1_mixes_crossing_scouts_and_one_sentry_shot() -> void:
+	var encounter := Encounter.new()
+	var entered: Array[Dictionary] = []
+	for event in encounter.events:
+		if event.type == &"enemy_entered":
+			entered.append(event)
+	var fired := 0
+	for i in 540:
+		encounter.step(Vector2.ZERO)
+		for event in encounter.events:
+			if event.type == &"enemy_entered":
+				entered.append(event)
+			elif event.type == &"sentry_fired":
+				fired += 1
+	var kinds: Array = []
+	var moves: Array = []
+	for event in entered:
+		kinds.append(event.kind)
+		if event.kind == &"scout":
+			moves.append(event.move)
+	check(kinds.count(&"scout"), 4, "W1 has four scouts")
+	check(kinds.count(&"sentry"), 1, "W1 has one sentry")
+	check(moves.has(&"cross_left") and moves.has(&"cross_right"), true, "W1 scouts cross from both sides")
+	check(fired, 1, "W1's only attack is the sentry's single shot before W2")
+	check(encounter.hull, 2, "the one aimed shot reaches a parked ship")
+
+
+func test_real_w1_sentry_destroyed_before_flash_never_fires() -> void:
+	var encounter := Encounter.new(null, LATCH)
+	encounter.ship = Vector2(230, 520)
+	var destroyed_tick := -1
+	var fired := 0
+	for i in 600:
+		encounter.step(Vector2.ZERO)
+		for event in events_of(encounter.events, &"enemy_destroyed"):
+			if event.kind == &"sentry":
+				destroyed_tick = encounter.ticks
+		fired += events_of(encounter.events, &"sentry_fired").size()
+	check(destroyed_tick > 150 and destroyed_tick < 300, true, "W1 sentry destroyed before its 0:05 flash (tick %s)" % destroyed_tick)
+	check(fired, 0, "a sentry destroyed before its flash never fires")
+	check(encounter.hull, 3, "no damage taken")
+
+
+func test_w2_parked_sweeper_clears_all_three_scouts_and_latch_clears_none() -> void:
+	var results: Dictionary = {}
+	for fighter: Fighter in [SWEEPER, LATCH]:
+		var encounter := Encounter.new(null, fighter)
+		var w2_ids: Dictionary = {}
+		var destroyed: Dictionary = {}
+		for i in 1200:
+			var drag := Vector2(95.0 - encounter.ship.x, 0.0) if i == 0 else Vector2.ZERO
+			encounter.step(drag)
+			encounter.hull = 3  # hits ignored for this rule check
+			for event in encounter.events:
+				if event.type == &"enemy_entered" and event.kind == &"scout" and int(event.tick) in [750, 798, 846]:
+					w2_ids[event.enemy_id] = true
+				elif event.type == &"enemy_destroyed" and w2_ids.has(event.enemy_id):
+					destroyed[event.enemy_id] = encounter.ticks
+		results[fighter.id] = [w2_ids.size(), destroyed.size()]
+	check(results[&"rail_sweeper"], [3, 3], "Sweeper at x 95 destroys all three W2 scouts")
+	check(results[&"latch"], [3, 0], "Latch at x 95 destroys none of the W2 scouts")
+
+
+func test_rank2_at_start_destroys_w4_first_pair_with_diagonals_before_34s() -> void:
+	for fighter: Fighter in [LATCH, SWEEPER]:
+		var encounter := Encounter.new(null, fighter)
+		encounter.rank = 2
+		var pair_ids: Dictionary = {}
+		var destroyed_at: Dictionary = {}
+		var diagonal_hits: Dictionary = {}
+		for i in 2040:
+			encounter.step(Vector2.ZERO)
+			for event in encounter.events:
+				if event.type == &"enemy_entered" and event.kind == &"scout" and int(event.tick) == 1800:
+					pair_ids[event.enemy_id] = true
+				elif event.type == &"shot_hit" and pair_ids.has(event.target_id):
+					if bool(event.diagonal):
+						diagonal_hits[event.target_id] = int(diagonal_hits.get(event.target_id, 0)) + 1
+				elif event.type == &"enemy_destroyed" and pair_ids.has(event.enemy_id):
+					destroyed_at[event.enemy_id] = encounter.ticks
+		check(pair_ids.size(), 2, "%s W4 first pair enters at tick 1800" % fighter.id)
+		check(destroyed_at.size(), 2, "%s destroys both scouts of W4's first pair" % fighter.id)
+		for id: int in pair_ids:
+			check(destroyed_at.has(id) and int(destroyed_at[id]) < 2040, true,
+				"%s destroys W4 scout before 0:34 (tick %s)" % [fighter.id, destroyed_at.get(id)])
+			check(diagonal_hits.get(id, 0), 3, "%s side shots alone land three 1-damage hits" % fighter.id)
+		check(encounter.outcome, Encounter.Outcome.RUNNING, "%s run still running at 0:34" % fighter.id)
+
+
+func test_opening_practice_stops_at_34s_then_retry_restarts_clean() -> void:
+	var main: Node = await start_main()
+	main.fighter_index = 1
+	main.start_opening()
+	await process_frame
+	check(main.encounter.fighter, SWEEPER, "opening uses the fighter picked by the debug switch")
+	check(main.opening_mode, true, "opening practice active")
+	# First drag at tick 1 moves to x 170 and is logged.
+	touch(0, Vector2(100, 600), true)
+	drag_event(0, Vector2(90, 600), Vector2(-10, 0))
+	tick_main(main, 1)
+	check(main.encounter.ship, Vector2(170, 520), "first drag steers")
+	check(main._opening_first_drag_logged, true, "first drag was logged")
+	tick_main(main, 2039)
+	check(main.encounter.ticks, 2040, "stops at 0:34")
+	check(main.opening_done, true, "opening end hold started")
+	check(main.encounter.outcome, Encounter.Outcome.RUNNING, "opening cannot be lost")
+	check(main.encounter.hull, 1, "only the two opening shots land by 0:34")
+	check(main.paused, false, "opening end is not pause")
+	main.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	check(main.paused, false, "losing focus after the end does not pause the hold")
+	tick_main(main, 30)
+	check(main.encounter.ticks, 2040, "encounter stays frozen during the hold")
+	check(main.opening_hold, 30, "hold advanced 30 ticks")
+	var retry: Vector2 = main.opening_retry_rect().get_center()
+	var old_encounter: Encounter = main.encounter
+	touch(1, retry, true)
+	touch(1, retry, false)
+	check(main.encounter, old_encounter, "Retry is not live before the hold ends")
+	tick_main(main, 18)
+	check(main.opening_hold, 48, "hold lasts as long as LOST (0.8 s)")
+	touch(2, retry, true)
+	var fresh: Encounter = main.encounter
+	check(fresh != old_encounter, true, "Retry creates a new encounter on the tap")
+	check(fresh.fighter, SWEEPER, "Retry keeps the chosen fighter")
+	check(fresh.ticks, 0, "new run starts at 0:00")
+	check(fresh.hull, 3, "hull restored")
+	check(fresh.rank, 1, "rank restored to 1")
+	check(fresh.enemies.size(), 2, "only W1's tick-0 scouts exist at 0:00")
+	check(main.arena.effects.size(), 0, "no carry-over effects")
+	check(main.paused, false, "not paused")
+	# The finger that tapped Retry stays down and drags: it must never steer.
+	drag_event(2, retry + Vector2(-40, 0), Vector2(-40, 0))
+	tick_main(main, 1)
+	check(main.encounter.ticks, 1, "new run ticks")
+	check(main.encounter.ship, Vector2(180, 520), "the Retry finger never steers")
+	check(main.encounter.enemy_shots.size(), 0, "no leftover enemy shots")
+	check(main.encounter.cells.size(), 0, "no leftover cells")
+	check(main.encounter.stripes.size(), 0, "no leftover stripes")
+	var pending_skiffs := 0
+	var next_tick: int = 999999
+	for idx in range(main.encounter.next_spawn, main.encounter._spawn_queue.size()):
+		var entry: Dictionary = main.encounter._spawn_queue[idx]
+		next_tick = mini(next_tick, int(entry.tick))
+		if entry.kind == &"skiff":
+			pending_skiffs += 1
+	check(pending_skiffs, 1, "the W3 skiff is due again")
+	check(next_tick, 150, "next spawn is W1's sentry at 0:02.5")
+	touch(2, retry, false)
+	# A new touch steers the fresh run.
+	touch(0, Vector2(100, 600), true)
+	drag_event(0, Vector2(115, 600), Vector2(15, 0))
+	tick_main(main, 1)
+	check(main.encounter.ship, Vector2(195, 520), "a new touch steers the retried run")
+	check(main.opening_mode, true, "opening practice continues on Retry")
+	main.free()
+
+
+func test_opening_parked_at_start_is_never_lost_and_freezes() -> void:
+	var main: Node = await start_main()
+	main.start_opening()
+	tick_main(main, 2040)
+	check(main.encounter.outcome, Encounter.Outcome.RUNNING, "parked at start: not lost by 0:34")
+	check(main.encounter.hull, 1, "two opening shots hit")
+	check(main.opening_done, true, "opening ended")
+	tick_main(main, 200)
+	check(main.encounter.ticks, 2040, "no more ticks after 0:34")
+	check(main.opening_hold, 48, "hold caps at LOST hold length")
+	main.free()
+
+
+func test_map_sketch_toggle_hides_hud_and_turns_off() -> void:
+	var main: Node = await start_main()
+	main._debug_key(KEY_F5)
+	main._process(0.0)
+	check(main.sketch_mode, true, "debug map sketch on")
+	check(main.hud.visible, false, "HUD hidden for the still sketch")
+	main._debug_key(KEY_F5)
+	main._process(0.0)
+	check(main.sketch_mode, false, "debug map sketch off")
+	check(main.hud.visible, true, "HUD visible again")
+	main.free()
+
+
 # ---- touch, pause and HUD (step 2 behaviour kept) --------------------------
 
 func start_main() -> Node:

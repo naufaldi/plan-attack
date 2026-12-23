@@ -23,11 +23,11 @@ func _ready() -> void:
 	_fit_safe_area()
 
 
-func show_run(encounter: Encounter, paused: bool, resume_held: bool) -> void:
+func show_run(encounter: Encounter, paused: bool, resume_held: bool, active: bool = true) -> void:
 	for i in pips.size():
 		pips[i].get_node("Fill").visible = i < encounter.hull
 	gun_label.text = "GUN %d" % encounter.rank
-	pause_button.visible = not paused and encounter.outcome == Encounter.Outcome.RUNNING
+	pause_button.visible = active and not paused and encounter.outcome == Encounter.Outcome.RUNNING
 	shade.visible = paused
 	resume_button.visible = paused
 	resume_button.set_pressed_no_signal(resume_held)
