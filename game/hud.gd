@@ -5,6 +5,7 @@ const MIN_TOUCH_DP := 48.0
 ## Deadbolt's clamps start this far down the arena. The HUD never covers them.
 const CLAMP_TOP := 60.0
 const STATUS_TOP := 14.0
+const STATUS_BOTTOM := 6.0
 
 var _min_touch := MIN_TOUCH_DP
 
@@ -54,14 +55,18 @@ func _fit_safe_area() -> void:
 
 
 ## Lays the HUD out in the area clear of cutouts. On a short phone the cutout
-## leaves less room above the clamps, so the status moves up. Pause sits beside them.
+## leaves less room above the clamps, so the status moves up, or below the flight
+## area when nothing fits there. Pause sits beside the clamps.
 func fit(area: Rect2, units_per_dp: float) -> void:
 	_min_touch = MIN_TOUCH_DP * units_per_dp
 	safe.position = area.position.ceil()
 	safe.size = area.end.floor() - safe.position
 	var arena_top := floorf((get_viewport().get_visible_rect().size.y - Encounter.ARENA.y) / 2)
 	var room := arena_top + CLAMP_TOP - safe.position.y - status.size.y
-	status.position.y = clampf(room, 0, STATUS_TOP)
+	if room >= 0:
+		status.position.y = minf(room, STATUS_TOP)
+	else:
+		status.position.y = safe.size.y - status.size.y - STATUS_BOTTOM
 
 
 ## The button, widened where needed to the smallest size a thumb can hit.

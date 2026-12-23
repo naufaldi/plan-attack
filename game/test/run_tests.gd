@@ -336,14 +336,20 @@ func test_the_hud_is_reachable_and_clear_of_deadbolt() -> void:
 
 func test_a_cutout_never_pushes_the_hud_onto_the_clamps() -> void:
 	var main: Node = await start_main()
-	# The clamps from TRD T9, on a 720x1280 phone whose cutout is 48 pixels tall.
-	main.hud.fit(Rect2(0, 24, 360, 616), 1.0)
-	await process_frame
-	for part: Control in [main.hud.get_node("Safe/Status"), main.hud.pause_button]:
-		var rect := part.get_global_rect()
-		check(rect.position.y >= 24, true, "%s is below the cutout" % part.name)
-		for clamp_box: Rect2 in [Rect2(58, 60, 64, 80), Rect2(238, 60, 64, 80)]:
-			check(rect.intersects(clamp_box), false, "%s covers %s" % [part.name, clamp_box])
+	# Deadbolt's parts from TRD T9 and the lowest place Latch can be, on a
+	# 720x1280 phone whose cutout is 48, 56, 58, 96 or 136 pixels tall.
+	var keep_clear: Array[Rect2] = [
+		Rect2(58, 60, 64, 80), Rect2(238, 60, 64, 80), Rect2(144, 82, 72, 56), Rect2(0, 542, 360, 56),
+	]
+	for cutout: float in [24.0, 28.0, 29.0, 48.0, 68.0]:
+		var area := Rect2(0, cutout, 360, 640 - cutout)
+		main.hud.fit(area, 1.0)
+		await process_frame
+		for part: Control in [main.hud.get_node("Safe/Status"), main.hud.pause_button]:
+			var rect := part.get_global_rect()
+			check(area.encloses(rect), true, "%s is clear of a %s cutout" % [part.name, cutout])
+			for box in keep_clear:
+				check(rect.intersects(box), false, "%s covers %s with a %s cutout" % [part.name, box, cutout])
 	main.free()
 
 
