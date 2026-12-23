@@ -65,7 +65,11 @@ func _sync_menu() -> void:
 	menu.update({
 		"screen": _main.screen,
 		"fighter_index": _main.fighter_index,
+		"gun_mode": _main.gun_mode,
 		"scrap_belt_revealed": _main.scrap_belt_revealed,
+		"log_open": _main.log_open,
+		"log_tab": _main.log_tab,
+		"log_sector": _main.log_sector,
 		"state_ticks": _main.state_ticks,
 		"opening_mode": _main.opening_mode,
 		"visible_size": get_viewport().get_visible_rect().size,

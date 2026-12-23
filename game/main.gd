@@ -17,9 +17,14 @@ const OPENING_END_TICK := 2040
 
 var screen: Screen = Screen.FIGHTER
 var fighter_index := 0
+var gun_mode := 0
 var scrap_belt_revealed := false
 var encounter: Encounter = null
 var paused := false
+## Field Log overlay on MAP (0 Route, 1 Craft, 2 Threats, sector 0..3).
+var log_open := false
+var log_tab := 0
+var log_sector := 0
 ## Ticks in the current LAUNCH, VICTORY or LOST hold.
 var state_ticks := 0
 ## Animation clock for the fighter screen previews.
@@ -31,6 +36,8 @@ var scroll_ticks := 0
 var opening_mode := false
 var _debug_fighter := 0
 var _debug_rank := 1
+var _debug_mode := 0
+var _fighter_modes := PackedInt32Array([0, 0])
 var _debug_start_opening := false
 var _debug_start_boss := false
 var _debug_at_boss := false
@@ -90,6 +97,7 @@ func _enter_fighter() -> void:
 	encounter = null
 	arena.encounter = null
 	arena.reset_effects()
+	_reset_log()
 	paused = false
 	state_ticks = 0
 	_forget_touch()
@@ -101,6 +109,7 @@ func _enter_map() -> void:
 	encounter = null
 	arena.encounter = null
 	arena.reset_effects()
+	_reset_log()
 	paused = false
 	state_ticks = 0
 	_forget_touch()
@@ -116,25 +125,37 @@ func _select_fighter(index: int) -> void:
 	if screen != Screen.FIGHTER:
 		return
 	fighter_index = clampi(index, 0, 1)
+	gun_mode = _fighter_modes[fighter_index]
+	sfx.play(&"button")
+	_refresh_view()
+
+
+func _toggle_gun_mode() -> void:
+	if screen != Screen.FIGHTER:
+		return
+	gun_mode = 1 - clampi(gun_mode, 0, 1)
+	_fighter_modes[fighter_index] = gun_mode
 	sfx.play(&"button")
 	_refresh_view()
 
 
 func _launch() -> void:
-	if screen != Screen.MAP:
+	if screen != Screen.MAP or log_open:
 		return
 	var rank: int = _debug_rank if OS.is_debug_build() else 1
-	_start_run(_chosen_fighter(), STAGE, rank, true, false)
+	_start_run(_chosen_fighter(), STAGE, rank, true, false, gun_mode)
 
 
 ## Creates a fresh encounter and drops the previous one. from_launch starts in
 ## LAUNCH with the clock at 0:00; otherwise PLAYING starts W1 immediately.
-func _start_run(fighter: Fighter, stage: LaunchRail, rank: int, from_launch: bool, keep_opening: bool) -> void:
+func _start_run(fighter: Fighter, stage: LaunchRail, rank: int, from_launch: bool, keep_opening: bool, mode: int = -1) -> void:
 	opening_mode = keep_opening
 	_opening_first_drag_logged = false
 	_boss_volleys = 0
 	_paired_volleys = 0
-	encounter = Encounter.new(stage, fighter)
+	_reset_log()
+	var chosen_mode: int = gun_mode if mode < 0 else clampi(mode, 0, 1)
+	encounter = Encounter.new(stage, fighter, chosen_mode)
 	encounter.rank = rank
 	arena.encounter = encounter
 	arena.reset_effects()
@@ -179,14 +200,14 @@ func _retry() -> void:
 	if opening_mode and OS.is_debug_build():
 		print("[opening] tick=%d retry fighter=%s" % [chosen.ticks, chosen.fighter.id])
 	_debug_at_boss = false
-	_start_run(chosen.fighter, STAGE, 1, false, opening_mode)
+	_start_run(chosen.fighter, STAGE, 1, false, opening_mode, chosen.gun_mode)
 
 
 func _replay() -> void:
 	if screen != Screen.CLEAR:
 		return
 	_debug_at_boss = false
-	_start_run(encounter.fighter, STAGE, 1, false, false)
+	_start_run(encounter.fighter, STAGE, 1, false, false, encounter.gun_mode)
 
 
 # ---- tick ------------------------------------------------------------------
@@ -314,8 +335,9 @@ func _notification(what: int) -> void:
 			_back_pressed()
 
 
-## Back: quits when paused or on the fighter screen; MAP goes to FIGHTER; the
-## results go to MAP; the pausable states pause.
+## Back: quits when paused or on the fighter screen; MAP goes to FIGHTER or
+## closes the Field Log when open; the results go to MAP; the pausable states
+## pause.
 func _back_pressed() -> void:
 	if paused:
 		get_tree().quit()
@@ -324,13 +346,92 @@ func _back_pressed() -> void:
 		Screen.FIGHTER:
 			get_tree().quit()
 		Screen.MAP:
-			sfx.play(&"button")
-			_enter_fighter()
+			if log_open:
+				_close_log()
+			else:
+				sfx.play(&"button")
+				_enter_fighter()
 		Screen.LOST, Screen.CLEAR:
 			sfx.play(&"button")
 			_enter_map()
 		Screen.LAUNCH, Screen.PLAYING, Screen.VICTORY:
 			_pause()
+
+
+func _reset_log() -> void:
+	log_open = false
+	log_tab = 0
+	log_sector = 0
+
+
+func _open_log(tab: int, sector: int) -> void:
+	log_open = true
+	log_tab = clampi(tab, 0, 2)
+	log_sector = clampi(sector, 0, 3)
+	sfx.play(&"button")
+	_refresh_view()
+
+
+func _close_log() -> void:
+	_reset_log()
+	sfx.play(&"button")
+	_refresh_view()
+
+
+func _fighter_action(action: StringName) -> void:
+	if screen != Screen.FIGHTER:
+		return
+	match action:
+		&"card_0":
+			_select_fighter(0)
+		&"card_1":
+			_select_fighter(1)
+		&"mode":
+			_toggle_gun_mode()
+		&"choose":
+			sfx.play(&"button")
+			_choose()
+
+
+## Map actions and the Field Log overlay (T23). While the log is open, only
+## tab and close actions apply. All other map actions are ignored so taps
+## cannot reach Launch or Back behind the overlay.
+func _map_action(action: StringName) -> void:
+	if screen != Screen.MAP or action == &"":
+		return
+	if log_open:
+		match action:
+			&"route":
+				log_tab = 0
+				sfx.play(&"button")
+				_refresh_view()
+			&"craft":
+				log_tab = 1
+				sfx.play(&"button")
+				_refresh_view()
+			&"threats":
+				log_tab = 2
+				sfx.play(&"button")
+				_refresh_view()
+			&"close":
+				_close_log()
+			_:
+				pass
+		return
+	match action:
+		&"launch":
+			sfx.play(&"button")
+			_launch()
+		&"back":
+			sfx.play(&"button")
+			_enter_fighter()
+		&"log":
+			_open_log(0, 0)
+		&"sector_0", &"sector_1", &"sector_2", &"sector_3":
+			var text: String = String(action)
+			_open_log(0, int(text.substr(text.length() - 1)))
+		_:
+			pass
 
 
 ## Android reports lost focus to Godot only when the whole app pauses. The
@@ -349,22 +450,9 @@ func _touch_down(index: int, at: Vector2) -> void:
 		return
 	match screen:
 		Screen.FIGHTER:
-			var action: StringName = hud.button_at(at)
-			if action == &"card_0":
-				_select_fighter(0)
-			elif action == &"card_1":
-				_select_fighter(1)
-			elif action == &"choose":
-				sfx.play(&"button")
-				_choose()
+			_fighter_action(hud.button_at(at))
 		Screen.MAP:
-			var action: StringName = hud.button_at(at)
-			if action == &"launch":
-				sfx.play(&"button")
-				_launch()
-			elif action == &"back":
-				sfx.play(&"button")
-				_enter_fighter()
+			_map_action(hud.button_at(at))
 		Screen.LAUNCH:
 			if hud.pause_rect().has_point(at):
 				_pause()
@@ -426,6 +514,9 @@ func _apply_debug_args() -> void:
 			_debug_fighter = 1 if arg.get_slice("=", 1) == "sweeper" else 0
 		elif arg.begins_with("--rank="):
 			_debug_rank = clampi(int(arg.get_slice("=", 1)), 1, 3)
+		elif arg.begins_with("--mode="):
+			var value: String = arg.get_slice("=", 1)
+			_debug_mode = 1 if value in ["alt", "1", "slug", "rapid"] else 0
 		elif arg == "--opening":
 			_debug_start_opening = true
 		elif arg == "--boss":
@@ -439,7 +530,7 @@ func start_opening() -> void:
 		return
 	_debug_at_boss = false
 	print("[opening] start fighter=%s" % _debug_fighter_resource().id)
-	_start_run(_debug_fighter_resource(), STAGE, 1, false, true)
+	_start_run(_debug_fighter_resource(), STAGE, 1, false, true, _debug_mode)
 
 
 ## Debug shortcut: start directly at Deadbolt at the debug fighter and rank.
@@ -452,7 +543,7 @@ func start_boss_debug() -> void:
 	boss_stage.calm_tick = 0
 	boss_stage.clamps_tick = 0
 	boss_stage.calm_preview_offsets = PackedInt32Array()
-	_start_run(_debug_fighter_resource(), boss_stage, _debug_rank, false, false)
+	_start_run(_debug_fighter_resource(), boss_stage, _debug_rank, false, false, _debug_mode)
 
 
 func _debug_key(keycode: int) -> void:
