@@ -1,4 +1,4 @@
-# Proves the project's Godot, Flutter and agent skills work and stay inside .tools.
+# Proves the project's Godot, Flutter, Java and agent skills work and stay inside .tools.
 $ErrorActionPreference = 'Stop'
 
 $repo = Split-Path $PSScriptRoot
@@ -6,7 +6,7 @@ $gitDir = git -C $PSScriptRoot rev-parse --path-format=absolute --git-common-dir
 $tools = [IO.Path]::GetFullPath((Join-Path (Split-Path $gitDir) '.tools'))
 $script:failed = 0
 
-foreach ($sdk in 'godot', 'flutter') {
+foreach ($sdk in 'godot', 'flutter', 'java') {
     if (-not (Test-Path (Join-Path $tools $sdk))) {
         Write-Host "$sdk is not installed. Run tools\setup.ps1 first."
         exit 1
@@ -41,6 +41,16 @@ func _initialize() -> void:
     Check ($LASTEXITCODE -eq 7) "Godot runs a script and returns its exit code"
     $dirs = @($output | Where-Object { $_ -like 'DIR=*' } | ForEach-Object { $_.Substring(4) })
     Check ($dirs.Count -eq 4 -and -not ($dirs | Where-Object { -not (Test-Inside $_) })) "Godot data, config and cache stay in .tools"
+
+    $templates = Join-Path $tools 'godot\editor_data\export_templates\4.8.stable'
+    Check ((Get-Content "$templates\version.txt" -ErrorAction SilentlyContinue) -eq '4.8.stable' -and (Test-Path "$templates\android_debug.apk")) "Godot's Android templates are 4.8 stable"
+    Check ((Get-Content (Join-Path $tools 'java\release')) -contains 'JAVA_VERSION="17.0.21.1"') "Java is 17.0.21.1"
+    if (Test-Path (Join-Path $tools 'android')) {
+        $env:JAVA_HOME = Join-Path $tools 'java'
+        $signer = & (Join-Path $tools 'android\build-tools\36.1.0\apksigner.bat') --version
+        Check ($LASTEXITCODE -eq 0) "APKs can be signed (apksigner $signer)"
+    }
+    else { Write-Host 'skip  Android builds are not set up. Run tools\setup-android.ps1' }
 
     $flutter = (& "$PSScriptRoot\flutter.cmd" --version --machine) -join "`n" | ConvertFrom-Json
     Check ($flutter.frameworkVersion -eq '3.50.4') "Flutter is 3.50.4 ($($flutter.frameworkVersion))"

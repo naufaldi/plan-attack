@@ -4,7 +4,7 @@ Plan Attack is a portrait Android arcade game. [docs/prd.md](docs/prd.md) says w
 
 ## Game runtime
 
-The game is Godot 4.8 and GDScript only. It will live in `game/` and has no other dependency (T1 in the TRD).
+The game is Godot 4.8 and GDScript only. It lives in `game/` and has no other dependency (T1 in the TRD).
 
 Flutter is installed as a separate project tool. Never add Flutter or Dart to `game/`, and don't start a Flutter app unless Naufaldi asks for one and the specs cover it.
 
@@ -13,8 +13,9 @@ Flutter is installed as a separate project tool. Never add Flutter or Dart to `g
 Setup runs on Naufaldi's Windows desktop. Run these from the repository root:
 
 ```powershell
-powershell -NoProfile -File tools\setup.ps1   # install once, about 2 GB to download
-powershell -NoProfile -File tools\check.ps1   # prove the install works
+powershell -NoProfile -File tools\setup.ps1           # install once, about 3.5 GB to download
+powershell -NoProfile -File tools\setup-android.ps1   # use this PC's Android SDK to sign APKs
+powershell -NoProfile -File tools\check.ps1           # prove the install works
 ```
 
 Then always use the wrappers. A bare `flutter` or `dart` on this machine is a different, shared SDK.
@@ -25,18 +26,28 @@ Then always use the wrappers. A bare `flutter` or `dart` on this machine is a di
 | `flutter` | `tools\flutter.cmd` |
 | `dart` | `tools\dart.cmd` |
 
-For example, the test command in the TRD becomes:
+In a new checkout, import the project once. Then run the TRD's test command:
 
 ```powershell
+tools\godot.cmd --headless --path game --import
 tools\godot.cmd --headless --path game --script res://test/run_tests.gd
 ```
 
 From Git Bash, write `tools/godot.cmd`.
 
-- **Versions:** Godot 4.8 stable and Flutter 3.50.4, pinned by checksum in `tools/setup.ps1`. To change one, update its URL and checksum there and the version in `tools/check.ps1`, move the old folder out of `.tools`, then run setup and the check.
+- **Versions:** Godot 4.8 stable with its Android templates, Flutter 3.50.4 and Java 17, pinned by checksum in `tools/setup.ps1`. To change one, update its URL and checksum there and the version in `tools/check.ps1`, move the old folder out of `.tools`, then run setup and the check.
 - **Location:** everything goes into `.tools` in the main checkout. Git ignores it, and every worktree shares it.
 - **Isolation:** the wrappers keep settings, caches and temporary files in `.tools`, and hide the machine's own SDKs. Never install these tools globally, edit PATH or a shell profile, or touch another project's SDK.
-- **Android is not set up.** The wrappers hide the Android SDK and Java, and no export templates are installed. Step 1 of the plan needs them. Google's SDK licenses are Naufaldi's to accept.
+- **Android SDK:** use the one already installed on this PC, in `%LOCALAPPDATA%\Android\Sdk`. Never add to it, update it or accept a Google license for Naufaldi. `tools\setup-android.ps1` only points Godot at its signing tool. Godot can't start adb, so an export ends with a harmless `adb.exe kill-server` error.
+- **Android builds:** the APK is signed with a debug key that Godot creates in `.tools`. Never commit a key.
+- **Emulator:** `tools\emulator.ps1` runs the exported arm64 APK on the `FlutterPayment_API37_2` emulator. That emulator belongs to another project, so the script starts it read-only and discards everything on close. Don't start it another way, and send any extra adb command to `-s emulator-5580` only while the script's copy is running. Ask Naufaldi before installing on a real phone.
+
+```powershell
+mkdir build -Force
+tools\godot.cmd --headless --path game --export-debug Android ../build/break-orbit-debug.apk
+powershell -NoProfile -File tools\emulator.ps1         # start, install and open the game
+powershell -NoProfile -File tools\emulator.ps1 -Stop
+```
 
 Run the check after changing `tools/` or `.agents/skills/`. It is not part of the game's tests.
 
