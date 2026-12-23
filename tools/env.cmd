@@ -2,6 +2,7 @@
 rem Called by the other wrappers. Points Godot and Flutter at this project's
 rem .tools folder and hides the machine's own SDKs, caches and settings.
 rem The separate adb port leaves the machine's own adb server running.
+rem adb still reads its key from the real user profile. See AGENTS.md.
 
 set "PA_TOOLS="
 for /f "delims=" %%i in ('git -C "%~dp0." rev-parse --path-format^=absolute --git-common-dir') do for %%j in ("%%i\..\.tools") do set "PA_TOOLS=%%~fj"

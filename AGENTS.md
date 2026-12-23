@@ -38,6 +38,7 @@ From Git Bash, write `tools/godot.cmd`.
 - **Versions:** Godot 4.8 stable with its Android templates, Flutter 3.50.4 and Java 17, pinned by checksum in `tools/setup.ps1`. To change one, update its URL and checksum there and the version in `tools/check.ps1`, move the old folder out of `.tools`, then run setup and the check.
 - **Location:** everything goes into `.tools` in the main checkout. Git ignores it, and every worktree shares it.
 - **Isolation:** the wrappers keep settings, caches and temporary files in `.tools`, and hide the machine's own SDKs. Never install these tools globally, edit PATH or a shell profile, or touch another project's SDK.
+- **One exception, adb:** on Windows, adb always finds its key in the real user profile, `.android/adbkey`, and creates it if missing. No setting moves it. So `toolsdb.cmd` shows a phone the same identity as any other adb on this PC. Never delete, copy or print that key. The wrappers do give adb its own server port, so they don't stop the machine's own adb server.
 - **Android SDK:** `tools\setup-android.ps1` installs the Google packages Godot needs. Only Naufaldi runs it, because it asks him to accept Google's license. Don't answer it for him or copy an SDK from elsewhere on the machine.
 - **Android builds:** the APK is signed with a debug key that Godot creates in `.tools`. Never commit a key. Ask before installing on a phone.
 
