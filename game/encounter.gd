@@ -5,6 +5,7 @@ extends RefCounted
 
 enum Outcome { RUNNING, WON, LOST }
 enum Phase { APPROACH, CALM, CLAMPS, TILT, DRIVE }
+enum DriveStep { NONE, WARNING, WALL, PARTING, OPEN }
 
 const ARENA := Vector2(360, 640)
 const TICKS_PER_SECOND := 60
@@ -95,6 +96,21 @@ var next_enemy_id: int = 1
 var next_volley: int = 1
 var next_spawn: int = 0
 
+## Deadbolt, phase 1 (clamps) and phase 2 (drive).
+var clamp_health: PackedInt32Array = PackedInt32Array()
+## -1 while both clamps hold; 0 after the left breaks; 1 after the right breaks.
+var broken_clamp: int = -1
+var tilt_end_tick: int = 0
+var next_clamp: int = 0
+var next_clamp_warning_tick: int = 0
+var drive_health: int = 0
+var drive_step: DriveStep = DriveStep.NONE
+var drive_step_start_tick: int = 0
+var drive_phase_end_tick: int = 0
+var drive_gap_index: int = 0
+var drive_gap_center: float = 0.0
+var drive_openings: int = 0
+
 var _spawn_queue: Array[Dictionary] = []
 
 
@@ -102,6 +118,8 @@ func _init(launch_rail: LaunchRail = null, chosen_fighter: Fighter = null) -> vo
 	stage = launch_rail if launch_rail != null else LaunchRail.new()
 	fighter = chosen_fighter if chosen_fighter != null else load("res://fighters/latch.tres") as Fighter
 	ship = stage.start
+	clamp_health = PackedInt32Array([stage.clamp_health, stage.clamp_health])
+	drive_health = stage.drive_health
 	_spawn_queue.clear()
 	for i in stage.spawns.size():
 		var copy: Dictionary = stage.spawns[i].duplicate()
@@ -175,8 +193,14 @@ func _advance_phase_and_spawns() -> void:
 		_enter_calm()
 	if phase == Phase.CALM and ticks >= stage.clamps_tick:
 		_enter_clamps()
+	if phase == Phase.TILT and ticks >= tilt_end_tick:
+		_enter_drive()
 	if phase == Phase.CALM:
 		_schedule_calm_previews()
+	if phase == Phase.CLAMPS:
+		_schedule_clamp_warning()
+	elif phase == Phase.DRIVE:
+		_advance_drive_step()
 
 
 func _spawn(entry: Dictionary) -> void:
@@ -255,7 +279,96 @@ func _enter_calm() -> void:
 func _enter_clamps() -> void:
 	phase = Phase.CLAMPS
 	stripes.clear()
+	next_clamp = 0
+	next_clamp_warning_tick = ticks
 	events.append({"type": &"clamps_started", "tick": ticks})
+
+
+func _schedule_clamp_warning() -> void:
+	if ticks == next_clamp_warning_tick and not _clamp_stripe_active():
+		_start_clamp_warning(next_clamp)
+		next_clamp = 1 - next_clamp
+		next_clamp_warning_tick = ticks + stage.stripe_warning_ticks + stage.stripe_strike_ticks + stage.clamp_rest_ticks
+
+
+func _clamp_stripe_active() -> bool:
+	for stripe in stripes:
+		if stripe.source == &"clamp":
+			return true
+	return false
+
+
+func _start_clamp_warning(clamp_index: int) -> void:
+	var top: float = stage.clamp_positions[clamp_index].y + stage.clamp_size.y / 2.0
+	# Left clamp uses lanes 1-3 (side 0), right clamp uses lanes 3-5 (side 1).
+	_start_stripe(&"clamp", clamp_index, clamp_index, top, true)
+
+
+func _enter_drive() -> void:
+	phase = Phase.DRIVE
+	drive_gap_index = 0
+	drive_step = DriveStep.WARNING
+	drive_step_start_tick = ticks
+	drive_phase_end_tick = ticks + stage.drive_warning_ticks
+	drive_gap_center = stage.drive_gap_centers[0]
+	events.append({
+		"type": &"drive_warning", "gap_center": drive_gap_center, "gap_width": stage.drive_gap_width,
+		"wall_index": drive_gap_index,
+	})
+
+
+## Progresses the DRIVE sub-phases: warning, wall, parting, open.
+func _advance_drive_step() -> void:
+	match drive_step:
+		DriveStep.WARNING:
+			if ticks >= drive_phase_end_tick:
+				_spawn_drive_wall()
+				drive_step = DriveStep.WALL
+				drive_step_start_tick = ticks
+				events.append({"type": &"drive_wall", "wall_index": drive_gap_index, "gap_center": drive_gap_center})
+		DriveStep.WALL:
+			if enemy_shots.is_empty():
+				drive_step = DriveStep.PARTING
+				drive_step_start_tick = ticks
+				drive_phase_end_tick = ticks + stage.drive_parting_ticks
+				events.append({"type": &"drive_parting"})
+		DriveStep.PARTING:
+			if ticks >= drive_phase_end_tick:
+				drive_step = DriveStep.OPEN
+				drive_step_start_tick = ticks
+				drive_phase_end_tick = ticks + stage.drive_open_ticks
+				drive_openings += 1
+				events.append({"type": &"drive_open", "openings": drive_openings})
+		DriveStep.OPEN:
+			if ticks >= drive_phase_end_tick:
+				drive_gap_index += 1
+				drive_step = DriveStep.WARNING
+				drive_step_start_tick = ticks
+				drive_phase_end_tick = ticks + stage.drive_warning_ticks
+				drive_gap_center = stage.drive_gap_centers[drive_gap_index % stage.drive_gap_centers.size()]
+				events.append({
+					"type": &"drive_warning", "gap_center": drive_gap_center, "gap_width": stage.drive_gap_width,
+					"wall_index": drive_gap_index,
+				})
+		_:
+			pass
+
+
+## Wall shots fall from y 150 with an 80-unit gap. Shots too close to the gap
+## zone (gap half-width + ship hit radius + shot radius) are left out so the
+## whole marked gap is safe for the ship's center.
+func _spawn_drive_wall() -> void:
+	var exclusion: float = stage.drive_gap_width / 2.0 + stage.hit_radius + stage.enemy_shot_radius
+	var x: float = stage.wall_first_x
+	while x <= stage.wall_last_x:
+		if absf(x - drive_gap_center) >= exclusion:
+			var shot := EnemyShot.new()
+			shot.position = Vector2(x, stage.drive_wall_start_y)
+			shot.velocity = Vector2(0.0, stage.drive_wall_speed)
+			shot.radius = stage.enemy_shot_radius
+			shot.kind = &"wall"
+			enemy_shots.append(shot)
+		x += stage.wall_shot_spacing
 
 
 func _schedule_calm_previews() -> void:
@@ -494,16 +607,49 @@ func _resolve_friendly_hits() -> void:
 			_damage_boss_target(candidate.target, int(entry.damage))
 
 
-func _collect_boss_targets(_candidates: Array[Dictionary]) -> void:
-	pass
+func _collect_boss_targets(candidates: Array[Dictionary]) -> void:
+	if phase == Phase.CLAMPS:
+		for i in 2:
+			if clamp_health[i] > 0:
+				candidates.append({
+					"target": &"clamp_left" if i == 0 else &"clamp_right",
+					"id": -1 - i, "pos": stage.clamp_positions[i], "size": stage.clamp_size,
+				})
+	elif phase == Phase.DRIVE and drive_step == DriveStep.OPEN and drive_health > 0:
+		candidates.append({
+			"target": &"drive", "id": -3, "pos": stage.drive_position, "size": stage.drive_size,
+		})
 
 
-func _damage_boss_target(_target: StringName, _damage: int) -> void:
-	pass
+func _damage_boss_target(target: StringName, damage: int) -> void:
+	match target:
+		&"clamp_left":
+			clamp_health[0] = maxi(clamp_health[0] - damage, 0)
+		&"clamp_right":
+			clamp_health[1] = maxi(clamp_health[1] - damage, 0)
+		&"drive":
+			drive_health = maxi(drive_health - damage, 0)
+		_:
+			pass
 
 
 func _finish_target_phase_changes() -> void:
-	pass
+	if phase == Phase.CLAMPS and (clamp_health[0] <= 0 or clamp_health[1] <= 0):
+		# Both clamps at zero on one tick: the left counts as broken.
+		_begin_tilt(0 if clamp_health[0] <= 0 else 1)
+
+
+func _begin_tilt(clamp_index: int) -> void:
+	phase = Phase.TILT
+	broken_clamp = clamp_index
+	tilt_end_tick = ticks + stage.tilt_ticks
+	stripes.clear()
+	friendly_shots.clear()
+	enemy_shots.clear()
+	events.append({
+		"type": &"clamp_broken", "clamp": clamp_index,
+		"at": stage.clamp_positions[clamp_index], "tick": ticks,
+	})
 
 
 func _stripe_is_striking(stripe: LaneStripe) -> bool:
@@ -593,8 +739,14 @@ func _resolve_cells() -> void:
 
 
 func _decide_outcome() -> void:
-	# Boss drive win check is added in step 5; hull loss applies now.
-	if hull <= 0:
+	# A destroyed drive wins even on the tick the last hull point goes.
+	if phase == Phase.DRIVE and drive_health <= 0:
+		outcome = Outcome.WON
+		friendly_shots.clear()
+		enemy_shots.clear()
+		stripes.clear()
+		events.append({"type": &"drive_broken", "tick": ticks, "at": stage.drive_position})
+	elif hull <= 0:
 		hull = 0
 		outcome = Outcome.LOST
 		events.append({"type": &"lost", "tick": ticks})

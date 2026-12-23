@@ -51,6 +51,23 @@ extends Resource
 @export var calm_preview_offsets := PackedInt32Array([300, 420])
 @export var clamp_positions: Array[Vector2] = [Vector2(90, 100), Vector2(270, 100)]
 @export var clamp_size := Vector2(64, 80)
+@export var clamp_health := 160
+@export var clamp_rest_ticks := 120
+@export var tilt_ticks := 60
+
+@export var drive_health := 90
+@export var drive_position := Vector2(180, 110)
+@export var drive_size := Vector2(72, 56)
+@export var drive_warning_ticks := 30
+@export var drive_parting_ticks := 24
+@export var drive_open_ticks := 120
+@export var drive_wall_start_y := 150.0
+@export var drive_wall_speed := 150.0
+@export var drive_gap_width := 80.0
+@export var drive_gap_centers := PackedFloat32Array([180.0, 125.0, 235.0, 290.0, 180.0, 70.0])
+@export var wall_shot_spacing := 20.0
+@export var wall_first_x := 10.0
+@export var wall_last_x := 350.0
 
 ## Entries are dictionaries: tick, kind, move, x, y, and per-kind keys
 ## (flashes / warnings / strike_side / leave_tick).

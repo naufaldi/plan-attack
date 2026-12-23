@@ -351,7 +351,217 @@ func _draw_ship_shadow(at: Vector2) -> void:
 # ---- boss ------------------------------------------------------------------
 
 func _draw_boss() -> void:
-	pass
+	if encounter == null:
+		return
+	var stage: LaunchRail = encounter.stage
+	var phase: int = encounter.phase
+	if phase == Encounter.Phase.CALM:
+		var close_frac: float = clampf(float(encounter.ticks - stage.calm_tick) / maxf(float(stage.calm_clamps_close_offset), 1.0), 0.0, 1.0)
+		var spread: float = (1.0 - close_frac) * 18.0
+		_draw_deadbolt(Vector2.ZERO, spread, false, false, -1, 0.0, false)
+		return
+	if phase != Encounter.Phase.CLAMPS and phase != Encounter.Phase.TILT and phase != Encounter.Phase.DRIVE:
+		return
+	var running: bool = encounter.outcome == Encounter.Outcome.RUNNING
+	if phase == Encounter.Phase.DRIVE and encounter.drive_step == Encounter.DriveStep.WARNING and running:
+		_draw_gap_marker(encounter.drive_gap_center, stage.drive_position.y + stage.drive_size.y / 2.0 - 3.0, stage.drive_gap_width)
+	var tilt: float = 0.0
+	if phase == Encounter.Phase.TILT:
+		tilt = 1.0 - clampf(float(encounter.tilt_end_tick - encounter.ticks) / float(maxi(stage.tilt_ticks, 1)), 0.0, 1.0)
+	elif phase == Encounter.Phase.DRIVE:
+		tilt = 1.0
+	var eased: float = 1.0 - (1.0 - tilt) * (1.0 - tilt)
+	var angle: float = 0.0
+	if encounter.broken_clamp == 0:
+		angle = -0.10 * eased
+	elif encounter.broken_clamp == 1:
+		angle = 0.10 * eased
+	var y_shift: float = 10.0 * eased
+	var open_amount: float = 0.0
+	if phase == Encounter.Phase.DRIVE:
+		match encounter.drive_step:
+			Encounter.DriveStep.PARTING:
+				open_amount = clampf(float(encounter.ticks - encounter.drive_step_start_tick) / float(maxi(stage.drive_parting_ticks, 1)), 0.0, 1.0)
+			Encounter.DriveStep.OPEN:
+				open_amount = 1.0
+			_:
+				open_amount = 0.0
+	if not running:
+		open_amount = 1.0
+	var pivot := Vector2(180.0, 140.0)
+	draw_set_transform(pivot + Vector2(0.0, y_shift), angle, Vector2.ONE)
+	_draw_deadbolt(-pivot, 0.0, phase != Encounter.Phase.CLAMPS, phase != Encounter.Phase.CLAMPS,
+		encounter.broken_clamp, open_amount, not running)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_deadbolt(shift: Vector2, spread: float, guns_dark: bool, exposed: bool, broken_clamp: int, open_amount: float, core_broken: bool) -> void:
+	var stage: LaunchRail = encounter.stage
+	var drive_c: Vector2 = stage.drive_position + shift
+	# Connecting hull beam between the parts.
+	var beam := Rect2(104.0 + shift.x, 88.0 + shift.y, 152.0, 36.0)
+	draw_panel_box(beam, Color("18263b"), OUTLINE, 6.0, 2)
+	draw_rect(Rect2(beam.position.x + 5.0, beam.position.y + 3.0, beam.size.x - 10.0, 4.0), Color("2c4264"))
+	draw_line(Vector2(beam.position.x + 8.0, beam.position.y + 20.0), Vector2(beam.end.x - 8.0, beam.position.y + 20.0), Color("0f1b2c"), 2.0)
+	# Drive housing with its two blast plates.
+	var house := Rect2(drive_c.x - 38.0, drive_c.y - 30.0, 76.0, 60.0)
+	draw_panel_box(house, Color("1d2e47"), OUTLINE, 7.0, 3)
+	draw_rect(Rect2(house.position.x + 5.0, house.position.y + 4.0, house.size.x - 10.0, 4.0), Color("3c587f"))
+	draw_rect(Rect2(drive_c.x - 23.0, drive_c.y - 26.0, 46.0, 52.0), Color("0a1220"))
+	if exposed:
+		_draw_drive_core(drive_c, open_amount, core_broken)
+		# Blast plates slide outward with the parting and opening.
+		var plate_offset: float = 20.0 * open_amount
+		_draw_drive_plate(Rect2(drive_c.x - 26.0 - plate_offset, drive_c.y - 24.0, 26.0, 48.0), false)
+		_draw_drive_plate(Rect2(drive_c.x + plate_offset, drive_c.y - 24.0, 26.0, 48.0), true)
+		# Drive health: nine 10-point segments under the housing.
+		for i in 9:
+			var lit: bool = not core_broken and encounter.drive_health > i * 10
+			var seg := Rect2(drive_c.x - 29.0 + float(i) * 6.6, drive_c.y + 33.0, 5.2, 4.0)
+			draw_rect(seg.grow(0.8), OUTLINE)
+			draw_rect(seg, Color("ffd166") if lit else Color("263242"))
+	else:
+		# Phase 1: drive hidden behind a plain closed cowl, no hint of the gap.
+		draw_panel_box(Rect2(drive_c.x - 22.0, drive_c.y - 22.0, 44.0, 44.0), Color("243652"), Color("0d1624"), 4.0, 2)
+		draw_rect(Rect2(drive_c.x - 14.0, drive_c.y - 14.0, 28.0, 4.0), Color("34507a"))
+	# Clamps.
+	for i in 2:
+		var pos: Vector2 = stage.clamp_positions[i] + shift + Vector2(-spread if i == 0 else spread, 0.0)
+		var size: Vector2 = stage.clamp_size
+		if i == broken_clamp:
+			_draw_broken_clamp(pos, size, i == 0)
+		else:
+			_draw_clamp(pos, size, i, guns_dark)
+
+
+func _draw_drive_plate(rect: Rect2, right_half: bool) -> void:
+	draw_rect(rect, Color("314b71"))
+	draw_rect(Rect2(rect.position.x, rect.position.y, rect.size.x, 6.0), Color("5277ab"))
+	draw_rect(Rect2(rect.position.x, rect.position.y, 4.0, rect.size.y), Color("446592"))
+	draw_rect(Rect2(rect.position.x, rect.end.y - 5.0, rect.size.x, 5.0), Color("1a2a43"))
+	draw_rect(rect, OUTLINE, false, 2.0)
+	# Hazard notch at the meeting edge.
+	var edge_x: float = rect.position.x if right_half else rect.end.x
+	draw_rect(Rect2(edge_x - 3.0, rect.position.y + 16.0, 6.0, 16.0), Color("142235"))
+
+
+func _draw_drive_core(at: Vector2, open_amount: float, broken_core: bool) -> void:
+	var core := Rect2(at.x - 17.0, at.y - 22.0, 34.0, 44.0)
+	if broken_core:
+		draw_rect(core, Color("201a1a"))
+		draw_rect(Rect2(at.x - 8.0, at.y - 10.0, 16.0, 20.0), Color("3a2a24"))
+		draw_line(at + Vector2(-14, -16), at + Vector2(-2, 4), Color("ff9a3c"), 2.0)
+		draw_line(at + Vector2(12, 14), at + Vector2(3, -4), Color("ffd166"), 2.0)
+		draw_line(at + Vector2(8, -16), at + Vector2(-3, -12), Color("ff9a3c"), 1.5)
+		return
+	if open_amount <= 0.0:
+		# Closed: a thin dark ember seam between the plates.
+		draw_rect(Rect2(at.x - 1.5, at.y - 20.0, 3.0, 40.0), Color("5a3a26"))
+		return
+	draw_rect(core, Color("c65a24"))
+	var inset := core.grow(-5.0)
+	draw_rect(inset, Color("ff9f3f"))
+	draw_rect(inset.grow(-7.0), Color("ffd166"))
+	draw_rect(Rect2(at.x - 3.0, at.y - 9.0, 6.0, 18.0), Color("fff6d6"))
+	# Bright inner edges to read as the exposed drive.
+	draw_rect(Rect2(core.position.x, core.position.y, core.size.x, 2.0), Color("ffe7b0"))
+	draw_rect(Rect2(core.position.x, core.end.y - 2.0, core.size.x, 2.0), Color("ffe7b0"))
+
+
+func _draw_clamp(pos: Vector2, size: Vector2, index: int, guns_dark: bool) -> void:
+	var rect := Rect2(pos - size / 2.0, size)
+	draw_panel_box(rect, Color("2a3e5c") if not guns_dark else Color("21314a"), OUTLINE, 8.0, 3)
+	# Light from upper left, dark lower/right thickness.
+	draw_panel_box(Rect2(rect.position.x + 4.0, rect.position.y + 4.0, rect.size.x - 8.0, 10.0), Color("446590") if not guns_dark else Color("314a6c"), Color("0e1828"), 4.0, 1)
+	draw_rect(Rect2(rect.position.x + 4.0, rect.end.y - 10.0, rect.size.x - 8.0, 6.0), Color("152236"))
+	# Grip slot at the bottom where the clamp bites the rail.
+	draw_rect(Rect2(pos.x - 10.0, pos.y + 12.0, 20.0, 28.0), Color("0a1320"))
+	draw_rect(Rect2(pos.x - 14.0, pos.y + 14.0, 5.0, 26.0), Color("4d6f9a"))
+	draw_rect(Rect2(pos.x + 9.0, pos.y + 14.0, 5.0, 26.0), Color("355078"))
+	# Armor segments: six pips on the face, one per ~27 health.
+	for k in 6:
+		var lit: bool = encounter.clamp_health[index] > float(k) * float(encounter.stage.clamp_health) / 6.0
+		var pip := Rect2(pos.x - 24.0 + float(k) * 8.2, pos.y - 22.0, 6.2, 5.0)
+		draw_rect(pip.grow(0.8), OUTLINE)
+		draw_rect(pip, Color("ffd166") if lit else Color("1a2a40"))
+	# Hazard strip.
+	for k in 4:
+		draw_rect(Rect2(pos.x - 22.0 + float(k) * 12.0, pos.y - 12.0, 7.0, 4.0), Color("e8873a") if not guns_dark else Color("5c5040"))
+	# Gun port at the bottom center.
+	var port := Rect2(pos.x - 6.0, pos.y + size.y / 2.0 - 12.0, 12.0, 14.0)
+	draw_rect(port.grow(1.5), OUTLINE)
+	if guns_dark:
+		draw_rect(port, Color("1a2636"))
+		return
+	var charge: float = _clamp_charge(index)
+	var striking: bool = _clamp_striking(index)
+	draw_rect(port, Color("3c2a24"))
+	if striking:
+		draw_rect(port, Color("ffe7ae"))
+	elif charge > 0.0:
+		draw_rect(Rect2(port.position.x, port.position.y, port.size.x, port.size.y * charge), Color("ff7a66"))
+		draw_rect(Rect2(port.position.x + 3.0, port.position.y + 1.0, 6.0, maxf(port.size.y * charge - 2.0, 0.0)), Color("ffd166"))
+	else:
+		draw_circle(pos + Vector2(0.0, size.y / 2.0 - 5.0), 3.2, Color("ff7a66"))
+
+
+func _clamp_charge(index: int) -> float:
+	for stripe in encounter.stripes:
+		if stripe.source == &"clamp" and stripe.owner_id == index:
+			var age: int = encounter.ticks - stripe.start_tick
+			if age < encounter.stage.stripe_warning_ticks:
+				return clampf(float(age) / float(maxi(encounter.stage.stripe_warning_ticks, 1)), 0.0, 1.0)
+	return 0.0
+
+
+func _clamp_striking(index: int) -> bool:
+	for stripe in encounter.stripes:
+		if stripe.source == &"clamp" and stripe.owner_id == index:
+			var age: int = encounter.ticks - stripe.start_tick
+			if age >= encounter.stage.stripe_warning_ticks and age < encounter.stage.stripe_warning_ticks + encounter.stage.stripe_strike_ticks:
+				return true
+	return false
+
+
+func _draw_broken_clamp(pos: Vector2, size: Vector2, left_side: bool) -> void:
+	# The broken clamp hangs open away from the rail, dark, with a jagged edge.
+	var dir: float = -1.0 if left_side else 1.0
+	var center: Vector2 = pos + Vector2(dir * 16.0, 22.0)
+	var rect := Rect2(center - size / 2.0, size)
+	draw_panel_box(rect, Color("18263a"), OUTLINE, 8.0, 3)
+	# Jagged torn inner edge.
+	var inner_x: float = rect.end.x if left_side else rect.position.x
+	for k in 4:
+		var y: float = rect.position.y + 8.0 + float(k) * 18.0
+		var tip_x: float = inner_x - dir * 10.0
+		var tri := PackedVector2Array([
+			Vector2(inner_x, y), Vector2(tip_x, y + 9.0), Vector2(inner_x, y + 18.0),
+		])
+		draw_colored_polygon(tri, Color("18263a"))
+		draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2]]), Color("ffd166"), 1.6)
+	# A couple of dead cables/hinges.
+	draw_line(center + Vector2(dir * 22.0, -26.0), center + Vector2(dir * 34.0, -36.0), Color("3f5d86"), 3.0)
+	draw_line(center + Vector2(dir * 8.0, -32.0), center + Vector2(dir * 2.0, -42.0), Color("e8873a"), 2.0)
+
+
+func _draw_gap_marker(center_x: float, top: float, width: float) -> void:
+	var half: float = width / 2.0
+	var bottom: float = Encounter.ARENA.y
+	var left: float = center_x - half
+	# Safe lane: faint mint wash and solid edge lines, never hatched.
+	draw_rect(Rect2(left, top, width, bottom - top), Color(MINT.r, MINT.g, MINT.b, 0.13))
+	draw_line(Vector2(left, top), Vector2(left, bottom), Color(MINT.r, MINT.g, MINT.b, 0.9), 3.0)
+	draw_line(Vector2(left + width, top), Vector2(left + width, bottom), Color(MINT.r, MINT.g, MINT.b, 0.9), 3.0)
+	# Downward chevrons inside the lane mark the safe place to stand.
+	for k in 7:
+		var cy: float = top + 34.0 + float(k) * 70.0
+		if cy > bottom - 12.0:
+			break
+		draw_polyline(PackedVector2Array([
+			Vector2(center_x - 13.0, cy - 7.0), Vector2(center_x, cy + 5.0), Vector2(center_x + 13.0, cy - 7.0),
+		]), Color(MINT.r, MINT.g, MINT.b, 0.85), 3.0)
+	# Cap marker at the top of the zone.
+	draw_line(Vector2(left, top), Vector2(left + width, top), Color(MINT.r, MINT.g, MINT.b, 0.9), 2.0)
 
 
 # ---- enemies ---------------------------------------------------------------

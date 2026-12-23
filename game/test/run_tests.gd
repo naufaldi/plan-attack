@@ -1153,10 +1153,10 @@ func test_real_w9_calm_previews_are_harmless_and_clamps_start_at_2_00() -> void:
 	while encounter.ticks < 7200:
 		encounter.step(Vector2.ZERO)
 		for event in encounter.events:
-			if event.type == &"stripe_warning":
+			if event.type == &"stripe_warning" and not bool(event.harmful):
 				previews.append(event)
 				preview_ticks.append([encounter.ticks, int(event.lane), bool(event.harmful)])
-			elif event.type == &"stripe_strike":
+			elif event.type == &"stripe_strike" and not bool(event.harmful):
 				strikes.append(event)
 	check(encounter.phase, Encounter.Phase.CLAMPS, "CLAMPS starts at 2:00")
 	check(encounter.hull, 3, "preview stripes do no damage")
@@ -1165,7 +1165,10 @@ func test_real_w9_calm_previews_are_harmless_and_clamps_start_at_2_00() -> void:
 	check(strikes.size(), 2, "both preview stripes strike harmlessly")
 	for event in strikes:
 		check(event.harmful, false, "preview strike is harmless")
-	check(encounter.stripes.size(), 0, "no stripe remains at 2:00")
+	check(encounter.stripes.size(), 1, "2:00 starts the first real clamp warning")
+	check(encounter.stripes[0].source, &"clamp", "2:00 stripe comes from Deadbolt")
+	check(encounter.stripes[0].owner_id, 0, "the left clamp warns first")
+	check(encounter.stripes[0].harmful, true, "clamp warning is harmful")
 
 
 func test_rank1_pilot_dodging_only_after_warnings_reaches_2_00_in_both_fighters() -> void:
@@ -1235,6 +1238,446 @@ func test_pause_mid_warning_resumes_with_the_same_ticks_left() -> void:
 		main.advance_tick()
 	check(main.encounter.stripes.size(), 0, "warning and strike finished")
 	check(main.encounter.hull, 3, "still no hull lost")
+	main.free()
+
+
+# ---- step 5: Deadbolt ------------------------------------------------------
+
+func test_breaking_each_clamp_stops_both_guns_and_exposes_the_drive() -> void:
+	for side in 2:
+		var stage: LaunchRail = PILOT.boss_stage(520.0, side)
+		stage.clamp_health = 4
+		var encounter := Encounter.new(stage, LATCH)
+		var broke_tick := -1
+		var broke_clamp := -1
+		for i in 50:
+			encounter.step(Vector2.ZERO)
+			for event in events_of(encounter.events, &"clamp_broken"):
+				broke_tick = encounter.ticks
+				broke_clamp = int(event.clamp)
+		var label: String = "side %d" % side
+		check(broke_tick, 50, label + ": clamp breaks on the second Latch volley")
+		check(broke_clamp, side, label + ": the damaged clamp is the one that breaks")
+		check(encounter.phase, Encounter.Phase.TILT, label + ": TILT starts")
+		check(encounter.broken_clamp, side, label + ": broken clamp recorded")
+		check(encounter.clamp_health[side], 0, label + ": broken clamp at zero")
+		check(encounter.clamp_health[1 - side], 4, label + ": the other clamp stays shut at full fixture health")
+		check(encounter.stripes.size(), 0, label + ": stripes canceled on clamp break")
+		check(encounter.friendly_shots.size() + encounter.enemy_shots.size(), 0, label + ": shots removed on clamp break")
+		check(encounter.tilt_end_tick, 110, label + ": tilt lasts 60 ticks")
+		# During DRIVE, parking under the remaining clamp must not damage it.
+		var other_x: float = stage.clamp_positions[1 - side].x
+		var post_warnings := 0
+		var post_strikes := 0
+		var other_hits := 0
+		for i in 170:
+			var drag := Vector2.ZERO
+			if encounter.ticks == 111:
+				drag = Vector2(other_x - encounter.ship.x, 0.0)
+			encounter.step(drag)
+			post_warnings += events_of(encounter.events, &"stripe_warning").size()
+			post_strikes += events_of(encounter.events, &"stripe_strike").size()
+			for event in events_of(encounter.events, &"shot_hit"):
+				if event.target == (&"clamp_right" if side == 0 else &"clamp_left"):
+					other_hits += 1
+		check(encounter.ticks, 220, label + ": stepped past tick 196 (the next clamp turn)")
+		check(encounter.phase, Encounter.Phase.DRIVE, label + ": DRIVE started at tick 110")
+		check(encounter.events.size() >= 0, true, label + ": events readable")
+		check(post_warnings, 0, label + ": no clamp warning after one clamp broke")
+		check(post_strikes, 0, label + ": no clamp strike after one clamp broke")
+		check(encounter.clamp_health[1 - side], 4, label + ": remaining clamp takes no damage in DRIVE")
+		check(other_hits, 0, label + ": no shot_hit events for the remaining clamp")
+		check(encounter.hull, 3, label + ": pilot stayed safe")
+
+
+func test_stripe_edge_escape_between_82_and_98_still_lands_shots() -> void:
+	# Left clamp: warning tick 1 picks lane 60 (covers x 30..90). Step to 94.
+	var left: LaunchRail = PILOT.boss_stage(520.0, 0)
+	var e_left := Encounter.new(left, LATCH)
+	e_left.step(Vector2.ZERO)
+	check(e_left.stripes.size(), 1, "left clamp warning at tick 1")
+	check(e_left.stripes[0].lane, 0, "ship at 90 gets lane 1 (center 60)")
+	check(e_left.stripes[0].center_x, 60.0, "lane 60 band ends at x 90")
+	e_left.step(Vector2(4.0, 0.0))  # x 94, inside 82..98
+	step_until(e_left, 80)
+	check(e_left.ship, Vector2(94, 520), "parked at x 94")
+	check(e_left.hull, 3, "x 94 escapes lane 60's strike (tick 61..75)")
+	check(e_left.clamp_health[0] < 160, true, "shots at x 94 still land on the left clamp")
+	# Next left turn (tick 391): x 94 now gets lane 120 (covers 90..150). Step to 86.
+	var warnings_seen: Array = []
+	for i in 315:
+		e_left.step(Vector2.ZERO)
+		for event in events_of(e_left.events, &"stripe_warning"):
+			warnings_seen.append([e_left.ticks, int(event.owner_id), int(event.lane)])
+	check(warnings_seen.has([391, 0, 1]), true, "next left turn at tick 391 picks lane 120 for x 94")
+	e_left.step(Vector2(-8.0, 0.0))  # x 86
+	step_until(e_left, 480)
+	check(e_left.hull, 3, "x 86 escapes lane 120's strike (tick 451..465)")
+	check(e_left.clamp_health[0] < 160, true, "left clamp still damaged")
+
+	# Right clamp mirror: x 270 gets lane 240 (covers 210..270). Step to 274.
+	var right: LaunchRail = PILOT.boss_stage(520.0, 1)
+	var e_right := Encounter.new(right, LATCH)
+	step_until(e_right, 195)
+	check(e_right.hull, 3, "left clamp's lane 180 misses x 270")
+	e_right.step(Vector2.ZERO)  # tick 196 right clamp warning
+	check(e_right.stripes.size(), 1, "right clamp warning at tick 196")
+	check(e_right.stripes[0].owner_id, 1, "right clamp owns the stripe")
+	check(e_right.stripes[0].center_x, 240.0, "x 270 gets lane 240 (band ends at 270)")
+	check(e_right.ship, Vector2(270, 520), "at x 270")
+	e_right.step(Vector2(4.0, 0.0))  # x 274, inside mirrored 262..278
+	step_until(e_right, 280)
+	check(e_right.ship, Vector2(274, 520), "parked at x 274")
+	check(e_right.hull, 3, "x 274 escapes lane 240's strike (tick 256..270)")
+	check(e_right.clamp_health[1] < 160, true, "shots at x 274 still land on the right clamp")
+	# Next right turn at tick 586: x 274 gets lane 300 (270..330). Step to 266.
+	warnings_seen.clear()
+	for i in 320:
+		e_right.step(Vector2.ZERO)
+		for event in events_of(e_right.events, &"stripe_warning"):
+			warnings_seen.append([e_right.ticks, int(event.owner_id), int(event.lane)])
+	check(warnings_seen.has([586, 1, 4]), true, "next right turn at tick 586 picks lane 300 for x 274")
+	e_right.step(Vector2(-8.0, 0.0))  # x 266
+	step_until(e_right, 675)
+	check(e_right.hull, 3, "x 266 escapes lane 300's strike (tick 646..660)")
+
+
+func test_clamp_turns_warn_strike_and_rest_in_order() -> void:
+	var stage: LaunchRail = PILOT.boss_stage(520.0, 0)
+	var encounter := Encounter.new(stage, LATCH)
+	var warnings: Array = []
+	var strikes: Array = []
+	for i in 520:
+		encounter.step(Vector2.ZERO)
+		encounter.hull = 3
+		for event in events_of(encounter.events, &"stripe_warning"):
+			warnings.append([encounter.ticks, event.source, int(event.owner_id), int(event.lane)])
+		for event in events_of(encounter.events, &"stripe_strike"):
+			strikes.append([encounter.ticks, int(event.owner_id), int(event.lane)])
+	check(warnings, [
+		[1, &"clamp", 0, 0], [196, &"clamp", 1, 2], [391, &"clamp", 0, 0],
+	], "clamps alternate every 195 ticks (60 warn + 15 strike + 120 rest)")
+	check(strikes, [
+		[61, 0, 0], [256, 1, 2], [451, 0, 0],
+	], "each strike lands 60 ticks after its warning")
+
+
+func test_both_clamps_at_zero_on_one_tick_counts_left_as_broken() -> void:
+	var stage: LaunchRail = PILOT.boss_stage(520.0, 0)
+	stage.clamp_health = 2
+	# Small fixture: the right clamp sits 120 lower so volleys fired 12 ticks
+	# apart reach both clamps on tick 38 together.
+	stage.clamp_positions = [Vector2(90, 100), Vector2(270, 220)]
+	var encounter := Encounter.new(stage, LATCH)
+	encounter.step(Vector2.ZERO)                   # tick 1: volley at x 90
+	encounter.step(Vector2(180.0, 0.0))            # tick 2: at x 270; next volley tick 13
+	check(encounter.ship, Vector2(270, 520), "under the right clamp")
+	step_until(encounter, 37)
+	check(encounter.clamp_health[0], 2, "left clamp still holding before tick 38")
+	check(encounter.clamp_health[1], 2, "right clamp still holding before tick 38")
+	encounter.step(Vector2.ZERO)                   # tick 38: both shots land
+	var broke := events_of(encounter.events, &"clamp_broken")
+	check(encounter.clamp_health[0], 0, "left clamp reaches zero")
+	check(encounter.clamp_health[1], 0, "right clamp reaches zero on the same tick")
+	check(broke.size(), 1, "one clamp_broken event")
+	if broke.size() == 1:
+		check(int(broke[0].clamp), 0, "the left clamp counts as broken")
+	check(encounter.broken_clamp, 0, "broken_clamp is the left")
+	check(encounter.phase, Encounter.Phase.TILT, "one phase change to TILT")
+	check(encounter.tilt_end_tick, 98, "tilt scheduled once (38 + 60)")
+	encounter.step(Vector2.ZERO)
+	check(encounter.phase, Encounter.Phase.TILT, "still TILT on the next tick")
+	check(encounter.broken_clamp, 0, "right stays shut (not broken) until victory")
+	step_until(encounter, 98)
+	check(encounter.phase, Encounter.Phase.DRIVE, "DRIVE starts at tick 98")
+	check(encounter.broken_clamp, 0, "left remains the broken clamp through the fight")
+
+
+func test_drive_takes_no_damage_in_phase1_or_while_closed() -> void:
+	# Phase 1: parked under the drive in CLAMPS. Shots fly through the closed drive.
+	var stage := PILOT.boss_stage(520.0, 0)
+	stage.start = Vector2(180, 520)
+	var phase1 := Encounter.new(stage, LATCH)
+	var phase1_hits := 0
+	for i in 80:
+		phase1.step(Vector2.ZERO)
+		for event in events_of(phase1.events, &"shot_hit"):
+			if event.target == &"drive":
+				phase1_hits += 1
+	check(phase1.phase, Encounter.Phase.CLAMPS, "still CLAMPS")
+	check(phase1.drive_health, 90, "phase 1 drive health unchanged")
+	check(phase1_hits, 0, "no drive hit event (so no damage flash) in phase 1")
+	check(phase1.clamp_health[0] + phase1.clamp_health[1], 320, "shots at x 180 pass between both clamps")
+	check(phase1.friendly_shots.size() > 0, true, "shots were not consumed by the closed drive")
+
+	# Phase 2: break the left clamp, then fire at the closed drive through warning, wall and parting.
+	var stage2 := PILOT.boss_stage(520.0, 0)
+	stage2.clamp_health = 2
+	var encounter := Encounter.new(stage2, LATCH)
+	var timeline: Dictionary = {}
+	encounter.step(Vector2.ZERO)                # tick 1: volley at x 90, warning starts
+	encounter.step(Vector2(90.0, 0.0))          # tick 2: move under the drive at x 180
+	check(encounter.ship, Vector2(180, 520), "under the drive")
+	var drive_hit_ticks: Array[int] = []
+	var closed_hits := 0
+	var hull_hits := 0
+	for i in 400:
+		if encounter.outcome != Encounter.Outcome.RUNNING:
+			break
+		encounter.step(Vector2.ZERO)
+		for event in encounter.events:
+			match event.type:
+				&"clamp_broken": timeline["tilt"] = encounter.ticks
+				&"drive_warning":
+					if not timeline.has("drive"): timeline["drive"] = encounter.ticks
+				&"drive_wall": timeline["wall"] = encounter.ticks
+				&"drive_parting": timeline["parting"] = encounter.ticks
+				&"drive_open": timeline["open"] = encounter.ticks
+				&"hull_hit": hull_hits += 1
+				&"shot_hit":
+					if event.target == &"drive":
+						drive_hit_ticks.append(encounter.ticks)
+						if encounter.drive_step != Encounter.DriveStep.OPEN:
+							closed_hits += 1
+		if encounter.ticks == 350:
+			check(encounter.drive_step, Encounter.DriveStep.OPEN, "tick 350 opens the drive")
+		if encounter.ticks >= 410:
+			break
+	check(timeline.get("tilt"), 38, "left clamp breaks at tick 38")
+	check(timeline.get("drive"), 98, "DRIVE starts at tick 98")
+	check(timeline.get("wall"), 128, "wall spawns at tick 128 (warning 30 ticks)")
+	check(timeline.get("parting"), 326, "parting starts at tick 326")
+	check(timeline.get("open"), 350, "drive opens at tick 350 (252 ticks after DRIVE starts)")
+	check(closed_hits, 0, "no shot_hit on the drive while closed (no damage flash)")
+	check(drive_hit_ticks.size() >= 5, true, "drive takes hits once open")
+	check(drive_hit_ticks[0], 351, "first open hit at tick 351")
+	check(drive_hit_ticks.slice(0, 5), [351, 363, 375, 387, 399], "hits arrive every 12 ticks while open")
+	check(encounter.drive_health, 90 - 2 * drive_hit_ticks.size(), "only open hits reduce drive health")
+	check(hull_hits, 0, "ship in the gap of wall 1 takes no hits")
+	check(encounter.hull, 3, "hull intact")
+
+
+func test_drive_wall_gap_timing_and_moving_gap() -> void:
+	var stage: LaunchRail = PILOT.boss_stage(520.0, 0)
+	stage.clamp_health = 2
+	stage.drive_health = 100000
+	var encounter := Encounter.new(stage, LATCH)
+	encounter.step(Vector2.ZERO)               # tick 1: volley at x 90
+	encounter.step(Vector2(90.0, 0.0))         # tick 2: move for drive line
+	var cycles: Array = []
+	var hull_hits := 0
+	var wall_min_gap: Array = []
+	var shot_count_per_wall: Array = []
+	while encounter.ticks < 2650 and encounter.outcome == Encounter.Outcome.RUNNING:
+		encounter.step(PILOT.boss_drag(encounter, 0, false, 520.0))
+		for event in encounter.events:
+			match event.type:
+				&"drive_warning":
+					cycles.append({"gap": float(event.gap_center), "index": int(event.wall_index), "warning": encounter.ticks})
+				&"drive_wall":
+					var cycle: Dictionary = cycles[cycles.size() - 1]
+					cycle["wall"] = encounter.ticks
+					var nearest := 999.0
+					var xs: Array = []
+					for shot in encounter.enemy_shots:
+						xs.append(shot.position.x)
+						nearest = minf(nearest, absf(shot.position.x - encounter.drive_gap_center))
+					wall_min_gap.append(nearest)
+					shot_count_per_wall.append(encounter.enemy_shots.size())
+					# Gap zone (center +- 40) is empty and no shot is closer than 53.
+					for x: float in xs:
+						check(absf(x - encounter.drive_gap_center) >= 53.0, true, "wall shot outside gap exclusion")
+					check(nearest >= 53.0, true, "nearest wall shot at least 53 units from gap center")
+				&"drive_parting":
+					cycles[cycles.size() - 1]["parting"] = encounter.ticks
+				&"drive_open":
+					cycles[cycles.size() - 1]["open"] = encounter.ticks
+				&"hull_hit":
+					hull_hits += 1
+		if encounter.phase == Encounter.Phase.DRIVE and not cycles.is_empty():
+			check(encounter.drive_gap_center, float(cycles[cycles.size() - 1].gap), "gap center fixed inside a cycle")
+	check(hull_hits, 0, "pilot crosses every wall through the marked gap without a hit")
+	check(encounter.hull, 3, "hull stays 3 over 7 walls")
+	check(cycles.size() >= 7, true, "saw at least seven walls")
+	var d: int = cycles[0].warning
+	check(d, 98, "DRIVE starts at tick 98")
+	var gaps: Array = []
+	for k in 7:
+		var c: Dictionary = cycles[k]
+		gaps.append(c.gap)
+		check(c.warning, d + 372 * k, "warning starts every 372 ticks (cycle %d)" % k)
+		check(c.wall, d + 372 * k + 30, "wall spawns 30 ticks after warning (cycle %d)" % k)
+		check(c.parting, d + 372 * k + 228, "parting starts 24 ticks after the 198-tick wall (cycle %d)" % k)
+		check(c.open, d + 372 * k + 252, "drive opens 120 ticks after parting starts (cycle %d)" % k)
+	check(gaps, [180.0, 125.0, 235.0, 290.0, 180.0, 70.0, 180.0], "gap center follows 180, 125, 235, 290, 180, 70 and loops")
+	for k in range(1, gaps.size()):
+		check(absf(float(gaps[k]) - float(gaps[k - 1])) <= 110.0, true, "gap move no more than 110 units (step %d)" % k)
+
+
+func _same_tick_stage(drive_health_value: int) -> LaunchRail:
+	var stage: LaunchRail = PILOT.boss_stage(520.0, 0)
+	stage.clamp_health = 2
+	stage.drive_health = drive_health_value
+	# Fixture: after the boss starts, a sentry spawns at (200, 520) and flashes at
+	# tick 313. Its horizontal shot reaches the parked ship (x 180) at tick 351,
+	# the same tick volley 313 reaches the open drive.
+	stage.spawns = [{"tick": 200, "kind": &"sentry", "move": &"hover", "x": 200.0, "y": 520.0,
+		"leave_tick": 2000, "flashes": PackedInt32Array([313])}]
+	return stage
+
+
+func test_drive_and_last_hull_on_one_tick_wins_but_hull_alone_loses() -> void:
+	for variant: Dictionary in [{"drive_health": 2, "expected": Encounter.Outcome.WON}, {"drive_health": 6, "expected": Encounter.Outcome.LOST}]:
+		var stage: LaunchRail = _same_tick_stage(int(variant.drive_health))
+		var encounter := Encounter.new(stage, LATCH)
+		encounter.step(Vector2.ZERO)                # tick 1: volley at x 90
+		encounter.step(Vector2(90.0, 0.0))          # tick 2: at x 180
+		loop_tick(encounter, 150)
+		check(encounter.phase, Encounter.Phase.DRIVE, "in DRIVE by tick 150")
+		encounter.hull = 1
+		var fatal_events: Array[Dictionary] = []
+		var fatal_tick := -1
+		var outcome_tick := -1
+		for i in 240:
+			if encounter.outcome != Encounter.Outcome.RUNNING:
+				break
+			encounter.step(Vector2.ZERO)
+			if encounter.outcome != Encounter.Outcome.RUNNING and outcome_tick < 0:
+				outcome_tick = encounter.ticks
+				fatal_events = collect_events(encounter)
+		check(encounter.ticks, 351, "both fatal hits land on tick 351")
+		check(outcome_tick, 351, "outcome decided on tick 351")
+		check(events_of(fatal_events, &"hull_hit").size(), 1, "hull hit on tick 351")
+		check(events_of(fatal_events, &"shot_hit").size() >= 1, true, "drive shot hit on tick 351")
+		var drive_damaged_on_tick := 0
+		for event in events_of(fatal_events, &"shot_hit"):
+			if event.target == &"drive":
+				drive_damaged_on_tick += int(event.damage)
+		check(drive_damaged_on_tick, 2, "drive takes its last 2 damage on tick 351")
+		check(encounter.outcome, variant.expected, "outcome for drive_health %d" % variant.drive_health)
+		check(encounter.hull, 0, "last hull point was spent")
+		if variant.expected == Encounter.Outcome.WON:
+			check(encounter.drive_health, 0, "drive broke on the win tick")
+			check(encounter.friendly_shots.size() + encounter.enemy_shots.size() + encounter.stripes.size(), 0,
+				"a win clears every shot and stripe")
+		else:
+			check(encounter.drive_health, 4, "drive survived with 4 health")
+		var ended := encounter.ticks
+		encounter.step(Vector2(20, 0))
+		check(encounter.ticks, ended, "ended run no longer steps")
+
+
+func loop_tick(encounter: Encounter, until_tick: int) -> void:
+	while encounter.ticks < until_tick and encounter.outcome == Encounter.Outcome.RUNNING:
+		encounter.step(Vector2.ZERO)
+
+
+func run_boss_script(fighter: Fighter, rank: int, side: int, one_barrel: bool, ship_y: float) -> Dictionary:
+	var stage: LaunchRail = PILOT.boss_stage(ship_y, side)
+	var encounter := Encounter.new(stage, fighter)
+	encounter.rank = rank
+	var volleys_by_open: Dictionary = {}
+	var dmg_by_open: Dictionary = {}
+	var hull_hits := 0
+	var clamp_break_tick := -1
+	var drive_start_tick := -1
+	var pre_phase := -1
+	var guard := 0
+	while encounter.outcome == Encounter.Outcome.RUNNING and guard < 12000:
+		var drag: Vector2 = PILOT.boss_drag(encounter, side, one_barrel, ship_y)
+		encounter.step(drag)
+		guard += 1
+		if encounter.phase == Encounter.Phase.TILT and pre_phase == Encounter.Phase.CLAMPS:
+			clamp_break_tick = encounter.ticks
+		if encounter.phase == Encounter.Phase.DRIVE and pre_phase == Encounter.Phase.TILT:
+			drive_start_tick = encounter.ticks
+		pre_phase = encounter.phase
+		for event: Dictionary in encounter.events:
+			if event.type == &"hull_hit":
+				hull_hits += 1
+			elif event.type == &"shot_hit" and event.target == &"drive":
+				var opening: int = encounter.drive_openings
+				if not volleys_by_open.has(opening):
+					volleys_by_open[opening] = {}
+				volleys_by_open[opening][event.volley] = true
+				dmg_by_open[opening] = int(dmg_by_open.get(opening, 0)) + int(event.damage)
+	var volley_counts: Array = []
+	var damage_counts: Array = []
+	for opening in range(1, encounter.drive_openings + 1):
+		volley_counts.append(volleys_by_open.get(opening, {}).size())
+		damage_counts.append(int(dmg_by_open.get(opening, 0)))
+	var end_ticks: int = encounter.ticks
+	encounter.step(Vector2.ZERO)
+	return {
+		"outcome": encounter.outcome, "win_tick": end_ticks, "frozen": encounter.ticks == end_ticks,
+		"clamp_break": clamp_break_tick, "drive_start": drive_start_tick,
+		"drive_ticks": end_ticks - drive_start_tick, "openings": encounter.drive_openings,
+		"volleys": volley_counts, "damage": damage_counts, "hull": encounter.hull, "hull_hits": hull_hits,
+	}
+
+
+func test_scripted_boss_fights_win_from_either_side_and_height() -> void:
+	for fighter: Fighter in [LATCH, SWEEPER]:
+		for side in [0, 1]:
+			for rank in [1, 3]:
+				for ship_y in [520.0, 220.0]:
+					var r: Dictionary = run_boss_script(fighter, rank, side, false, ship_y)
+					var label: String = "%s r%d side%d y%d" % [fighter.id, rank, side, int(ship_y)]
+					check(r.outcome, Encounter.Outcome.WON, label + " wins")
+					check(r.frozen, true, label + " stops after winning")
+					check(r.hull, 3, label + " hull intact")
+					check(r.hull_hits, 0, label + " pilot took no hits")
+					if rank == 1:
+						check(r.openings, 5, label + " breaks the drive in the 5th opening")
+						check(r.volleys, [10, 10, 10, 10, 5], label + " volleys per opening")
+						check(r.damage, [20, 20, 20, 20, 10], label + " damage per opening")
+						check(r.clamp_break >= 950 and r.clamp_break <= 1010, true, label + " clamp breaks near 16 s (tick %d)" % r.clamp_break)
+						check(r.drive_ticks >= 1770 and r.drive_ticks <= 1810, true, label + " drive falls near 30 s (%d ticks)" % r.drive_ticks)
+					else:
+						check(r.openings, 3, label + " breaks the drive in the 3rd opening")
+						check(r.volleys, [10, 10, 3], label + " volleys per opening at rank 3")
+						check(r.damage, [40, 40, 12], label + " damage per opening at rank 3")
+						check(r.drive_ticks >= 1000 and r.drive_ticks <= 1060, true, label + " rank 3 drive falls near 17 s (%d ticks)" % r.drive_ticks)
+					if side == 0:
+						print("BOSSFIG %s win_tick=%d clamp_break=%d drive_start=%d drive_ticks=%d openings=%d volleys=%s damage=%s" % [
+							label, r.win_tick, r.clamp_break, r.drive_start, r.drive_ticks, r.openings, str(r.volleys), str(r.damage)])
+
+
+func test_scripted_one_barrel_sweeper_still_wins_at_rank_1() -> void:
+	var r: Dictionary = run_boss_script(SWEEPER, 1, 0, true, 520.0)
+	check(r.outcome, Encounter.Outcome.WON, "one-barrel Sweeper wins at rank 1")
+	check(r.frozen, true, "run freezes after the win")
+	check(r.hull, 3, "hull intact")
+	check(r.hull_hits, 0, "one-barrel pilot takes no hits")
+	check(r.openings, 9, "one Sweeper barrel needs 9 openings")
+	check(r.volleys, [10, 10, 10, 10, 10, 10, 10, 10, 10], "one barrel lands 10 single hits per opening")
+	check(r.damage, [10, 10, 10, 10, 10, 10, 10, 10, 10], "one barrel does 10 damage per opening")
+	check(r.clamp_break >= 1920 and r.clamp_break <= 2000, true, "one-barrel clamp breaks near 32 s (tick %d)" % r.clamp_break)
+	check(r.drive_ticks >= 3320 and r.drive_ticks <= 3360, true, "one-barrel drive phase near 56 s (%d ticks)" % r.drive_ticks)
+	print("BOSSFIG one-barrel sweeper rank1 side0 y520 win_tick=%d clamp_break=%d drive_start=%d drive_ticks=%d openings=%d volleys=%s" % [
+		r.win_tick, r.clamp_break, r.drive_start, r.drive_ticks, r.openings, str(r.volleys)])
+
+
+func test_debug_boss_and_rank_shortcuts() -> void:
+	var main: Node = await start_main()
+	main._debug_rank = 2
+	main._debug_key(KEY_F3)
+	check(main._debug_at_boss, true, "debug boss shortcut active")
+	check(main.encounter.rank, 2, "boss starts at the debug rank")
+	check(main.encounter.fighter, LATCH, "boss uses the debug fighter")
+	tick_main(main, 1)
+	check(main.encounter.phase, Encounter.Phase.CLAMPS, "boss run reaches CLAMPS on tick 1")
+	check(main.encounter.enemies.size(), 0, "no approach waves in the boss shortcut")
+	main._debug_key(KEY_F2)
+	tick_main(main, 1)
+	check(main.encounter.rank, 3, "F2 cycles to rank 3 and restarts the boss")
+	check(main.encounter.phase, Encounter.Phase.CLAMPS, "restarted boss still at CLAMPS")
+	await process_frame
+	check(main.hud.gun_label.text, "GUN 3", "HUD shows GUN 3")
+	main._debug_key(KEY_F1)
+	tick_main(main, 1)
+	check(main.encounter.fighter, SWEEPER, "F1 switches fighter and keeps the boss shortcut")
+	check(main.encounter.rank, 3, "rank kept")
 	main.free()
 
 

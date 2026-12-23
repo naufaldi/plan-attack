@@ -68,3 +68,65 @@ static func approach_drag(encounter: Encounter, avoid_cells: bool = true) -> Vec
 	var target_x: float = choose_safe_x(intervals, encounter.ship.x,
 		encounter.stage.flight_area.position.x, encounter.stage.flight_area.end.x)
 	return Vector2(target_x - encounter.ship.x, 0.0)
+
+
+## A boss-only LaunchRail starting at CLAMPS on tick 1 with no approach.
+static func boss_stage(ship_y: float, side: int) -> LaunchRail:
+	var stage := LaunchRail.new()
+	stage.spawns = []
+	stage.calm_tick = 0
+	stage.clamps_tick = 0
+	stage.calm_preview_offsets = PackedInt32Array()
+	stage.start = Vector2(stage.clamp_positions[side].x, ship_y)
+	return stage
+
+
+## Scripted boss pilot. Stays at ship_y, attacks the chosen clamp (0 left,
+## 1 right), steps off clamp stripes, crosses every wall at the marked gap
+## and lines up under the drive as early as the wall allows.
+## one_barrel=true keeps only one Rail Sweeper barrel on the boss part.
+static func boss_drag(encounter: Encounter, side: int, one_barrel: bool, ship_y: float) -> Vector2:
+	var target: float = encounter.ship.x
+	var stage: LaunchRail = encounter.stage
+	var edge: float = stage.clamp_positions[side].x
+	if encounter.phase == Encounter.Phase.CLAMPS:
+		if one_barrel:
+			var prefs: Array[float] = []
+			if side == 0:
+				prefs = [edge + 40.0, edge - 26.0]
+			else:
+				prefs = [edge - 40.0, edge + 26.0]
+			for pref in prefs:
+				if not _x_in_harmful_stripe(encounter, pref):
+					target = pref
+					break
+		else:
+			target = edge
+			for stripe in encounter.stripes:
+				if stripe.harmful and absf(edge - stripe.center_x) <= stage.lane_width / 2.0:
+					target = edge + 4.0 if stripe.center_x < edge else edge - 4.0
+	elif encounter.phase == Encounter.Phase.DRIVE:
+		var drive_x: float = 222.0 if one_barrel else 180.0
+		var stay_at_gap: bool = false
+		if encounter.drive_step == Encounter.DriveStep.WARNING:
+			stay_at_gap = true
+		elif encounter.drive_step == Encounter.DriveStep.WALL:
+			for shot in encounter.enemy_shots:
+				if shot.kind == &"wall" and shot.position.y <= ship_y + stage.hit_radius + shot.radius + 2.0:
+					stay_at_gap = true
+					break
+		target = encounter.drive_gap_center if stay_at_gap else drive_x
+	elif encounter.phase == Encounter.Phase.TILT:
+		target = 222.0 if one_barrel else 180.0
+	else:
+		# Before the boss exists keep quietly under the drive, away from lanes 180's centre.
+		target = 222.0 if one_barrel else 180.0
+	var step: float = target - encounter.ship.x
+	return Vector2(step, 0.0)
+
+
+static func _x_in_harmful_stripe(encounter: Encounter, x: float) -> bool:
+	for stripe in encounter.stripes:
+		if stripe.harmful and absf(x - stripe.center_x) <= encounter.stage.lane_width / 2.0:
+			return true
+	return false

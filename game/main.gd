@@ -26,6 +26,8 @@ var _drag := Vector2.ZERO
 var _activity: JavaObject
 var _debug_rank := 1
 var _debug_start_opening := false
+var _debug_start_boss := false
+var _debug_at_boss := false
 var _opening_first_drag_logged := false
 
 @onready var arena: Node2D = $Arena
@@ -40,7 +42,9 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_center_arena)
 	_center_arena()
 	arena.main = self
-	if OS.is_debug_build() and _debug_start_opening:
+	if OS.is_debug_build() and _debug_start_boss:
+		start_boss_debug()
+	elif OS.is_debug_build() and _debug_start_opening:
 		start_opening()
 	else:
 		encounter = _new_encounter()
@@ -65,6 +69,7 @@ func start_opening() -> void:
 	opening_done = false
 	opening_hold = 0
 	sketch_mode = false
+	_debug_at_boss = false
 	_opening_first_drag_logged = false
 	encounter = _new_encounter(1)
 	arena.encounter = encounter
@@ -72,6 +77,28 @@ func start_opening() -> void:
 	paused = false
 	_forget_touch()
 	print("[opening] start fighter=%s" % encounter.fighter.id)
+
+
+## Debug shortcut: start directly at Deadbolt with the debug fighter and rank.
+func start_boss_debug() -> void:
+	_debug_at_boss = true
+	opening_mode = false
+	opening_done = false
+	opening_hold = 0
+	sketch_mode = false
+	var boss_stage := LaunchRail.new()
+	boss_stage.spawns = []
+	boss_stage.calm_tick = 0
+	boss_stage.clamps_tick = 0
+	boss_stage.calm_preview_offsets = PackedInt32Array()
+	var chosen := LATCH if fighter_index == 0 else SWEEPER
+	encounter = Encounter.new(boss_stage, chosen)
+	encounter.rank = _debug_rank
+	arena.encounter = encounter
+	arena.reset_effects()
+	paused = false
+	_forget_touch()
+	arena.queue_redraw()
 
 
 func _process(_delta: float) -> void:
@@ -247,6 +274,8 @@ func _apply_debug_args() -> void:
 			_debug_rank = clampi(int(arg.get_slice("=", 1)), 1, 3)
 		elif arg == "--opening":
 			_debug_start_opening = true
+		elif arg == "--boss":
+			_debug_start_boss = true
 		elif arg == "--map-sketch":
 			sketch_mode = true
 
@@ -259,6 +288,8 @@ func _debug_key(keycode: int) -> void:
 		KEY_F2:
 			_debug_rank = 1 + (_debug_rank % 3)
 			_restart_debug_run()
+		KEY_F3:
+			start_boss_debug()
 		KEY_F4:
 			start_opening()
 		KEY_F5:
@@ -270,10 +301,14 @@ func _debug_key(keycode: int) -> void:
 
 
 func _restart_debug_run() -> void:
+	if OS.is_debug_build() and _debug_at_boss:
+		start_boss_debug()
+		return
 	opening_mode = false
 	opening_done = false
 	opening_hold = 0
 	sketch_mode = false
+	_debug_at_boss = false
 	encounter = _new_encounter()
 	arena.encounter = encounter
 	arena.reset_effects()
