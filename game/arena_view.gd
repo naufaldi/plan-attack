@@ -56,6 +56,8 @@ const STRIKE := Color("ffe7ae")
 var effects: Array[Dictionary] = []
 var main: Node = null
 var encounter: Encounter = null
+## >= 0 only while drawing the convoy escape in VICTORY (0..1 over 7 s).
+var _victory_progress := -1.0
 
 
 func reset_effects() -> void:
@@ -139,42 +141,64 @@ func _visible_rect() -> Rect2:
 
 
 func _draw() -> void:
-	if encounter == null:
+	_victory_progress = -1.0
+	if main == null:
 		draw_rect(_visible_rect(), SPACE)
 		return
-	if main != null and OS.is_debug_build() and main.sketch_mode:
-		_draw_map_picture()
-		return
-	_draw_gameplay()
-	if main != null and OS.is_debug_build() and main.opening_mode and main.opening_done:
-		_draw_opening_overlay()
+	# Screen ids follow Main.Screen: 0 FIGHTER, 1 MAP, 2 LAUNCH, 3 PLAYING, 4 VICTORY, 5 LOST, 6 CLEAR.
+	match int(main.screen):
+		0:
+			_draw_fighter_screen()
+		1:
+			_draw_map_screen()
+		2:
+			if encounter != null:
+				_draw_launch_screen()
+		3, 5:
+			if encounter != null:
+				_draw_gameplay()
+		4:
+			if encounter != null:
+				_draw_gameplay()
+		6:
+			if encounter != null:
+				_draw_clear_screen()
+		_:
+			draw_rect(_visible_rect(), SPACE)
 
 
 # ---- gameplay --------------------------------------------------------------
 
 func _draw_gameplay() -> void:
-	var ticks_total: int = int(main.scroll_ticks) if main != null else 0
+	var ticks_total: int = int(main.scroll_ticks)
 	var phase: int = encounter.phase
-	var rail_ticks: int = ticks_total
 	var rail_scroll: float = float(ticks_total) * 0.6667
 	var coils_lit_from_y: float = -1000.0
 	var window_dim: float = 1.0
+	var victory_mode: bool = int(main.screen) == 4
+	var victory_v: float = 0.0
 	var elapsed: float = float(encounter.ticks)
-	if phase == Encounter.Phase.APPROACH:
+	if victory_mode:
+		victory_v = clampf(float(main.state_ticks) / float(main.VICTORY_TICKS), 0.0, 1.0)
+		_victory_progress = victory_v
+		rail_scroll = float(encounter.stage.calm_tick) * 0.6667
+		coils_lit_from_y = lerpf(720.0, -80.0, clampf(victory_v / 0.65, 0.0, 1.0))
+		window_dim = 0.35
+	elif phase == Encounter.Phase.APPROACH:
 		elapsed = clampf(float(encounter.ticks) / maxf(float(encounter.stage.calm_tick), 1.0), 0.0, 1.0)
-		window_dim = lerpf(1.0, 0.42, elapsed)
+		window_dim = lerpf(1.0, 42.0 / 100.0, elapsed)
 	else:
 		rail_scroll = float(encounter.stage.calm_tick) * 0.6667
-		rail_ticks = 0
 		coils_lit_from_y = 300.0
 		window_dim = 0.35
 		if encounter.phase == Encounter.Phase.CALM and encounter.ticks < encounter.stage.calm_tick + 180:
 			coils_lit_from_y = -1000.0
 	_draw_scenery(ticks_total, rail_scroll, window_dim, true, coils_lit_from_y)
 	_draw_stripes()
-	_draw_enemy_shots_and_walls_underlay()
 	_draw_ship_shadow(encounter.ship)
 	_draw_boss()
+	if victory_mode:
+		_draw_victory_convoy(victory_v)
 	_draw_enemies()
 	_draw_effects_layer(&"explosion")
 	_draw_effects_layer(&"clamp_break")
@@ -358,7 +382,7 @@ func _draw_boss() -> void:
 	if phase == Encounter.Phase.CALM:
 		var close_frac: float = clampf(float(encounter.ticks - stage.calm_tick) / maxf(float(stage.calm_clamps_close_offset), 1.0), 0.0, 1.0)
 		var spread: float = (1.0 - close_frac) * 18.0
-		_draw_deadbolt(Vector2.ZERO, spread, false, false, -1, 0.0, false)
+		_draw_deadbolt(Vector2.ZERO, spread, false, false, -1, 0.0, false, 0.0)
 		return
 	if phase != Encounter.Phase.CLAMPS and phase != Encounter.Phase.TILT and phase != Encounter.Phase.DRIVE:
 		return
@@ -390,22 +414,25 @@ func _draw_boss() -> void:
 		open_amount = 1.0
 	var pivot := Vector2(180.0, 140.0)
 	draw_set_transform(pivot + Vector2(0.0, y_shift), angle, Vector2.ONE)
+	var other_release: float = 0.0
+	if _victory_progress >= 0.0 and not running:
+		other_release = clampf(_victory_progress / 0.28, 0.0, 1.0)
 	_draw_deadbolt(-pivot, 0.0, phase != Encounter.Phase.CLAMPS, phase != Encounter.Phase.CLAMPS,
-		encounter.broken_clamp, open_amount, not running)
+		encounter.broken_clamp, open_amount, not running, other_release)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-func _draw_deadbolt(shift: Vector2, spread: float, guns_dark: bool, exposed: bool, broken_clamp: int, open_amount: float, core_broken: bool) -> void:
+func _draw_deadbolt(shift: Vector2, spread: float, guns_dark: bool, exposed: bool, broken_clamp: int, open_amount: float, core_broken: bool, other_release: float = 0.0) -> void:
 	var stage: LaunchRail = encounter.stage
 	var drive_c: Vector2 = stage.drive_position + shift
 	# Connecting hull beam between the parts.
 	var beam := Rect2(104.0 + shift.x, 88.0 + shift.y, 152.0, 36.0)
-	draw_panel_box(beam, Color("18263b"), OUTLINE, 6.0, 2)
+	_panel(beam, Color("18263b"), OUTLINE, 6.0, 2)
 	draw_rect(Rect2(beam.position.x + 5.0, beam.position.y + 3.0, beam.size.x - 10.0, 4.0), Color("2c4264"))
 	draw_line(Vector2(beam.position.x + 8.0, beam.position.y + 20.0), Vector2(beam.end.x - 8.0, beam.position.y + 20.0), Color("0f1b2c"), 2.0)
 	# Drive housing with its two blast plates.
 	var house := Rect2(drive_c.x - 38.0, drive_c.y - 30.0, 76.0, 60.0)
-	draw_panel_box(house, Color("1d2e47"), OUTLINE, 7.0, 3)
+	_panel(house, Color("1d2e47"), OUTLINE, 7.0, 3)
 	draw_rect(Rect2(house.position.x + 5.0, house.position.y + 4.0, house.size.x - 10.0, 4.0), Color("3c587f"))
 	draw_rect(Rect2(drive_c.x - 23.0, drive_c.y - 26.0, 46.0, 52.0), Color("0a1220"))
 	if exposed:
@@ -422,14 +449,20 @@ func _draw_deadbolt(shift: Vector2, spread: float, guns_dark: bool, exposed: boo
 			draw_rect(seg, Color("ffd166") if lit else Color("263242"))
 	else:
 		# Phase 1: drive hidden behind a plain closed cowl, no hint of the gap.
-		draw_panel_box(Rect2(drive_c.x - 22.0, drive_c.y - 22.0, 44.0, 44.0), Color("243652"), Color("0d1624"), 4.0, 2)
+		_panel(Rect2(drive_c.x - 22.0, drive_c.y - 22.0, 44.0, 44.0), Color("243652"), Color("0d1624"), 4.0, 2)
 		draw_rect(Rect2(drive_c.x - 14.0, drive_c.y - 14.0, 28.0, 4.0), Color("34507a"))
 	# Clamps.
 	for i in 2:
 		var pos: Vector2 = stage.clamp_positions[i] + shift + Vector2(-spread if i == 0 else spread, 0.0)
 		var size: Vector2 = stage.clamp_size
+		var dir: float = -1.0 if i == 0 else 1.0
 		if i == broken_clamp:
 			_draw_broken_clamp(pos, size, i == 0)
+		elif other_release > 0.0:
+			if other_release < 0.55:
+				_draw_clamp(pos + Vector2(dir * 26.0 * other_release, 12.0 * other_release), size, i, true)
+			else:
+				_draw_broken_clamp(pos, size, i == 0)
 		else:
 			_draw_clamp(pos, size, i, guns_dark)
 
@@ -470,9 +503,9 @@ func _draw_drive_core(at: Vector2, open_amount: float, broken_core: bool) -> voi
 
 func _draw_clamp(pos: Vector2, size: Vector2, index: int, guns_dark: bool) -> void:
 	var rect := Rect2(pos - size / 2.0, size)
-	draw_panel_box(rect, Color("2a3e5c") if not guns_dark else Color("21314a"), OUTLINE, 8.0, 3)
+	_panel(rect, Color("2a3e5c") if not guns_dark else Color("21314a"), OUTLINE, 8.0, 3)
 	# Light from upper left, dark lower/right thickness.
-	draw_panel_box(Rect2(rect.position.x + 4.0, rect.position.y + 4.0, rect.size.x - 8.0, 10.0), Color("446590") if not guns_dark else Color("314a6c"), Color("0e1828"), 4.0, 1)
+	_panel(Rect2(rect.position.x + 4.0, rect.position.y + 4.0, rect.size.x - 8.0, 10.0), Color("446590") if not guns_dark else Color("314a6c"), Color("0e1828"), 4.0, 1)
 	draw_rect(Rect2(rect.position.x + 4.0, rect.end.y - 10.0, rect.size.x - 8.0, 6.0), Color("152236"))
 	# Grip slot at the bottom where the clamp bites the rail.
 	draw_rect(Rect2(pos.x - 10.0, pos.y + 12.0, 20.0, 28.0), Color("0a1320"))
@@ -528,7 +561,7 @@ func _draw_broken_clamp(pos: Vector2, size: Vector2, left_side: bool) -> void:
 	var dir: float = -1.0 if left_side else 1.0
 	var center: Vector2 = pos + Vector2(dir * 16.0, 22.0)
 	var rect := Rect2(center - size / 2.0, size)
-	draw_panel_box(rect, Color("18263a"), OUTLINE, 8.0, 3)
+	_panel(rect, Color("18263a"), OUTLINE, 8.0, 3)
 	# Jagged torn inner edge.
 	var inner_x: float = rect.end.x if left_side else rect.position.x
 	for k in 4:
@@ -580,8 +613,10 @@ func _draw_enemies() -> void:
 
 
 func _draw_scout(enemy: Encounter.Enemy) -> void:
-	var c: Vector2 = enemy.position
-	var s: float = enemy.size.x / 2.0
+	_draw_scout_shape(enemy.position, enemy.size.x / 2.0)
+
+
+func _draw_scout_shape(c: Vector2, s: float) -> void:
 	var hull := PackedVector2Array([
 		c + Vector2(0.0, s), c + Vector2(s * 0.9, -s * 0.55), c + Vector2(0.0, -s * 0.1), c + Vector2(-s * 0.9, -s * 0.55),
 	])
@@ -743,15 +778,19 @@ func _draw_lance_bolt(at: Vector2, direction: Vector2) -> void:
 
 func _draw_diagonal_shot(at: Vector2, direction: Vector2) -> void:
 	var perp := Vector2(-direction.y, direction.x)
-	draw_line(at - direction * 16.0, at, Color(MINT.r, MINT.g, MINT.b, 0.55), 2.0)
+	# Mint comet trail and two violet chevrons: the rank 2+ side shots.
+	draw_line(at - direction * 24.0, at - direction * 2.0, Color(MINT.r, MINT.g, MINT.b, 0.72), 2.4)
+	draw_line(at - direction * 14.0, at - direction * 6.0, Color(1, 1, 1, 0.35), 1.2)
 	for k in 2:
-		var base: Vector2 = at - direction * (2.0 + float(k) * 6.0)
-		var left: Vector2 = base + perp * 4.0
-		var right: Vector2 = base - perp * 4.0
-		draw_line(left, base + direction * 3.0, OUTLINE, 3.0)
-		draw_line(right, base + direction * 3.0, OUTLINE, 3.0)
-		draw_line(left, base + direction * 3.0, VIOLET, 1.8)
-		draw_line(right, base + direction * 3.0, VIOLET, 1.8)
+		var base: Vector2 = at - direction * (1.0 + float(k) * 6.0)
+		var left: Vector2 = base + perp * 5.5
+		var right: Vector2 = base - perp * 5.5
+		draw_line(left, base + direction * 4.5, OUTLINE, 4.5)
+		draw_line(right, base + direction * 4.5, OUTLINE, 4.5)
+		draw_line(left, base + direction * 4.5, Color("d3b8ff"), 2.4)
+		draw_line(right, base + direction * 4.5, Color("d3b8ff"), 2.4)
+	draw_circle(at + direction * 5.0, 2.6, OUTLINE)
+	draw_circle(at + direction * 5.0, 1.8, Color("f1e6ff"))
 
 
 func _draw_fighter() -> void:
@@ -763,7 +802,8 @@ func _draw_ship(at: Vector2, fighter: Fighter, gun_rank: int, immune: bool, lit:
 	var solid: bool = not immune
 	var hull_color: Color = fighter.hull_color if lit else Color("16243a")
 	var accent: Color = fighter.accent_color if lit else Color("2a3d59")
-	var edge: Color = OUTLINE
+	var edge: Color = IVORY if immune else (OUTLINE if lit else Color("8fa6c4"))
+	var core_radius: float = encounter.stage.hit_radius if encounter != null else 8.0
 	if fighter.shape == &"latch":
 		var body := PackedVector2Array([
 			at + Vector2(-9, -25), at + Vector2(0, -12), at + Vector2(9, -25),
@@ -782,18 +822,18 @@ func _draw_ship(at: Vector2, fighter: Fighter, gun_rank: int, immune: bool, lit:
 			draw_rect(Rect2(at.x - 9.0, at.y + 14.0, 18.0, 4.0), accent)
 		var closed := PackedVector2Array(body)
 		closed.append(body[0])
-		draw_polyline(closed, IVORY if immune else edge, 3.0 if immune else 2.5)
+		draw_polyline(closed, edge, 3.0 if (immune or not lit) else 2.5)
 		if immune:
 			draw_polyline(closed, Color(IVORY.r, IVORY.g, IVORY.b, 0.35), 1.0)
 		# Nose barrels: one heavy at rank 1-2, two at rank 3.
 		if gun_rank >= 3:
-			_draw_barrel(at + Vector2(-4.5, -24.0), 4.0, 9.0, lit, Color("f3a447"))
-			_draw_barrel(at + Vector2(4.5, -24.0), 4.0, 9.0, lit, Color("f3a447"))
+			_draw_barrel(at + Vector2(-4.5, -24.0), 4.0, 9.0, lit, Color("f3a447"), edge)
+			_draw_barrel(at + Vector2(4.5, -24.0), 4.0, 9.0, lit, Color("f3a447"), edge)
 		else:
-			_draw_barrel(at + Vector2(0.0, -25.0), 5.0, 10.0, lit, Color("f3a447"))
+			_draw_barrel(at + Vector2(0.0, -25.0), 5.0, 10.0, lit, Color("f3a447"), edge)
 		if gun_rank >= 2:
-			_draw_port(at + Vector2(-21.0, 8.0), lit)
-			_draw_port(at + Vector2(21.0, 8.0), lit)
+			_draw_port(at + Vector2(-21.0, 8.0), lit, edge)
+			_draw_port(at + Vector2(21.0, 8.0), lit, edge)
 	else:
 		var body := PackedVector2Array([
 			at + Vector2(-16, -22), at + Vector2(16, -22), at + Vector2(24, -8),
@@ -804,51 +844,55 @@ func _draw_ship(at: Vector2, fighter: Fighter, gun_rank: int, immune: bool, lit:
 			draw_colored_polygon(body, hull_color)
 			# Hazard band and blunt nose plate.
 			draw_rect(Rect2(at.x - 22.0, at.y + 8.0, 44.0, 5.0), accent)
-			draw_rect(Rect2(at.x - 22.0, at.y + 8.0, 8.0, 5.0), OUTLINE)
-			draw_rect(Rect2(at.x - 6.0, at.y + 8.0, 12.0, 5.0), OUTLINE)
-			draw_rect(Rect2(at.x + 14.0, at.y + 8.0, 8.0, 5.0), OUTLINE)
-			draw_rect(Rect2(at.x - 14.0, at.y - 16.0, 28.0, 4.0), Color("f5efdc"))
+			draw_rect(Rect2(at.x - 22.0, at.y + 8.0, 8.0, 5.0), accent if not lit else OUTLINE)
+			draw_rect(Rect2(at.x - 6.0, at.y + 8.0, 12.0, 5.0), accent if not lit else OUTLINE)
+			draw_rect(Rect2(at.x + 14.0, at.y + 8.0, 8.0, 5.0), accent if not lit else OUTLINE)
+			draw_rect(Rect2(at.x - 14.0, at.y - 16.0, 28.0, 4.0), Color("f5efdc") if lit else Color("33465f"))
 		var closed := PackedVector2Array(body)
 		closed.append(body[0])
-		draw_polyline(closed, IVORY if immune else edge, 3.0 if immune else 2.5)
+		draw_polyline(closed, edge, 3.0 if (immune or not lit) else 2.5)
 		if immune:
 			draw_polyline(closed, Color(IVORY.r, IVORY.g, IVORY.b, 0.35), 1.0)
 		# Spaced twin barrels, doubled at rank 3.
 		var barrel_color := Color("f0b23f")
 		if gun_rank >= 3:
 			for bx: float in [-15.0, -9.0, 9.0, 15.0]:
-				_draw_barrel(at + Vector2(bx, -21.0), 3.2, 11.0, lit, barrel_color)
+				_draw_barrel(at + Vector2(bx, -21.0), 3.2, 11.0, lit, barrel_color, edge)
 		else:
 			for bx: float in [-12.0, 12.0]:
-				_draw_barrel(at + Vector2(bx, -21.0), 4.2, 11.0, lit, barrel_color)
+				_draw_barrel(at + Vector2(bx, -21.0), 4.2, 11.0, lit, barrel_color, edge)
 		if gun_rank >= 2:
-			_draw_port(at + Vector2(-24.0, 2.0), lit)
-			_draw_port(at + Vector2(24.0, 2.0), lit)
+			_draw_port(at + Vector2(-24.0, 2.0), lit, edge)
+			_draw_port(at + Vector2(24.0, 2.0), lit, edge)
 	# Bright center: the same hit circle on both craft.
 	if immune:
 		draw_arc(at, 36.0, 0.0, TAU, 40, Color(IVORY.r, IVORY.g, IVORY.b, 0.85), 2.0)
-		draw_circle(at, encounter.stage.hit_radius + 2.0, OUTLINE)
-		draw_circle(at, encounter.stage.hit_radius, Color(CORE.r, CORE.g, CORE.b, 0.55))
+		draw_circle(at, core_radius + 2.0, OUTLINE)
+		draw_circle(at, core_radius, Color(CORE.r, CORE.g, CORE.b, 0.55))
+	elif lit:
+		draw_circle(at, core_radius + 2.0, OUTLINE)
+		draw_circle(at, core_radius, CORE)
+		draw_circle(at + Vector2(-2.0, -2.0), 3.2, Color("fff6c8"))
+		# Engine pulse below the tail.
+		var pulse: float = 0.5 + 0.5 * sin(ticks_now * 0.35)
+		draw_line(at + Vector2(0.0, 27.0), at + Vector2(0.0, 33.0 + 3.0 * pulse), Color(MINT.r, MINT.g, MINT.b, 0.6 + 0.25 * pulse), 3.0)
 	else:
-		draw_circle(at, encounter.stage.hit_radius + 2.0, OUTLINE)
-		draw_circle(at, encounter.stage.hit_radius, CORE if lit else Color("263247"))
-		if lit:
-			draw_circle(at + Vector2(-2.0, -2.0), 3.2, Color("fff6c8"))
-			# Engine pulse below the tail.
-			var pulse: float = 0.5 + 0.5 * sin(ticks_now * 0.35)
-			draw_line(at + Vector2(0.0, 27.0), at + Vector2(0.0, 33.0 + 3.0 * pulse), Color(MINT.r, MINT.g, MINT.b, 0.6 + 0.25 * pulse), 3.0)
+		# Lamps out: visible outline ring and dark core.
+		draw_circle(at, core_radius + 2.0, Color("0b1422"))
+		draw_circle(at, core_radius, Color("22344d"))
+		draw_arc(at, core_radius + 1.0, 0.0, TAU, 24, Color("8fa6c4"), 1.6)
 
 
-func _draw_barrel(at: Vector2, width: float, height: float, lit: bool, color: Color) -> void:
+func _draw_barrel(at: Vector2, width: float, height: float, lit: bool, color: Color, outline_color: Color = OUTLINE) -> void:
 	var rect := Rect2(at.x - width / 2.0, at.y - height, width, height)
-	draw_rect(rect.grow(1.5), OUTLINE)
+	draw_rect(rect.grow(1.5), outline_color)
 	draw_rect(rect, color if lit else Color("263247"))
 	if lit:
 		draw_rect(Rect2(rect.position.x, rect.position.y, width, 2.0), Color(1.0, 0.97, 0.84, 0.8))
 
 
-func _draw_port(at: Vector2, lit: bool) -> void:
-	draw_rect(Rect2(at.x - 3.5, at.y - 4.5, 7.0, 9.0), OUTLINE)
+func _draw_port(at: Vector2, lit: bool, outline_color: Color = OUTLINE) -> void:
+	draw_rect(Rect2(at.x - 3.5, at.y - 4.5, 7.0, 9.0), outline_color)
 	draw_rect(Rect2(at.x - 2.0, at.y - 3.0, 4.0, 6.0), VIOLET if lit else Color("263247"))
 	if lit:
 		draw_rect(Rect2(at.x - 2.0, at.y - 3.0, 4.0, 2.0), Color("e6d8ff"))
@@ -976,25 +1020,10 @@ func _draw_dashed(from: Vector2, to: Vector2, color: Color, width: float, dash: 
 		pos += dash + gap
 
 
-# ---- debug opening overlay (replaced by real menus in step 6) --------------
 
-func _draw_opening_overlay() -> void:
-	draw_rect(_visible_rect(), Color(0.02, 0.03, 0.055, 0.72))
-	if int(main.opening_hold) < int(main.LOST_HOLD_TICKS):
-		return
-	var view_rect: Rect2 = main.opening_retry_rect()
-	var local := Rect2(view_rect.position - position, view_rect.size)
-	var panel := Rect2(local.position.x - 26.0, local.position.y - 106.0, local.size.x + 52.0, 190.0)
-	draw_panel_box(panel, Color("0e1829"), Color("3a516e"), 12.0, 2.0)
-	var font := ThemeDB.fallback_font
-	draw_string(font, Vector2(panel.position.x, panel.position.y + 44.0), "OPENING CHECK",
-		HORIZONTAL_ALIGNMENT_CENTER, panel.size.x, 22, IVORY)
-	draw_string(font, Vector2(panel.position.x, panel.position.y + 72.0), "0:34",
-		HORIZONTAL_ALIGNMENT_CENTER, panel.size.x, 14, Color("ffd98c"))
-	draw_button_face(local, "RETRY", true)
+# ---- screens ---------------------------------------------------------------
 
-
-func draw_panel_box(rect: Rect2, fill: Color, border: Color, radius: float = 10.0, border_width: int = 2) -> void:
+func _panel(rect: Rect2, fill: Color, border: Color, radius: float = 10.0, border_width: int = 2) -> void:
 	var box := StyleBoxFlat.new()
 	box.bg_color = fill
 	box.border_color = border
@@ -1004,67 +1033,137 @@ func draw_panel_box(rect: Rect2, fill: Color, border: Color, radius: float = 10.
 	draw_style_box(box, rect)
 
 
-func draw_button_face(rect: Rect2, label: String, primary: bool) -> void:
-	var font := ThemeDB.fallback_font
-	if primary:
-		draw_panel_box(Rect2(rect.position.x, rect.position.y + 3.0, rect.size.x, rect.size.y), Color("a8955f"), Color("5f5230"), 10.0, 2)
-		draw_panel_box(rect, IVORY, Color("fffbe8"), 10.0, 2)
-		draw_string(font, Vector2(rect.position.x, rect.position.y + rect.size.y / 2.0 + 7.5), label,
-			HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 20, Color("0a111e"))
-	else:
-		draw_panel_box(rect, Color("0e1829"), Color("b9c6d8"), 10.0, 2)
-		draw_string(font, Vector2(rect.position.x, rect.position.y + rect.size.y / 2.0 + 6.0), label,
-			HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 16, IVORY)
-
-
-# ---- orbital map picture (shared by the step 4a sketch and step 6 map) -----
-
-func _draw_map_picture() -> void:
+func _draw_static_space_backdrop() -> void:
 	var visible := _visible_rect()
 	draw_rect(visible, SPACE)
 	draw_rect(Rect2(0.0, visible.position.y, 360.0, visible.size.y), SPACE_BAND)
-	# Static stars.
-	for i in 56:
+	for i in 64:
 		var sx: float = fposmod(float(i) * 173.3 + 11.0, 352.0) + 4.0
 		var sy: float = fposmod(float(i) * 197.7 + 29.0, 840.0) - 100.0
 		if sy < visible.position.y or sy > visible.end.y:
 			continue
 		var big: bool = i % 8 == 0
 		draw_rect(Rect2(sx, sy, 2.0 if big else 1.0, 2.0 if big else 1.0), Color(STAR.r, STAR.g, STAR.b, 0.5))
+
+
+# ---- fighter screen --------------------------------------------------------
+
+func _draw_fighter_screen() -> void:
+	_draw_static_space_backdrop()
+	if main == null or main.hud == null:
+		return
+	var menu: Control = main.hud.menu
+	if menu.card_rects.size() < 2:
+		return
+	var pt: int = int(main.preview_ticks)
+	var fighters: Array[Fighter] = [preload("res://fighters/latch.tres"), preload("res://fighters/rail_sweeper.tres")]
+	for i in 2:
+		var card: Rect2 = Rect2(menu.card_rects[i].position - position, menu.card_rects[i].size)
+		var preview: Rect2 = Rect2(menu.preview_rects[i].position - position, menu.preview_rects[i].size)
+		var selected: bool = i == int(main.fighter_index)
+		_panel(card, Color("0f1d31") if selected else Color("0b1525"), Color("2c4568"), 14.0, 1)
+		_panel(preview, Color("08101c"), Color("1b2e47"), 9.0, 1)
+		for gy in range(int(preview.position.y) + 34, int(preview.end.y) - 12, 44):
+			draw_line(Vector2(preview.position.x + 12.0, float(gy)), Vector2(preview.end.x - 12.0, float(gy)),
+				Color(0.2, 0.32, 0.5, 0.18), 1.0)
+		_draw_fighter_preview(fighters[i], preview, selected, pt)
+
+
+func _draw_fighter_preview(fighter: Fighter, preview: Rect2, selected: bool, pt: int) -> void:
+	var center_x: float = preview.get_center().x
+	var craft := Vector2(center_x, preview.end.y - 34.0)
+	var scout_y: float = craft.y - 130.0
+	# The same crossing scout in each column: enters left, crosses the center at
+	# tick 75 of every 240-tick cycle, at the fight's crossing speed.
+	var t: int = pt % 240
+	var scout_pos := Vector2(center_x - 100.0 + float(t) * (80.0 / 60.0), scout_y)
+	# Real rank 1 forward pattern, firing every 12 ticks (volley ticks 3, 15, ...).
+	for back in range(0, 44):
+		var f: int = pt - back
+		if f < 0 or f % 12 != 3:
+			continue
+		var y: float = craft.y - 10.0 * float(back + 1)
+		if y < preview.position.y + 8.0 or y > preview.end.y - 6.0:
+			continue
+		for v: Vector3 in fighter.forward_shots(1):
+			var sx: float = craft.x + v.x
+			if sx < preview.position.x + 4.0 or sx > preview.end.x - 4.0:
+				continue
+			if fighter.shape == &"latch":
+				_draw_ion_spear(Vector2(sx, y), Vector2.UP)
+			else:
+				_draw_lance_bolt(Vector2(sx, y), Vector2.UP)
+	if scout_pos.x > preview.position.x - 16.0 and scout_pos.x < preview.end.x + 16.0:
+		_draw_scout_shape(scout_pos, 14.0)
+	# Landing sparks on the same scout: Latch one heavy hit, Sweeper two smaller.
+	if t >= 75 and t <= 80:
+		var ttl: int = 6 - (t - 75)
+		for v: Vector3 in fighter.forward_shots(1):
+			_draw_effect(&"spark", {
+				"pos": Vector2(center_x + v.x, scout_y + 7.0), "ttl": ttl, "max_ttl": 6,
+				"size": 6.7 if fighter.shape == &"latch" else 4.3,
+			})
+	_draw_ship(craft, fighter, 1, false, selected, float(pt))
+	if selected:
+		draw_arc(craft, 33.0, 0.2, PI - 0.2, 18, Color(MINT.r, MINT.g, MINT.b, 0.55), 2.0)
+
+
+# ---- orbital map screen ----------------------------------------------------
+
+func _draw_map_screen() -> void:
+	_draw_static_space_backdrop()
+	if main == null or main.hud == null:
+		return
+	var scope_view: Rect2 = main.hud.menu.map_scope
+	if scope_view.size.y <= 1.0:
+		return
+	_draw_map_picture(Rect2(scope_view.position - position, scope_view.size))
+
+
+## Still orbital map inside scope: convoy at the bottom with lit windows, the
+## twin rail running up, the break, and Deadbolt clamped near the top. No text
+## and no tactics (no drive, stripes, cells or wave enemies).
+func _draw_map_picture(scope: Rect2) -> void:
+	var top: float = scope.position.y
+	var h: float = scope.size.y
+	var dead_cy: float = top + h * 0.20
+	var hull_h: float = clampf(h * 0.125, 44.0, 78.0)
+	var gap_top: float = dead_cy + hull_h * 0.52 + 4.0
+	var gap_h: float = clampf(h * 0.095, 24.0, 60.0)
+	var gap_bottom: float = gap_top + gap_h
+	var convoy_h: float = clampf(h * 0.21, 72.0, 96.0)
+	var convoy_top: float = scope.end.y - convoy_h
 	# Distant quiet orbital silhouettes at the edges.
-	draw_circle(Vector2(30.0, 336.0), 84.0, Color("0d1728"))
-	draw_arc(Vector2(30.0, 336.0), 84.0, -1.1, 1.1, 28, Color("1b2d49"), 3.0)
-	draw_circle(Vector2(338.0, 430.0), 62.0, Color("0d1728"))
-	draw_arc(Vector2(338.0, 430.0), 62.0, 1.9, 4.3, 24, Color("1b2d49"), 3.0)
-
-	# Twin rail: lower segment up to the break, upper segment above it.
-	_draw_map_rail(258.0, 520.0, false)
-	_draw_map_rail(30.0, 196.0, true)
-	# Unlit coils above, lit coils below the break.
-	for y: float in [58.0, 86.0, 114.0]:
-		_draw_map_coil(y, false)
-	for y: float in [300.0, 344.0, 388.0, 432.0, 476.0, 520.0]:
-		_draw_map_coil(y, true)
-
-	# The break in the rail: bright ivory jagged ends and loose chips.
-	_draw_map_rail_break(196.0, 258.0)
-
-	# Deadbolt clamped across the rail near the top (silhouette only, no tactics).
-	_draw_map_deadbolt()
-
-	# Convoy parked at the bottom, flanking the launch rails, windows lit.
-	_draw_map_transport(Rect2(22.0, 520.0, 118.0, 96.0))
-	_draw_map_transport(Rect2(220.0, 520.0, 118.0, 96.0))
-	# Docking arms from each transport toward the rail base.
-	draw_rect(Rect2(140.0, 548.0, 10.0, 8.0), Color("2f4568"))
-	draw_rect(Rect2(210.0, 548.0, 10.0, 8.0), Color("2f4568"))
+	draw_circle(Vector2(24.0, top + h * 0.52), 62.0, Color("0d1728"))
+	draw_arc(Vector2(24.0, top + h * 0.52), 62.0, -1.1, 1.1, 24, Color("1b2d49"), 3.0)
+	draw_circle(Vector2(342.0, top + h * 0.66), 46.0, Color("0d1728"))
+	draw_arc(Vector2(342.0, top + h * 0.66), 46.0, 1.9, 4.2, 20, Color("1b2d49"), 3.0)
+	# Twin rail: upper (gripped) segment and lower segment down to the convoy.
+	var lower_len: float = convoy_top - gap_bottom
+	_draw_map_rail(top + 4.0, gap_top, true, clampf((gap_top - top) / 5.0, 14.0, 24.0))
+	_draw_map_rail(gap_bottom, convoy_top, false, clampf(lower_len / 7.0, 14.0, 26.0))
+	# Coils: dark above Deadbolt, lit below the break.
+	var upper_coil_y: float = top + 12.0
+	if upper_coil_y + 10.0 < dead_cy - hull_h * 0.55:
+		_draw_map_coil(upper_coil_y, false)
+	var coil_count: int = clampi(int(lower_len / 46.0), 2, 6)
+	for i in coil_count:
+		var cy: float = lerpf(gap_bottom + 24.0, convoy_top - 16.0, float(i) / float(maxi(coil_count - 1, 1)))
+		_draw_map_coil(cy, true)
+	_draw_map_break(gap_top, gap_bottom)
+	_draw_map_deadbolt(dead_cy, hull_h)
+	# Parked convoy flanking the rail, windows lit.
+	_draw_map_transport(Rect2(scope.position.x + 22.0, convoy_top, 118.0, convoy_h))
+	_draw_map_transport(Rect2(scope.position.x + 220.0, convoy_top, 118.0, convoy_h))
+	draw_rect(Rect2(140.0, convoy_top + convoy_h * 0.3, 10.0, 8.0), Color("2f4568"))
+	draw_rect(Rect2(210.0, convoy_top + convoy_h * 0.3, 10.0, 8.0), Color("2f4568"))
 
 
-func _draw_map_rail(top: float, bottom: float, upper: bool) -> void:
-	var y: float = top + 12.0
-	while y < bottom - 2.0:
+func _draw_map_rail(top: float, bottom: float, upper: bool, tie_step: float) -> void:
+	var y: float = top + tie_step * 0.45
+	while y < bottom - 3.0:
 		draw_rect(Rect2(141.0, y, 78.0, 4.0), Color("17323c") if upper else TIE)
-		y += 26.0
+		y += tie_step
 	var rail_col: Color = Color("22484f") if upper else RAIL
 	var edge_col: Color = Color("2f6068") if upper else RAIL_EDGE
 	for rx: float in [149.0, 205.0]:
@@ -1081,82 +1180,168 @@ func _draw_map_coil(y: float, lit: bool) -> void:
 			draw_rect(Rect2(cx + 2.0, y - 7.0, 3.0, 14.0), COIL_CORE)
 
 
-func _draw_map_rail_break(gap_top: float, gap_bottom: float) -> void:
-	# Upper rail ends point down with jagged teeth; lower ends point up.
+func _draw_map_break(gap_top: float, gap_bottom: float) -> void:
+	var span: float = gap_bottom - gap_top
+	var tip: float = clampf(span * 0.34, 7.0, 13.0)
 	for rx: float in [149.0, 205.0]:
-		# Dark gap backing so the break reads as missing rail.
-		draw_rect(Rect2(rx - 2.0, gap_top, 10.0, gap_bottom - gap_top), Color("060b14"))
+		draw_rect(Rect2(rx - 2.0, gap_top, 10.0, span), Color("060b14"))
 		var top_tip := PackedVector2Array([
-			Vector2(rx, gap_top - 4.0), Vector2(rx, gap_top + 12.0), Vector2(rx + 3.0, gap_top + 4.0),
-			Vector2(rx + 6.0, gap_top + 13.0), Vector2(rx + 6.0, gap_top - 4.0),
+			Vector2(rx, gap_top - 3.0), Vector2(rx, gap_top + tip), Vector2(rx + 3.0, gap_top + tip * 0.35),
+			Vector2(rx + 6.0, gap_top + tip * 1.08), Vector2(rx + 6.0, gap_top - 3.0),
 		])
 		draw_colored_polygon(top_tip, EDGE_LIGHT)
 		var bottom_tip := PackedVector2Array([
-			Vector2(rx, gap_bottom + 4.0), Vector2(rx, gap_bottom - 12.0), Vector2(rx + 3.0, gap_bottom - 4.0),
-			Vector2(rx + 6.0, gap_bottom - 13.0), Vector2(rx + 6.0, gap_bottom + 4.0),
+			Vector2(rx, gap_bottom + 3.0), Vector2(rx, gap_bottom - tip), Vector2(rx + 3.0, gap_bottom - tip * 0.35),
+			Vector2(rx + 6.0, gap_bottom - tip * 1.08), Vector2(rx + 6.0, gap_bottom + 3.0),
 		])
 		draw_colored_polygon(bottom_tip, EDGE_LIGHT)
-		draw_rect(Rect2(rx, gap_top - 14.0, 6.0, 12.0), EDGE_LIGHT)
-		draw_rect(Rect2(rx, gap_bottom + 2.0, 6.0, 12.0), EDGE_LIGHT)
+		draw_rect(Rect2(rx, gap_top - 12.0, 6.0, 10.0), EDGE_LIGHT)
+		draw_rect(Rect2(rx, gap_bottom + 2.0, 6.0, 10.0), EDGE_LIGHT)
 	# Loose chips in the break.
-	draw_rect(Rect2(158.0, gap_top + 22.0, 7.0, 4.0), EDGE_LIGHT)
-	draw_rect(Rect2(196.0, gap_top + 34.0, 6.0, 4.0), EDGE_LIGHT)
-	draw_rect(Rect2(164.0, gap_top + 44.0, 5.0, 3.0), Color("d8c68f"))
-	draw_rect(Rect2(190.0, gap_top + 10.0, 5.0, 3.0), Color("d8c68f"))
+	draw_rect(Rect2(158.0, gap_top + span * 0.36, 7.0, 4.0), EDGE_LIGHT)
+	draw_rect(Rect2(196.0, gap_top + span * 0.55, 6.0, 4.0), EDGE_LIGHT)
+	draw_rect(Rect2(164.0, gap_top + span * 0.72, 5.0, 3.0), Color("d8c68f"))
+	draw_rect(Rect2(190.0, gap_top + span * 0.16, 5.0, 3.0), Color("d8c68f"))
 
 
-func _draw_map_deadbolt() -> void:
-	# The rail inside Deadbolt's grip is dark.
-	draw_rect(Rect2(148.0, 110.0, 8.0, 86.0), Color("0c1824"))
-	draw_rect(Rect2(204.0, 110.0, 8.0, 86.0), Color("0c1824"))
-	# Heavy hull across the rails (no drive, no warning markings).
+func _draw_map_deadbolt(cy: float, hull_h: float) -> void:
+	# Rail inside Deadbolt's grip is dark.
+	draw_rect(Rect2(148.0, cy - hull_h * 0.45, 8.0, cy + hull_h * 0.62 - (cy - hull_h * 0.45)), Color("0c1824"))
+	draw_rect(Rect2(204.0, cy - hull_h * 0.45, 8.0, cy + hull_h * 0.62 - (cy - hull_h * 0.45)), Color("0c1824"))
+	# Heavy hull across the rails (silhouette only, no drive or markings).
+	var hh: float = hull_h
 	var hull := PackedVector2Array([
-		Vector2(108.0, 112.0), Vector2(252.0, 112.0), Vector2(274.0, 132.0), Vector2(268.0, 164.0),
-		Vector2(240.0, 184.0), Vector2(120.0, 184.0), Vector2(92.0, 164.0), Vector2(86.0, 132.0),
+		Vector2(108.0, cy - hh * 0.5), Vector2(252.0, cy - hh * 0.5), Vector2(274.0, cy - hh * 0.2),
+		Vector2(268.0, cy + hh * 0.26), Vector2(240.0, cy + hh * 0.5), Vector2(120.0, cy + hh * 0.5),
+		Vector2(92.0, cy + hh * 0.26), Vector2(86.0, cy - hh * 0.2),
 	])
 	draw_colored_polygon(hull, Color("22344d"))
 	draw_colored_polygon(PackedVector2Array([
-		Vector2(108.0, 112.0), Vector2(252.0, 112.0), Vector2(270.0, 128.0), Vector2(90.0, 128.0),
+		Vector2(108.0, cy - hh * 0.5), Vector2(252.0, cy - hh * 0.5), Vector2(270.0, cy - hh * 0.3), Vector2(90.0, cy - hh * 0.3),
 	]), Color("33496b"))
 	draw_colored_polygon(PackedVector2Array([
-		Vector2(120.0, 184.0), Vector2(240.0, 184.0), Vector2(268.0, 164.0), Vector2(92.0, 164.0),
+		Vector2(120.0, cy + hh * 0.5), Vector2(240.0, cy + hh * 0.5), Vector2(268.0, cy + hh * 0.26), Vector2(92.0, cy + hh * 0.26),
 	]), Color("142033"))
 	var closed := PackedVector2Array(hull)
 	closed.append(hull[0])
 	draw_polyline(closed, OUTLINE, 3.0)
 	# Two clamp jaws straddling the rails.
-	for cx: float in [139.0, 195.0]:
-		var jaw := Rect2(cx, 94.0, 32.0, 82.0)
+	var jaw_h: float = clampf(hh * 1.35, 54.0, 88.0)
+	var jaw_top: float = cy - jaw_h * 0.56
+	for cx: float in [140.0, 196.0]:
+		var jaw := Rect2(cx, jaw_top, 30.0, jaw_h)
 		draw_rect(jaw, Color("1a2a40"))
-		draw_rect(Rect2(cx, 94.0, 32.0, 6.0), Color("4d6a90"))
-		draw_rect(Rect2(cx, 94.0, 5.0, 82.0), Color("3a5375"))
+		draw_rect(Rect2(cx, jaw_top, 30.0, 6.0), Color("4d6a90"))
+		draw_rect(Rect2(cx, jaw_top, 5.0, jaw_h), Color("3a5375"))
 		draw_rect(jaw, OUTLINE, false, 2.5)
-		for by: float in [110.0, 148.0]:
-			draw_circle(Vector2(cx + 17.0, by), 3.5, Color("5c7a9f"))
-		# Grip notch showing where the jaw closes on the rail.
-		draw_rect(Rect2(cx + 11.0, 170.0, 10.0, 8.0), Color("0a131f"))
-	# A few rivet lines on the hull.
-	draw_line(Vector2(124.0, 142.0), Vector2(236.0, 142.0), Color("17263b"), 2.0)
-	draw_line(Vector2(130.0, 158.0), Vector2(230.0, 158.0), Color("17263b"), 2.0)
+		for by: float in [jaw_top + jaw_h * 0.2, jaw_top + jaw_h * 0.68]:
+			draw_circle(Vector2(cx + 16.0, by), 3.4, Color("5c7a9f"))
+		draw_rect(Rect2(cx + 10.0, jaw_top + jaw_h - 12.0, 10.0, 7.0), Color("0a131f"))
+	draw_line(Vector2(124.0, cy + hh * 0.02), Vector2(236.0, cy + hh * 0.02), Color("17263b"), 2.0)
+	draw_line(Vector2(130.0, cy + hh * 0.16), Vector2(230.0, cy + hh * 0.16), Color("17263b"), 2.0)
 
 
 func _draw_map_transport(rect: Rect2) -> void:
+	var nub: float = minf(10.0, rect.size.y * 0.12)
 	# Engine nozzles above, docking feet below.
-	draw_rect(Rect2(rect.position.x + 14.0, rect.position.y - 10.0, 16.0, 10.0), Color("2a3f5f"))
-	draw_rect(Rect2(rect.end.x - 30.0, rect.position.y - 10.0, 16.0, 10.0), Color("2a3f5f"))
-	draw_rect(Rect2(rect.position.x + 10.0, rect.end.y, 12.0, 8.0), Color("2a3f5f"))
-	draw_rect(Rect2(rect.end.x - 22.0, rect.end.y, 12.0, 8.0), Color("2a3f5f"))
+	draw_rect(Rect2(rect.position.x + rect.size.x * 0.12, rect.position.y - nub, rect.size.x * 0.14, nub), Color("2a3f5f"))
+	draw_rect(Rect2(rect.end.x - rect.size.x * 0.26, rect.position.y - nub, rect.size.x * 0.14, nub), Color("2a3f5f"))
+	draw_rect(Rect2(rect.position.x + rect.size.x * 0.09, rect.end.y, rect.size.x * 0.1, 7.0), Color("2a3f5f"))
+	draw_rect(Rect2(rect.end.x - rect.size.x * 0.19, rect.end.y, rect.size.x * 0.1, 7.0), Color("2a3f5f"))
 	# Hull with top-left light face and dark lower edge.
 	draw_rect(rect, Color("1b2b44"))
-	draw_rect(Rect2(rect.position.x, rect.position.y, rect.size.x, 8.0), Color("2d4467"))
-	draw_rect(Rect2(rect.position.x, rect.end.y - 10.0, rect.size.x, 10.0), Color("132036"))
+	draw_rect(Rect2(rect.position.x, rect.position.y, rect.size.x, maxf(6.0, rect.size.y * 0.09)), Color("2d4467"))
+	draw_rect(Rect2(rect.position.x, rect.end.y - maxf(8.0, rect.size.y * 0.1), rect.size.x, maxf(8.0, rect.size.y * 0.1)), Color("132036"))
 	draw_rect(rect, Color("3a557d"), false, 2.0)
-	draw_rect(Rect2(rect.position.x + 4.0, rect.position.y + 14.0, rect.size.x - 8.0, rect.size.y - 30.0), Color("152338"))
 	# Lit amber windows: 4 columns by 3 rows.
+	var win_w: float = rect.size.x * 0.155
+	var win_h: float = rect.size.y * 0.13
 	for row in 3:
 		for col in 4:
-			var wx: float = rect.position.x + 10.0 + float(col) * 25.5
-			var wy: float = rect.position.y + 20.0 + float(row) * 20.0
-			draw_rect(Rect2(wx - 1.0, wy - 1.0, 20.0, 13.0), Color("2a2a25"))
-			draw_rect(Rect2(wx, wy, 18.0, 11.0), WINDOW_LIT)
-			draw_rect(Rect2(wx, wy, 18.0, 3.0), Color("ffe0a3"))
+			var wx: float = rect.position.x + rect.size.x * 0.085 + float(col) * rect.size.x * 0.216
+			var wy: float = rect.position.y + rect.size.y * 0.2 + float(row) * rect.size.y * 0.215
+			draw_rect(Rect2(wx - 1.0, wy - 1.0, win_w + 2.0, win_h + 2.0), Color("2a2a25"))
+			draw_rect(Rect2(wx, wy, win_w, win_h), WINDOW_LIT)
+			draw_rect(Rect2(wx, wy, win_w, maxf(2.0, win_h * 0.28)), Color("ffe0a3"))
+
+
+# ---- launch screen ---------------------------------------------------------
+
+func _draw_launch_screen() -> void:
+	var total: float = float(main.LAUNCH_TICKS)
+	var p: float = clampf(float(main.state_ticks) / total, 0.0, 1.0)
+	var drop: float = p * p * (3.0 - 2.0 * p)
+	var leave: float = clampf((p - 0.35) / 0.65, 0.0, 1.0)
+	var leave_e: float = leave * leave * (3.0 - 2.0 * leave)
+	_draw_scenery(int(main.scroll_ticks), float(main.scroll_ticks) * 0.6667, 1.0, true, -1000.0)
+	var hull_w: float = 226.0
+	var hull_h: float = 112.0
+	var hull_x: float = 180.0 - hull_w / 2.0
+	var hull_y: float = 16.0 - 250.0 * leave_e
+	# Parked transport with lit amber windows.
+	_panel(Rect2(hull_x, hull_y, hull_w, hull_h), Color("1b2b44"), Color("3a557d"), 16.0, 3)
+	draw_rect(Rect2(hull_x + 8.0, hull_y + 6.0, hull_w - 16.0, 8.0), Color("2d4467"))
+	draw_rect(Rect2(hull_x + 8.0, hull_y + hull_h - 12.0, hull_w - 16.0, 8.0), Color("132036"))
+	for row in 3:
+		for col in 5:
+			var wx: float = hull_x + 16.0 + float(col) * 40.0
+			var wy: float = hull_y + 28.0 + float(row) * 22.0
+			draw_rect(Rect2(wx - 1.0, wy - 1.0, 26.0, 15.0), Color("2a2a25"))
+			draw_rect(Rect2(wx, wy, 24.0, 13.0), WINDOW_LIT)
+			draw_rect(Rect2(wx, wy, 24.0, 3.0), Color("ffe0a3"))
+	var dock_y: float = hull_y + hull_h
+	draw_rect(Rect2(hull_x + 54.0, dock_y, 18.0, 14.0), Color("31496d"))
+	draw_rect(Rect2(hull_x + hull_w - 72.0, dock_y, 18.0, 14.0), Color("31496d"))
+	var fighters: Array[Fighter] = [preload("res://fighters/latch.tres"), preload("res://fighters/rail_sweeper.tres")]
+	var chosen: Fighter = encounter.fighter
+	var other: Fighter = fighters[1] if chosen == fighters[0] else fighters[0]
+	# The unchosen craft stays docked under the transport, dark.
+	_draw_ship(Vector2(hull_x + 63.0, dock_y + 40.0), other, 1, false, false, float(main.scroll_ticks))
+	# The chosen craft drops away from the lit windows to the flight start.
+	var start_pos := Vector2(hull_x + hull_w - 72.0 + 7.0, dock_y + 40.0)
+	var end_pos: Vector2 = encounter.stage.start
+	var craft_pos: Vector2 = start_pos.lerp(end_pos, drop)
+	if p < 0.98:
+		draw_line(craft_pos + Vector2(0.0, -28.0), craft_pos + Vector2(0.0, -62.0),
+			Color(MINT.r, MINT.g, MINT.b, 0.55 * (1.0 - p)), 4.0)
+	_draw_ship(craft_pos, chosen, 1, false, true, float(main.scroll_ticks))
+
+
+# ---- victory convoy and clear screen ---------------------------------------
+
+func _draw_victory_convoy(v: float) -> void:
+	var travel: float = clampf((v - 0.04) / 0.72, 0.0, 1.0)
+	var ty: float = lerpf(-150.0, 720.0, travel)
+	var tx: float = 180.0
+	var w: float = 158.0
+	var h: float = 116.0
+	# Engine nozzles and mint exhaust above the transport.
+	for nx: float in [tx - 44.0, tx + 16.0]:
+		draw_rect(Rect2(nx, ty - h * 0.5 - 12.0, 28.0, 12.0), Color("2a3f5f"))
+	for i in 3:
+		var flick: float = 6.0 + 3.0 * sin(float(main.state_ticks) * 0.4 + float(i))
+		var nx2: float = tx - 30.0 + float(i) * 30.0
+		draw_line(Vector2(nx2, ty - h * 0.5 - 12.0), Vector2(nx2, ty - h * 0.5 - 18.0 - flick), Color(MINT.r, MINT.g, MINT.b, 0.6), 3.0)
+	_panel(Rect2(tx - w / 2.0, ty - h / 2.0, w, h), Color("1b2b44"), Color("4a6b98"), 16.0, 3)
+	draw_rect(Rect2(tx - w / 2.0 + 8.0, ty - h / 2.0 + 6.0, w - 16.0, 9.0), Color("2d4467"))
+	draw_rect(Rect2(tx - w / 2.0 + 8.0, ty + h / 2.0 - 14.0, w - 16.0, 9.0), Color("132036"))
+	for row in 3:
+		for col in 4:
+			var wx: float = tx - w / 2.0 + 17.0 + float(col) * 32.0
+			var wy: float = ty - h / 2.0 + 26.0 + float(row) * 21.0
+			draw_rect(Rect2(wx - 1.0, wy - 1.0, 24.0, 15.0), Color("2a2a25"))
+			draw_rect(Rect2(wx, wy, 22.0, 13.0), WINDOW_LIT)
+			draw_rect(Rect2(wx, wy, 22.0, 3.0), Color("ffe0a3"))
+	# Docking clamps carry the other craft along, its lamps out.
+	var craft_y: float = ty + h * 0.5 + 34.0
+	draw_rect(Rect2(tx - 32.0, ty + h * 0.5 - 2.0, 16.0, 12.0), Color("31496d"))
+	draw_rect(Rect2(tx + 16.0, ty + h * 0.5 - 2.0, 16.0, 12.0), Color("31496d"))
+	var fighters: Array[Fighter] = [preload("res://fighters/latch.tres"), preload("res://fighters/rail_sweeper.tres")]
+	var chosen: Fighter = encounter.fighter
+	var other: Fighter = fighters[1] if chosen == fighters[0] else fighters[0]
+	_draw_ship(Vector2(tx, craft_y), other, 1, false, false, float(main.state_ticks))
+
+
+func _draw_clear_screen() -> void:
+	# Cleared Launch Rail: every coil lit, nothing blocking the way.
+	_draw_scenery(0, float(encounter.stage.calm_tick) * 0.6667, 0.35, false, -1000.0)

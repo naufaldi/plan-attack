@@ -1,34 +1,45 @@
+class_name Main
 extends Node2D
-## Owns touch and pause, steps the encounter once per tick.
+## Owns the screen state, the chosen fighter, the reveal flag, touch ownership,
+## pause, and creating and dropping each Encounter.
+
+enum Screen { FIGHTER, MAP, LAUNCH, PLAYING, VICTORY, LOST, CLEAR }
 
 const NO_FINGER := -1
 const LATCH: Fighter = preload("res://fighters/latch.tres")
 const SWEEPER: Fighter = preload("res://fighters/rail_sweeper.tres")
 const STAGE: LaunchRail = preload("res://launch_rail.tres")
-## Debug opening practice stops at 0:34 (T18). The hold matches LOST.
-const OPENING_END_TICK := 2040
+const LAUNCH_TICKS := 120
+const VICTORY_TICKS := 420
 const LOST_HOLD_TICKS := 48
+## Debug opening practice stops at 0:34 (T18).
+const OPENING_END_TICK := 2040
 
-var encounter: Encounter
-var paused := false
+var screen: Screen = Screen.FIGHTER
 var fighter_index := 0
+var scrap_belt_revealed := false
+var encounter: Encounter = null
+var paused := false
+## Ticks in the current LAUNCH, VICTORY or LOST hold.
+var state_ticks := 0
+## Animation clock for the fighter screen previews.
+var preview_ticks := 0
 var scroll_ticks := 0
 
-## Debug-only opening practice (T18) and still map sketch. Absent in release.
+## Debug-only state: opening practice and boss shortcut (T18, step 5).
+## Everything below is absent from release builds.
 var opening_mode := false
-var opening_done := false
-var opening_hold := 0
-var sketch_mode := false
-
-## The finger that steers. While paused, the finger holding Resume.
-var _finger := NO_FINGER
-var _drag := Vector2.ZERO
-var _activity: JavaObject
+var _debug_fighter := 0
 var _debug_rank := 1
 var _debug_start_opening := false
 var _debug_start_boss := false
 var _debug_at_boss := false
 var _opening_first_drag_logged := false
+
+## The finger that steers. While paused, the finger holding Resume.
+var _finger := NO_FINGER
+var _drag := Vector2.ZERO
+var _activity: JavaObject
 
 @onready var arena: Node2D = $Arena
 @onready var hud: CanvasLayer = $HUD
@@ -42,76 +53,146 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_center_arena)
 	_center_arena()
 	arena.main = self
+	if Engine.has_singleton("AndroidRuntime"):
+		_activity = Engine.get_singleton("AndroidRuntime").getActivity()
 	if OS.is_debug_build() and _debug_start_boss:
 		start_boss_debug()
 	elif OS.is_debug_build() and _debug_start_opening:
 		start_opening()
 	else:
-		encounter = _new_encounter()
-		arena.encounter = encounter
-	if Engine.has_singleton("AndroidRuntime"):
-		_activity = Engine.get_singleton("AndroidRuntime").getActivity()
+		_enter_fighter()
 
 
-func _new_encounter(chosen_rank: int = -1) -> Encounter:
-	var chosen := LATCH if fighter_index == 0 else SWEEPER
-	var made := Encounter.new(STAGE, chosen)
-	if chosen_rank >= 0:
-		made.rank = chosen_rank
-	elif OS.is_debug_build():
-		made.rank = _debug_rank
-	return made
+func hud_active() -> bool:
+	return screen == Screen.LAUNCH or screen == Screen.PLAYING or screen == Screen.VICTORY
 
 
-## Debug opening practice: starts at W1, stops at 0:34, then offers Retry.
-func start_opening() -> void:
-	opening_mode = true
-	opening_done = false
-	opening_hold = 0
-	sketch_mode = false
-	_debug_at_boss = false
-	_opening_first_drag_logged = false
-	encounter = _new_encounter(1)
-	arena.encounter = encounter
-	arena.reset_effects()
-	paused = false
-	_forget_touch()
-	print("[opening] start fighter=%s" % encounter.fighter.id)
+func _chosen_fighter() -> Fighter:
+	return LATCH if fighter_index == 0 else SWEEPER
 
 
-## Debug shortcut: start directly at Deadbolt with the debug fighter and rank.
-func start_boss_debug() -> void:
-	_debug_at_boss = true
-	opening_mode = false
-	opening_done = false
-	opening_hold = 0
-	sketch_mode = false
-	var boss_stage := LaunchRail.new()
-	boss_stage.spawns = []
-	boss_stage.calm_tick = 0
-	boss_stage.clamps_tick = 0
-	boss_stage.calm_preview_offsets = PackedInt32Array()
-	var chosen := LATCH if fighter_index == 0 else SWEEPER
-	encounter = Encounter.new(boss_stage, chosen)
-	encounter.rank = _debug_rank
-	arena.encounter = encounter
-	arena.reset_effects()
-	paused = false
-	_forget_touch()
+func _debug_fighter_resource() -> Fighter:
+	return LATCH if _debug_fighter == 0 else SWEEPER
+
+
+func _refresh_view() -> void:
 	arena.queue_redraw()
+	if hud != null and hud.has_method("refresh"):
+		hud.refresh(self)
 
+
+# ---- state entries (T5) ----------------------------------------------------
+
+func _enter_fighter() -> void:
+	screen = Screen.FIGHTER
+	encounter = null
+	arena.encounter = null
+	arena.reset_effects()
+	paused = false
+	state_ticks = 0
+	_forget_touch()
+	_refresh_view()
+
+
+func _enter_map() -> void:
+	screen = Screen.MAP
+	encounter = null
+	arena.encounter = null
+	arena.reset_effects()
+	paused = false
+	state_ticks = 0
+	_forget_touch()
+	_refresh_view()
+
+
+func _choose() -> void:
+	if screen != Screen.FIGHTER:
+		return
+	screen = Screen.MAP
+	state_ticks = 0
+	_forget_touch()
+	_refresh_view()
+
+
+func _select_fighter(index: int) -> void:
+	if screen != Screen.FIGHTER:
+		return
+	fighter_index = clampi(index, 0, 1)
+	sfx.play(&"button")
+	_refresh_view()
+
+
+func _launch() -> void:
+	if screen != Screen.MAP:
+		return
+	var rank: int = _debug_rank if OS.is_debug_build() else 1
+	_start_run(_chosen_fighter(), STAGE, rank, true, false)
+
+
+## Creates a fresh encounter and drops the previous one. from_launch starts in
+## LAUNCH with the clock at 0:00; otherwise PLAYING starts W1 immediately.
+func _start_run(fighter: Fighter, stage: LaunchRail, rank: int, from_launch: bool, keep_opening: bool) -> void:
+	opening_mode = keep_opening
+	_opening_first_drag_logged = false
+	encounter = Encounter.new(stage, fighter)
+	encounter.rank = rank
+	arena.encounter = encounter
+	arena.reset_effects()
+	paused = false
+	state_ticks = 0
+	_forget_touch()
+	sfx.stop_all()
+	screen = Screen.LAUNCH if from_launch else Screen.PLAYING
+	_refresh_view()
+
+
+func _enter_victory() -> void:
+	screen = Screen.VICTORY
+	state_ticks = 0
+	paused = false
+	_forget_touch()
+	arena.reset_effects()
+	_refresh_view()
+
+
+func _enter_lost() -> void:
+	screen = Screen.LOST
+	state_ticks = 0
+	paused = false
+	_forget_touch()
+	_refresh_view()
+
+
+func _enter_clear() -> void:
+	screen = Screen.CLEAR
+	state_ticks = 0
+	paused = false
+	scrap_belt_revealed = true
+	_forget_touch()
+	_refresh_view()
+
+
+func _retry() -> void:
+	if screen != Screen.LOST or state_ticks < LOST_HOLD_TICKS:
+		return
+	var chosen: Encounter = encounter
+	if opening_mode and OS.is_debug_build():
+		print("[opening] tick=%d retry fighter=%s" % [chosen.ticks, chosen.fighter.id])
+	_debug_at_boss = false
+	_start_run(chosen.fighter, STAGE, 1, false, opening_mode)
+
+
+func _replay() -> void:
+	if screen != Screen.CLEAR:
+		return
+	_debug_at_boss = false
+	_start_run(encounter.fighter, STAGE, 1, false, false)
+
+
+# ---- tick ------------------------------------------------------------------
 
 func _process(_delta: float) -> void:
-	if OS.is_debug_build() and sketch_mode:
-		if hud.visible:
-			hud.visible = false
-		arena.queue_redraw()
-		return
-	if not hud.visible:
-		hud.visible = true
-	arena.queue_redraw()
-	var active: bool = not (opening_mode and opening_done)
-	hud.show_run(encounter, paused, _finger != NO_FINGER, active)
+	_refresh_view()
 
 
 func _physics_process(_delta: float) -> void:
@@ -125,27 +206,47 @@ func _physics_process(_delta: float) -> void:
 ## Advances the non-paused game by one 1/60 s tick. Tests call it directly.
 func advance_tick() -> void:
 	scroll_ticks += 1
-	if opening_mode and opening_done:
-		if opening_hold < LOST_HOLD_TICKS:
-			opening_hold += 1
-		return
+	match screen:
+		Screen.FIGHTER:
+			preview_ticks += 1
+		Screen.LAUNCH:
+			state_ticks += 1
+			if state_ticks >= LAUNCH_TICKS:
+				screen = Screen.PLAYING
+				state_ticks = 0
+				_drag = Vector2.ZERO
+		Screen.PLAYING:
+			_advance_playing()
+		Screen.VICTORY:
+			state_ticks += 1
+			if state_ticks >= VICTORY_TICKS:
+				_enter_clear()
+				return
+		Screen.LOST:
+			if state_ticks < LOST_HOLD_TICKS:
+				state_ticks += 1
+		_:
+			pass
+	_refresh_view()
+
+
+func _advance_playing() -> void:
 	arena.advance_effects()
 	var drag_now := _drag
-	encounter.step(drag_now)
 	_drag = Vector2.ZERO
+	encounter.step(drag_now)
 	_consume_events()
-	if opening_mode and OS.is_debug_build():
-		if not _opening_first_drag_logged and drag_now.length_squared() > 0.0:
-			_opening_first_drag_logged = true
-			print("[opening] tick=%d first_drag x=%.1f y=%.1f" % [encounter.ticks, drag_now.x, drag_now.y])
-		if not opening_done and encounter.ticks >= OPENING_END_TICK and encounter.outcome == Encounter.Outcome.RUNNING:
-			opening_done = true
-			opening_hold = 0
-			_forget_touch()
+	if opening_mode and OS.is_debug_build() and not _opening_first_drag_logged and drag_now.length_squared() > 0.0:
+		_opening_first_drag_logged = true
+		print("[opening] tick=%d first_drag x=%.1f y=%.1f" % [encounter.ticks, drag_now.x, drag_now.y])
+	if encounter.outcome == Encounter.Outcome.WON:
+		_enter_victory()
+	elif encounter.outcome == Encounter.Outcome.LOST:
+		_enter_lost()
+	elif opening_mode and encounter.ticks >= OPENING_END_TICK:
+		if OS.is_debug_build():
 			print("[opening] tick=%d stopped" % encounter.ticks)
-	if encounter.outcome != Encounter.Outcome.RUNNING:
-		arena.queue_redraw()
-		hud.show_run(encounter, paused, _finger != NO_FINGER, not (opening_mode and opening_done))
+		_enter_lost()
 
 
 func _consume_events() -> void:
@@ -170,8 +271,8 @@ func _log_opening_events(events: Array[Dictionary]) -> void:
 				pass
 
 
-## Buttons are checked here by position, because Godot's own buttons follow only
-## the first finger and that one is usually steering.
+# ---- input and lifecycle (T8, T5) -----------------------------------------
+
 func _input(event: InputEvent) -> void:
 	if OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo:
 		_debug_key(event.keycode)
@@ -183,9 +284,9 @@ func _input(event: InputEvent) -> void:
 			_forget_touch()
 			if resume:
 				paused = false
-	elif event is InputEventScreenDrag and event.index == _finger and not paused:
-		if not (opening_mode and opening_done) and not sketch_mode:
-			_drag += event.relative
+				_refresh_view()
+	elif event is InputEventScreenDrag and event.index == _finger and not paused and screen == Screen.PLAYING:
+		_drag += event.relative
 
 
 func _notification(what: int) -> void:
@@ -193,12 +294,26 @@ func _notification(what: int) -> void:
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
 			_pause()
 		NOTIFICATION_WM_GO_BACK_REQUEST:
-			if sketch_mode:
-				return
-			if paused or (opening_mode and opening_done) or encounter.outcome != Encounter.Outcome.RUNNING:
-				get_tree().quit()
-			else:
-				_pause()
+			_back_pressed()
+
+
+## Back: quits when paused or on the fighter screen; MAP goes to FIGHTER; the
+## results go to MAP; the pausable states pause.
+func _back_pressed() -> void:
+	if paused:
+		get_tree().quit()
+		return
+	match screen:
+		Screen.FIGHTER:
+			get_tree().quit()
+		Screen.MAP:
+			sfx.play(&"button")
+			_enter_fighter()
+		Screen.LOST, Screen.CLEAR:
+			sfx.play(&"button")
+			_enter_map()
+		Screen.LAUNCH, Screen.PLAYING, Screen.VICTORY:
+			_pause()
 
 
 ## Android reports lost focus to Godot only when the whole app pauses. The
@@ -207,52 +322,71 @@ func _is_covered() -> bool:
 	return _activity != null and not _activity.hasWindowFocus()
 
 
+## Buttons act on the first touch here by position: Godot's own buttons follow
+## only the first finger, and that finger is usually steering.
 func _touch_down(index: int, at: Vector2) -> void:
-	if sketch_mode:
-		return
-	if opening_mode and opening_done:
-		if opening_hold >= LOST_HOLD_TICKS and opening_retry_rect().has_point(at):
-			_retry_opening()
-		return
 	if paused:
 		if _finger == NO_FINGER and hud.resume_rect().has_point(at):
 			_finger = index
-	elif hud.pause_rect().has_point(at):
-		_pause()
-	elif _finger == NO_FINGER:
-		_finger = index
-
-
-## Debug opening retry: a fresh encounter, same fighter, W1 at 0:00.
-func _retry_opening() -> void:
-	print("[opening] tick=%d retry fighter=%s" % [encounter.ticks, encounter.fighter.id])
-	encounter = _new_encounter(1)
-	arena.encounter = encounter
-	arena.reset_effects()
-	opening_done = false
-	opening_hold = 0
-	_opening_first_drag_logged = false
-	paused = false
-	_forget_touch()
-	arena.queue_redraw()
-
-
-## Retry button rect in viewport units while the opening end panel is shown.
-func opening_retry_rect() -> Rect2:
-	var origin := _arena_origin()
-	return Rect2(origin.x + 80.0, origin.y + 372.0, 200.0, 56.0)
-
-
-func _arena_origin() -> Vector2:
-	return ((get_viewport_rect().size - Encounter.ARENA) / 2.0).floor()
+			_refresh_view()
+		return
+	match screen:
+		Screen.FIGHTER:
+			var action: StringName = hud.button_at(at)
+			if action == &"card_0":
+				_select_fighter(0)
+			elif action == &"card_1":
+				_select_fighter(1)
+			elif action == &"choose":
+				sfx.play(&"button")
+				_choose()
+		Screen.MAP:
+			var action: StringName = hud.button_at(at)
+			if action == &"launch":
+				sfx.play(&"button")
+				_launch()
+			elif action == &"back":
+				sfx.play(&"button")
+				_enter_fighter()
+		Screen.LAUNCH:
+			if hud.pause_rect().has_point(at):
+				_pause()
+			elif _finger == NO_FINGER:
+				_finger = index
+		Screen.PLAYING:
+			if hud.pause_rect().has_point(at):
+				_pause()
+			elif _finger == NO_FINGER:
+				_finger = index
+		Screen.VICTORY:
+			if hud.pause_rect().has_point(at):
+				_pause()
+		Screen.LOST:
+			if state_ticks >= LOST_HOLD_TICKS:
+				var action: StringName = hud.button_at(at)
+				if action == &"retry":
+					sfx.play(&"button")
+					_retry()
+				elif action == &"map":
+					sfx.play(&"button")
+					_enter_map()
+		Screen.CLEAR:
+			var action: StringName = hud.button_at(at)
+			if action == &"replay":
+				sfx.play(&"button")
+				_replay()
+			elif action == &"map":
+				sfx.play(&"button")
+				_enter_map()
 
 
 func _pause() -> void:
-	if paused or sketch_mode or (opening_mode and opening_done) or encounter.outcome != Encounter.Outcome.RUNNING:
+	if paused or not hud_active():
 		return
 	paused = true
 	_forget_touch()
 	sfx.stop_all()
+	_refresh_view()
 
 
 func _forget_touch() -> void:
@@ -261,58 +395,66 @@ func _forget_touch() -> void:
 
 
 func _center_arena() -> void:
-	arena.position = _arena_origin()
+	var origin := ((get_viewport_rect().size - Encounter.ARENA) / 2.0).floor()
+	arena.position = origin
 
 
 # ---- debug-only shortcuts (absent from release builds) ---------------------
 
 func _apply_debug_args() -> void:
+	if not OS.is_debug_build():
+		return
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--fighter="):
-			fighter_index = 1 if arg.get_slice("=", 1) == "sweeper" else 0
+			_debug_fighter = 1 if arg.get_slice("=", 1) == "sweeper" else 0
 		elif arg.begins_with("--rank="):
 			_debug_rank = clampi(int(arg.get_slice("=", 1)), 1, 3)
 		elif arg == "--opening":
 			_debug_start_opening = true
 		elif arg == "--boss":
 			_debug_start_boss = true
-		elif arg == "--map-sketch":
-			sketch_mode = true
+
+
+## Debug opening practice (T18): W1 at 0:00 with the debug fighter at rank 1.
+## Stops at tick 2040, holds as long as LOST, then offers Retry only.
+func start_opening() -> void:
+	if not OS.is_debug_build():
+		return
+	_debug_at_boss = false
+	print("[opening] start fighter=%s" % _debug_fighter_resource().id)
+	_start_run(_debug_fighter_resource(), STAGE, 1, false, true)
+
+
+## Debug shortcut: start directly at Deadbolt at the debug fighter and rank.
+func start_boss_debug() -> void:
+	if not OS.is_debug_build():
+		return
+	_debug_at_boss = true
+	var boss_stage := LaunchRail.new()
+	boss_stage.spawns = []
+	boss_stage.calm_tick = 0
+	boss_stage.clamps_tick = 0
+	boss_stage.calm_preview_offsets = PackedInt32Array()
+	_start_run(_debug_fighter_resource(), boss_stage, _debug_rank, false, false)
 
 
 func _debug_key(keycode: int) -> void:
+	if not OS.is_debug_build():
+		return
 	match keycode:
 		KEY_F1:
-			fighter_index = 1 - fighter_index
-			_restart_debug_run()
+			_debug_fighter = 1 - _debug_fighter
+			if _debug_at_boss:
+				start_boss_debug()
+			elif opening_mode:
+				start_opening()
 		KEY_F2:
 			_debug_rank = 1 + (_debug_rank % 3)
-			_restart_debug_run()
+			if _debug_at_boss:
+				start_boss_debug()
 		KEY_F3:
 			start_boss_debug()
 		KEY_F4:
 			start_opening()
-		KEY_F5:
-			sketch_mode = not sketch_mode
-			opening_mode = false
-			opening_done = false
 		_:
 			pass
-
-
-func _restart_debug_run() -> void:
-	if OS.is_debug_build() and _debug_at_boss:
-		start_boss_debug()
-		return
-	opening_mode = false
-	opening_done = false
-	opening_hold = 0
-	sketch_mode = false
-	_debug_at_boss = false
-	encounter = _new_encounter()
-	arena.encounter = encounter
-	arena.reset_effects()
-	paused = false
-	_forget_touch()
-	arena.queue_redraw()
-	hud.show_run(encounter, paused, false)

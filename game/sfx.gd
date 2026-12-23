@@ -98,3 +98,10 @@ func play_events(events: Array[Dictionary], shot_rank: int) -> void:
 func stop_all() -> void:
 	for player in _players:
 		player.stop()
+
+
+func _exit_tree() -> void:
+	for player in _players:
+		player.stop()
+		player.stream = null
+	_streams.clear()

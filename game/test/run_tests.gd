@@ -26,6 +26,10 @@ func _initialize() -> void:
 			print(method.name)
 			await call(method.name)
 	OS.remove_logger(log_errors)
+	# Let the audio dummy driver release stopped playbacks before quitting.
+	await create_timer(0.15).timeout
+	for i in 4:
+		await process_frame
 	print("%d checks, %d failed, %d errors" % [checks, failures, log_errors.errors])
 	quit(1 if checks == 0 or failures > 0 or log_errors.errors > 0 else 0)
 
@@ -102,21 +106,10 @@ func test_each_step_is_one_tick() -> void:
 	check(encounter.ticks, 3, "three steps are three ticks")
 
 
-func test_main_steps_once_per_physics_tick() -> void:
-	check(Engine.physics_ticks_per_second, 60, "ticks a second")
-	var main: Node = load("res://main.tscn").instantiate()
-	root.add_child(main)
-	await physics_frame
-	var before: int = main.encounter.ticks
-	for i in 60:
-		await physics_frame
-	check(main.encounter.ticks - before, 60, "one second of play")
-	main.free()
-
-
 func test_every_phone_gets_the_same_arena() -> void:
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
+	await process_frame
 	# Phone screen in pixels, then where the 360x640 arena must land on it.
 	var phones: Dictionary[Vector2i, Rect2] = {
 		Vector2i(720, 1280): Rect2(0, 0, 720, 1280),
@@ -795,10 +788,13 @@ func test_rank2_at_start_destroys_w4_first_pair_with_diagonals_before_34s() -> v
 
 func test_opening_practice_stops_at_34s_then_retry_restarts_clean() -> void:
 	var main: Node = await start_main()
-	main.fighter_index = 1
+	main._debug_fighter = 1
+	main._debug_rank = 3
 	main.start_opening()
 	await process_frame
+	check(main.screen, Main.Screen.PLAYING, "opening starts directly in flight at W1")
 	check(main.encounter.fighter, SWEEPER, "opening uses the fighter picked by the debug switch")
+	check(main.encounter.rank, 1, "opening forces rank 1 even after the debug rank shortcut")
 	check(main.opening_mode, true, "opening practice active")
 	# First drag at tick 1 moves to x 170 and is logged.
 	touch(0, Vector2(100, 600), true)
@@ -808,7 +804,8 @@ func test_opening_practice_stops_at_34s_then_retry_restarts_clean() -> void:
 	check(main._opening_first_drag_logged, true, "first drag was logged")
 	tick_main(main, 2039)
 	check(main.encounter.ticks, 2040, "stops at 0:34")
-	check(main.opening_done, true, "opening end hold started")
+	check(main.screen, Main.Screen.LOST, "opening end uses the LOST hold state")
+	check(main.state_ticks, 0, "hold starts at 0")
 	check(main.encounter.outcome, Encounter.Outcome.RUNNING, "opening cannot be lost")
 	check(main.encounter.hull, 1, "only the two opening shots land by 0:34")
 	check(main.paused, false, "opening end is not pause")
@@ -816,24 +813,23 @@ func test_opening_practice_stops_at_34s_then_retry_restarts_clean() -> void:
 	check(main.paused, false, "losing focus after the end does not pause the hold")
 	tick_main(main, 30)
 	check(main.encounter.ticks, 2040, "encounter stays frozen during the hold")
-	check(main.opening_hold, 30, "hold advanced 30 ticks")
-	var retry: Vector2 = main.opening_retry_rect().get_center()
+	check(main.state_ticks, 30, "hold advanced 30 ticks")
+	var retry: Vector2 = main.hud.menu.hit_rect(&"retry").get_center()
+	check(main.hud.menu.hit_rect(&"map"), Rect2(), "opening end offers Retry only (no Map)")
 	var old_encounter: Encounter = main.encounter
 	touch(1, retry, true)
 	touch(1, retry, false)
 	check(main.encounter, old_encounter, "Retry is not live before the hold ends")
 	tick_main(main, 18)
-	check(main.opening_hold, 48, "hold lasts as long as LOST (0.8 s)")
+	check(main.state_ticks, 48, "hold lasts as long as LOST (0.8 s)")
 	touch(2, retry, true)
 	var fresh: Encounter = main.encounter
 	check(fresh != old_encounter, true, "Retry creates a new encounter on the tap")
-	check(fresh.fighter, SWEEPER, "Retry keeps the chosen fighter")
-	check(fresh.ticks, 0, "new run starts at 0:00")
-	check(fresh.hull, 3, "hull restored")
-	check(fresh.rank, 1, "rank restored to 1")
-	check(fresh.enemies.size(), 2, "only W1's tick-0 scouts exist at 0:00")
+	check(main.screen, Main.Screen.PLAYING, "Retry goes straight back to W1")
+	check(main._finger, Main.NO_FINGER, "the Retry finger is not a steering finger")
+	check_fresh_run(main, SWEEPER, "opening retry")
 	check(main.arena.effects.size(), 0, "no carry-over effects")
-	check(main.paused, false, "not paused")
+	check(main.opening_mode, true, "opening practice continues on Retry")
 	# The finger that tapped Retry stays down and drags: it must never steer.
 	drag_event(2, retry + Vector2(-40, 0), Vector2(-40, 0))
 	tick_main(main, 1)
@@ -842,15 +838,6 @@ func test_opening_practice_stops_at_34s_then_retry_restarts_clean() -> void:
 	check(main.encounter.enemy_shots.size(), 0, "no leftover enemy shots")
 	check(main.encounter.cells.size(), 0, "no leftover cells")
 	check(main.encounter.stripes.size(), 0, "no leftover stripes")
-	var pending_skiffs := 0
-	var next_tick: int = 999999
-	for idx in range(main.encounter.next_spawn, main.encounter._spawn_queue.size()):
-		var entry: Dictionary = main.encounter._spawn_queue[idx]
-		next_tick = mini(next_tick, int(entry.tick))
-		if entry.kind == &"skiff":
-			pending_skiffs += 1
-	check(pending_skiffs, 2, "both skiffs (W3 and W7) are due again")
-	check(next_tick, 150, "next spawn is W1's sentry at 0:02.5")
 	touch(2, retry, false)
 	# A new touch steers the fresh run.
 	touch(0, Vector2(100, 600), true)
@@ -867,23 +854,11 @@ func test_opening_parked_at_start_is_never_lost_and_freezes() -> void:
 	tick_main(main, 2040)
 	check(main.encounter.outcome, Encounter.Outcome.RUNNING, "parked at start: not lost by 0:34")
 	check(main.encounter.hull, 1, "two opening shots hit")
-	check(main.opening_done, true, "opening ended")
+	check(main.screen, Main.Screen.LOST, "opening ended into the LOST hold")
 	tick_main(main, 200)
 	check(main.encounter.ticks, 2040, "no more ticks after 0:34")
-	check(main.opening_hold, 48, "hold caps at LOST hold length")
-	main.free()
-
-
-func test_map_sketch_toggle_hides_hud_and_turns_off() -> void:
-	var main: Node = await start_main()
-	main._debug_key(KEY_F5)
-	main._process(0.0)
-	check(main.sketch_mode, true, "debug map sketch on")
-	check(main.hud.visible, false, "HUD hidden for the still sketch")
-	main._debug_key(KEY_F5)
-	main._process(0.0)
-	check(main.sketch_mode, false, "debug map sketch off")
-	check(main.hud.visible, true, "HUD visible again")
+	check(main.state_ticks, 48, "hold caps at LOST hold length")
+	check(main.screen, Main.Screen.LOST, "opening stays on the Retry screen")
 	main.free()
 
 
@@ -1189,56 +1164,6 @@ func test_rank1_pilot_dodging_only_after_warnings_reaches_2_00_in_both_fighters(
 		check(hull_hits, 0, "%s takes no hull hits through the approach" % fighter.id)
 		check(encounter.hull, 3, "%s keeps all 3 hull" % fighter.id)
 		check(encounter.rank, 1, "%s stays rank 1" % fighter.id)
-
-
-func test_pause_mid_warning_resumes_with_the_same_ticks_left() -> void:
-	var main: Node = await start_main()
-	var guard := 0
-	while main.encounter.stripes.is_empty() and main.encounter.outcome == Encounter.Outcome.RUNNING and guard < 5000:
-		main._drag = PILOT.approach_drag(main.encounter, true)
-		main.advance_tick()
-		guard += 1
-	check(main.encounter.stripes.size(), 1, "a battery warning is active")
-	var stripe: Encounter.LaneStripe = main.encounter.stripes[0]
-	check(stripe.harmful, true, "harmful battery warning")
-	check(stripe.start_tick, 3240, "first W5 warning at 0:54")
-	var warn_ticks: int = main.encounter.stage.stripe_warning_ticks
-	for i in 20:
-		main._drag = PILOT.approach_drag(main.encounter, true)
-		main.advance_tick()
-	check(main.encounter.ticks, 3260, "20 ticks into the warning")
-	var ticks_before: int = main.encounter.ticks
-	var left_before: int = warn_ticks - (ticks_before - stripe.start_tick)
-	check(left_before, 40, "40 warning ticks left at pause")
-	var pause_btn: Vector2 = main.hud.pause_rect().get_center()
-	touch(1, pause_btn, true)
-	check(main.paused, true, "Pause tapped mid-warning")
-	touch(1, pause_btn, false)
-	tick_main(main, 45)
-	check(main.encounter.ticks, ticks_before, "warning clock frozen while paused")
-	check(main.encounter.stripes.size(), 1, "stripe still shown")
-	check(warn_ticks - (main.encounter.ticks - stripe.start_tick), left_before, "same ticks left while paused")
-	var resume: Vector2 = main.hud.resume_rect().get_center()
-	touch(1, resume, true)
-	touch(1, resume, false)
-	check(main.paused, false, "Resume lifted")
-	var strike_at := -1
-	var left_after_resume: int = warn_ticks - (main.encounter.ticks - stripe.start_tick)
-	check(left_after_resume, 40, "resumes with the same 40 ticks left")
-	for i in 40:
-		main._drag = PILOT.approach_drag(main.encounter, true)
-		main.advance_tick()
-		for event in events_of(main.encounter.events, &"stripe_strike"):
-			if int(event.lane) >= 0:
-				strike_at = main.encounter.ticks
-	check(strike_at, 3300, "strike starts 40 ticks after resume")
-	check(main.encounter.hull, 3, "pilot stepped out of the lane after resume")
-	for i in 15:
-		main._drag = PILOT.approach_drag(main.encounter, true)
-		main.advance_tick()
-	check(main.encounter.stripes.size(), 0, "warning and strike finished")
-	check(main.encounter.hull, 3, "still no hull lost")
-	main.free()
 
 
 # ---- step 5: Deadbolt ------------------------------------------------------
@@ -1660,24 +1585,30 @@ func test_scripted_one_barrel_sweeper_still_wins_at_rank_1() -> void:
 
 func test_debug_boss_and_rank_shortcuts() -> void:
 	var main: Node = await start_main()
+	main._debug_fighter = 0
 	main._debug_rank = 2
 	main._debug_key(KEY_F3)
+	check(main.screen, Main.Screen.PLAYING, "boss shortcut starts in flight")
 	check(main._debug_at_boss, true, "debug boss shortcut active")
 	check(main.encounter.rank, 2, "boss starts at the debug rank")
 	check(main.encounter.fighter, LATCH, "boss uses the debug fighter")
+	check(main.encounter.ticks, 0, "boss shortcut starts at 0:00")
 	tick_main(main, 1)
 	check(main.encounter.phase, Encounter.Phase.CLAMPS, "boss run reaches CLAMPS on tick 1")
 	check(main.encounter.enemies.size(), 0, "no approach waves in the boss shortcut")
 	main._debug_key(KEY_F2)
-	tick_main(main, 1)
 	check(main.encounter.rank, 3, "F2 cycles to rank 3 and restarts the boss")
+	check(main.encounter.ticks, 0, "restarted boss clock at 0:00")
+	tick_main(main, 1)
 	check(main.encounter.phase, Encounter.Phase.CLAMPS, "restarted boss still at CLAMPS")
 	await process_frame
 	check(main.hud.gun_label.text, "GUN 3", "HUD shows GUN 3")
 	main._debug_key(KEY_F1)
+	check(main._debug_fighter, 1, "F1 switches the debug fighter switch")
+	check(main.encounter.fighter, SWEEPER, "F1 restarts the boss in the debug fighter")
+	check(main.encounter.rank, 3, "rank kept on F1")
 	tick_main(main, 1)
-	check(main.encounter.fighter, SWEEPER, "F1 switches fighter and keeps the boss shortcut")
-	check(main.encounter.rank, 3, "rank kept")
+	check(main.encounter.phase, Encounter.Phase.CLAMPS, "restarted Sweeper boss reaches CLAMPS")
 	main.free()
 
 
@@ -1690,6 +1621,73 @@ func start_main() -> Node:
 	main.set_physics_process(false)
 	await process_frame
 	return main
+
+
+## Starts the real Main scene and goes through Choose, Launch and the 2 s drop.
+func start_flight(fighter_pick: int = 0, debug_rank: int = 1) -> Node:
+	var main: Node = await start_main()
+	main._select_fighter(fighter_pick)
+	main._choose()
+	main._debug_rank = debug_rank
+	main._launch()
+	tick_main(main, 120)
+	await process_frame
+	return main
+
+
+func check_fresh_run(main: Node, fighter: Fighter, label: String) -> void:
+	check(main.screen, Main.Screen.PLAYING, label + ": in flight")
+	var enc: Encounter = main.encounter
+	check(enc != null, true, label + ": encounter exists")
+	if enc == null:
+		return
+	check(enc.fighter, fighter, label + ": keeps the chosen fighter")
+	check(enc.ticks, 0, label + ": clock at 0:00")
+	check(enc.hull, 3, label + ": hull 3")
+	check(enc.rank, 1, label + ": rank 1")
+	check(enc.outcome, Encounter.Outcome.RUNNING, label + ": running")
+	check(enc.phase, Encounter.Phase.APPROACH, label + ": back at W1 approach")
+	check(enc.enemy_shots.size() + enc.cells.size() + enc.stripes.size() + enc.friendly_shots.size(), 0,
+		label + ": no leftover shots, cells or stripes")
+	check(enc.enemies.size(), 2, label + ": only W1's two 0:00 scouts exist")
+	for enemy in enc.enemies:
+		check(enemy.entry_tick, 0, label + ": no late enemies carried over")
+	var pending_skiffs := 0
+	var next_tick := 999999
+	for idx in range(enc.next_spawn, enc._spawn_queue.size()):
+		var entry: Dictionary = enc._spawn_queue[idx]
+		next_tick = mini(next_tick, int(entry.tick))
+		if entry.kind == &"skiff":
+			pending_skiffs += 1
+	check(pending_skiffs, 2, label + ": both skiffs are due again")
+	check(next_tick, 150, label + ": next spawn is the W1 sentry at 0:02.5")
+	check(main._finger, Main.NO_FINGER, label + ": no steering finger carried over")
+	check(main._drag, Vector2.ZERO, label + ": no pending drag")
+	check(main.paused, false, label + ": not paused")
+	check(main.state_ticks, 0, label + ": state timer at 0")
+
+
+## Plays the current PLAYING run with the scripted pilot until it leaves PLAYING.
+func run_scripted_stage(main: Node, collect_cells: bool = true) -> Dictionary:
+	var info: Dictionary = {"collects": [], "hull_hits": 0, "ticks": 0}
+	var guard := 0
+	while main.screen == Main.Screen.PLAYING and guard < 12000:
+		var enc: Encounter = main.encounter
+		var drag: Vector2
+		if enc.phase == Encounter.Phase.CLAMPS or enc.phase == Encounter.Phase.TILT or enc.phase == Encounter.Phase.DRIVE:
+			drag = PILOT.boss_drag(enc, 0, false, enc.ship.y)
+		else:
+			drag = PILOT.approach_drag(enc, not collect_cells, collect_cells)
+		main._drag = drag
+		main.advance_tick()
+		guard += 1
+		for event in enc.events:
+			if event.type == &"cell_collected":
+				info.collects.append([enc.ticks, int(event.rank)])
+			elif event.type == &"hull_hit":
+				info.hull_hits += 1
+	info.ticks = guard
+	return info
 
 
 ## Touches are in screen pixels, two for each unit on this 720-pixel-wide phone.
@@ -1714,8 +1712,32 @@ func tick_main(main: Node, count: int = 1) -> void:
 		main._physics_process(1.0 / 60.0)
 
 
+func tap(finger: int, at: Vector2) -> void:
+	touch(finger, at, true)
+	touch(finger, at, false)
+
+
+func test_main_steps_once_per_physics_tick() -> void:
+	check(Engine.physics_ticks_per_second, 60, "ticks a second")
+	var main: Node = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	await physics_frame
+	main._select_fighter(0)
+	main._choose()
+	main._launch()
+	for i in 120:
+		await physics_frame
+	check(main.screen, Main.Screen.PLAYING, "real physics loop finishes the launch drop")
+	check(main.encounter.ticks, 0, "clock at 0:00 when flight begins")
+	var before: int = main.encounter.ticks
+	for i in 60:
+		await physics_frame
+	check(main.encounter.ticks - before, 60, "one second of play is 60 steps")
+	main.free()
+
+
 func test_a_thumb_steers_and_regrips_without_a_jump() -> void:
-	var main: Node = await start_main()
+	var main: Node = await start_flight()
 	touch(0, Vector2(60, 600), true)
 	drag_event(0, Vector2(60, 600), Vector2.ZERO)
 	tick_main(main, 1)
@@ -1744,7 +1766,7 @@ func test_a_thumb_steers_and_regrips_without_a_jump() -> void:
 
 
 func test_a_second_finger_never_takes_over() -> void:
-	var main: Node = await start_main()
+	var main: Node = await start_flight()
 	touch(0, Vector2(100, 600), true)
 	touch(1, Vector2(300, 500), true)
 	drag_event(1, Vector2(300, 480), Vector2(0, -20))
@@ -1765,7 +1787,7 @@ func test_a_second_finger_never_takes_over() -> void:
 
 
 func test_an_interruption_freezes_the_run_until_resume() -> void:
-	var main: Node = await start_main()
+	var main: Node = await start_flight()
 	var guard := 0
 	while main.encounter.enemy_shots.is_empty() and guard < 900:
 		tick_main(main, 1)
@@ -1801,7 +1823,7 @@ func test_an_interruption_freezes_the_run_until_resume() -> void:
 
 
 func test_pause_works_beside_a_steering_thumb_and_from_back() -> void:
-	var main: Node = await start_main()
+	var main: Node = await start_flight()
 	touch(0, Vector2(100, 600), true)
 	var pause: Vector2 = main.hud.pause_rect().get_center()
 	touch(1, pause, true)
@@ -1825,33 +1847,27 @@ func test_pause_works_beside_a_steering_thumb_and_from_back() -> void:
 	touch(0, resume, false)
 
 	main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-	check(main.paused, true, "Back pauses")
+	check(main.paused, true, "Back pauses during play")
 	main.free()
 
 
-func test_hud_gun_label_and_debug_fighter_switch() -> void:
-	var main: Node = await start_main()
+func test_hud_gun_labels_follow_rank_and_hide_off_run() -> void:
+	var off: Node = await start_main()
 	await process_frame
-	check(main.hud.gun_label.text, "GUN 1", "starts at GUN 1")
-	check(main.encounter.fighter, LATCH, "Latch first")
-	main._debug_key(KEY_F2)
-	tick_main(main, 1)
-	await process_frame
-	check(main.encounter.rank, 2, "debug rank switch restarts at rank 2")
-	check(main.hud.gun_label.text, "GUN 2", "GUN label follows the rank")
-	main._debug_key(KEY_F2)
-	tick_main(main, 1)
-	await process_frame
-	check(main.hud.gun_label.text, "GUN 3", "GUN 3 label")
-	main._debug_key(KEY_F1)
-	await process_frame
-	check(main.encounter.fighter, SWEEPER, "debug fighter switch selects the Rail Sweeper")
-	check(main.encounter.rank, 3, "debug rank stays until changed")
-	main.free()
+	check(off.hud.status.visible, false, "run HUD hidden on the fighter screen")
+	check(off.hud.pause_button.visible, false, "Pause hidden on the fighter screen")
+	off.free()
+	for rank in [1, 2, 3]:
+		var main: Node = await start_flight(0, rank)
+		check(main.encounter.rank, rank, "debug launch starts at rank %d" % rank)
+		check(main.hud.gun_label.text, "GUN %d" % rank, "HUD shows GUN %d" % rank)
+		check(main.hud.status.visible, true, "HUD shown in flight")
+		check(main.hud.pause_button.visible, true, "Pause shown in flight")
+		main.free()
 
 
 func test_the_hud_is_reachable_and_clear_of_deadbolt() -> void:
-	var main: Node = await start_main()
+	var main: Node = await start_flight()
 	for screen: Vector2i in [Vector2i(720, 1280), Vector2i(720, 1600), Vector2i(1080, 2400)]:
 		root.size = screen
 		await process_frame
@@ -1871,7 +1887,7 @@ func test_the_hud_is_reachable_and_clear_of_deadbolt() -> void:
 
 
 func test_a_cutout_never_pushes_the_hud_onto_the_clamps() -> void:
-	var main: Node = await start_main()
+	var main: Node = await start_flight()
 	# Deadbolt's parts from TRD T9 and the lowest place Latch can be, on a
 	# 720x1280 phone whose cutout is 24 to 68 viewport pixels tall.
 	var keep_clear: Array[Rect2] = [
@@ -1890,7 +1906,7 @@ func test_a_cutout_never_pushes_the_hud_onto_the_clamps() -> void:
 
 
 func test_buttons_stay_48_dp_when_the_display_is_enlarged() -> void:
-	var main: Node = await start_main()
+	var main: Node = await start_flight()
 	# 720 pixels wide at 400 dpi: 48 dp is 120 pixels, or 60 units.
 	main.hud.fit(Rect2(0, 0, 360, 640), 1.25)
 	await process_frame
@@ -1905,3 +1921,633 @@ func test_buttons_stay_48_dp_when_the_display_is_enlarged() -> void:
 		check(button.size.x >= 60 and button.size.y >= 60, true, "touch size")
 		check(Rect2(0, 0, 360, 640).encloses(button), true, "touch area on screen")
 	main.free()
+
+
+# ---- step 6: screens, endings and the full loop ----------------------------
+
+func test_fresh_start_opens_on_fighter_with_latch_and_scrap_belt_hidden() -> void:
+	var main: Node = await start_main()
+	check(main.screen, Main.Screen.FIGHTER, "app opens on the fighter screen")
+	check(main.fighter_index, 0, "Latch is selected first")
+	check(main.scrap_belt_revealed, false, "Scrap Belt hidden on a fresh start")
+	check(main.encounter, null, "no encounter exists before launch")
+	check(main.hud.status.visible, false, "run HUD hidden on the fighter screen")
+	check(main.hud.pause_button.visible, false, "Pause hidden on the fighter screen")
+	check(main.hud.menu.card_rects.size(), 2, "two fighter cards")
+	for action: StringName in [&"choose", &"card_0", &"card_1"]:
+		var r: Rect2 = main.hud.menu.hit_rect(action)
+		check(r.size.x >= 48 and r.size.y >= 48, true, "%s touch size >= 48 dp" % action)
+		check(Rect2(0, 0, 360, 640).encloses(r), true, "%s inside 360x640" % action)
+	check(main.hud.button_at(main.hud.menu.hit_rect(&"choose").get_center()), &"choose", "Choose hit test")
+	check(main.hud.button_at(main.hud.menu.hit_rect(&"card_1").get_center()), &"card_1", "Sweeper card hit test")
+	check(main.hud.menu.scrap_belt_revealed, false, "menu knows Scrap Belt is hidden")
+	var before: int = main.preview_ticks
+	tick_main(main, 5)
+	check(main.preview_ticks - before, 5, "fighter preview animates on the physics clock")
+	check(main.encounter, null, "fighter screen never steps a run")
+	main.free()
+
+
+func test_fighter_cards_select_and_double_choose_moves_once() -> void:
+	var main: Node = await start_main()
+	var c1: Vector2 = main.hud.menu.hit_rect(&"card_1").get_center()
+	tap(0, c1)
+	check(main.fighter_index, 1, "tapping the Rail Sweeper card selects it")
+	check(main.screen, Main.Screen.FIGHTER, "selecting stays on the fighter screen")
+	await process_frame
+	check(main.hud.menu.selected_fighter, 1, "menu draws the Sweeper selected")
+	var c0: Vector2 = main.hud.menu.hit_rect(&"card_0").get_center()
+	tap(0, c0)
+	check(main.fighter_index, 0, "tapping Latch selects it again")
+	var choose: Vector2 = main.hud.menu.hit_rect(&"choose").get_center()
+	touch(1, choose, true)
+	check(main.screen, Main.Screen.MAP, "Choose changes screen on the first tap")
+	touch(1, choose, false)
+	touch(1, choose, true)
+	touch(1, choose, false)
+	check(main.screen, Main.Screen.MAP, "a second tap at the old Choose spot does nothing")
+	check(main.encounter, null, "still no run created")
+	main.free()
+
+
+func test_map_controls_launch_double_tap_and_launch_drop_thumb() -> void:
+	var main: Node = await start_main()
+	main._select_fighter(1)
+	main._choose()
+	await process_frame
+	check(main.screen, Main.Screen.MAP, "Choose goes to the orbital map")
+	for action: StringName in [&"launch", &"back"]:
+		var r: Rect2 = main.hud.menu.hit_rect(action)
+		check(r.size.x >= 48 and r.size.y >= 48, true, "%s >= 48 dp" % action)
+		check(Rect2(0, 0, 360, 640).encloses(r), true, "%s inside the screen" % action)
+	check(main.hud.menu.hit_rect(&"launch").intersects(main.hud.menu.hit_rect(&"back")), false, "Launch and Back do not overlap")
+	check(main.hud.menu.scrap_belt_revealed, false, "Scrap Belt tag hidden before the first clear")
+	# Back returns to the fighter screen and keeps the choice.
+	tap(0, main.hud.menu.hit_rect(&"back").get_center())
+	check(main.screen, Main.Screen.FIGHTER, "Back on MAP returns to the fighter screen")
+	check(main.fighter_index, 1, "choice kept on Back")
+	main._choose()
+	# Launch double tap: one run, one screen change.
+	var launch: Vector2 = main.hud.menu.hit_rect(&"launch").get_center()
+	touch(0, launch, true)
+	check(main.screen, Main.Screen.LAUNCH, "Launch changes screen on the first tap")
+	var enc: Encounter = main.encounter
+	check(enc != null and enc.fighter == SWEEPER, true, "launch creates the chosen Sweeper run")
+	check(enc.ticks, 0, "clock 0:00 while dropping")
+	touch(0, launch, false)
+	touch(0, launch, true)
+	check(main.screen, Main.Screen.LAUNCH, "second Launch tap does nothing")
+	check(main.encounter, enc, "still one run")
+	touch(0, launch, false)
+	tick_main(main, 60)
+	check(main.encounter.ticks, 0, "encounter clock stays 0:00 during LAUNCH")
+	check(main.state_ticks, 60, "LAUNCH runs its own drop timer")
+	# A thumb lands during the drop and stays down.
+	touch(5, Vector2(100, 600), true)
+	drag_event(5, Vector2(85, 600), Vector2(-15, 0))
+	tick_main(main, 60)
+	check(main.screen, Main.Screen.PLAYING, "drop ends after 2.0 s (120 ticks)")
+	check(main.encounter.ticks, 0, "encounter clock starts at 0:00")
+	check(main.encounter.ship, Vector2(180, 520), "drag before 0:00 is discarded: no jump")
+	check(main._finger, 5, "thumb landed during drop owns steering")
+	drag_event(5, Vector2(70, 600), Vector2(-15, 0))
+	tick_main(main, 1)
+	check(main.encounter.ticks, 1, "W1 starts on the first flight tick")
+	check(main.encounter.ship, Vector2(165, 520), "the same thumb steers from 0:00 without lifting")
+	touch(5, Vector2(70, 600), false)
+	main.free()
+
+
+func test_finger_left_on_launch_button_never_steers() -> void:
+	var main: Node = await start_main()
+	main._select_fighter(0)
+	main._choose()
+	await process_frame
+	var launch: Vector2 = main.hud.menu.hit_rect(&"launch").get_center()
+	touch(3, launch, true)  # finger stays down after the tap
+	check(main.screen, Main.Screen.LAUNCH, "finger on Launch starts the run")
+	tick_main(main, 120)
+	check(main.screen, Main.Screen.PLAYING, "launch drop finished")
+	check(main._finger, Main.NO_FINGER, "finger that pressed Launch never owns steering")
+	drag_event(3, launch + Vector2(-25, 0), Vector2(-25, 0))
+	tick_main(main, 1)
+	check(main.encounter.ticks, 1, "W1 ticks")
+	check(main.encounter.ship, Vector2(180, 520), "the finger left on Launch never steers")
+	touch(3, launch + Vector2(-25, 0), false)
+	touch(4, Vector2(100, 600), true)
+	drag_event(4, Vector2(110, 600), Vector2(10, 0))
+	tick_main(main, 1)
+	check(main.encounter.ship, Vector2(190, 520), "a new touch steers")
+	main.free()
+
+
+func test_pause_only_in_pausable_states_and_freezes_launch() -> void:
+	var main: Node = await start_main()
+	main.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	main.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(main.paused, false, "no pause on the fighter screen")
+	main._choose()
+	main.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	check(main.paused, false, "no pause on the map")
+	main._launch()
+	tick_main(main, 40)
+	main.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	check(main.paused, true, "Pause notification freezes LAUNCH")
+	main.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	main.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(main.paused, true, "calling pause twice or twice together stays one pause")
+	var held: int = main.state_ticks
+	tick_main(main, 50)
+	check(main.state_ticks, held, "launch timer frozen while paused")
+	await process_frame
+	check(main.hud.resume_button.visible, true, "Resume shown for paused LAUNCH")
+	var resume: Vector2 = main.hud.resume_rect().get_center()
+	touch(1, resume, true)
+	check(main.paused, true, "Resume waits for the finger to lift")
+	touch(1, Vector2(10, 600), false)
+	check(main.paused, true, "sliding off Resume does not resume")
+	tick_main(main, 5)
+	check(main.state_ticks, held, "still frozen after a missed Resume")
+	touch(1, resume, true)
+	touch(1, resume, false)
+	check(main.paused, false, "Resume touch resumes LAUNCH")
+	tick_main(main, 120 - held)
+	check(main.screen, Main.Screen.PLAYING, "launch completes after resume")
+	check(main.encounter.ticks, 0, "encounter clock starts at 0:00")
+	main.free()
+
+
+func test_pause_mid_warning_resumes_with_the_same_ticks_left() -> void:
+	var main: Node = await start_flight()
+	var guard := 0
+	while main.encounter.stripes.is_empty() and main.encounter.outcome == Encounter.Outcome.RUNNING and guard < 5000:
+		main._drag = PILOT.approach_drag(main.encounter, true)
+		main.advance_tick()
+		guard += 1
+	check(main.encounter.stripes.size(), 1, "a battery warning is active")
+	var stripe: Encounter.LaneStripe = main.encounter.stripes[0]
+	check(stripe.harmful, true, "harmful battery warning")
+	check(stripe.start_tick, 3240, "first W5 warning at 0:54")
+	var warn_ticks: int = main.encounter.stage.stripe_warning_ticks
+	for i in 20:
+		main._drag = PILOT.approach_drag(main.encounter, true)
+		main.advance_tick()
+	check(main.encounter.ticks, 3260, "20 ticks into the warning")
+	var ticks_before: int = main.encounter.ticks
+	var left_before: int = warn_ticks - (ticks_before - stripe.start_tick)
+	check(left_before, 40, "40 warning ticks left at pause")
+	var pause_btn: Vector2 = main.hud.pause_rect().get_center()
+	touch(1, pause_btn, true)
+	check(main.paused, true, "Pause tapped mid-warning")
+	touch(1, pause_btn, false)
+	tick_main(main, 45)
+	check(main.encounter.ticks, ticks_before, "warning clock frozen while paused")
+	check(main.encounter.stripes.size(), 1, "stripe still shown")
+	check(warn_ticks - (main.encounter.ticks - stripe.start_tick), left_before, "same ticks left while paused")
+	var resume: Vector2 = main.hud.resume_rect().get_center()
+	touch(1, resume, true)
+	touch(1, resume, false)
+	check(main.paused, false, "Resume lifted")
+	var left_after_resume: int = warn_ticks - (main.encounter.ticks - stripe.start_tick)
+	check(left_after_resume, 40, "resumes with the same 40 ticks left")
+	var strike_at := -1
+	for i in 40:
+		main._drag = PILOT.approach_drag(main.encounter, true)
+		main.advance_tick()
+		for event in events_of(main.encounter.events, &"stripe_strike"):
+			if int(event.lane) >= 0:
+				strike_at = main.encounter.ticks
+	check(strike_at, 3300, "strike starts 40 ticks after resume")
+	check(main.encounter.hull, 3, "pilot stepped out of the lane after resume")
+	for i in 15:
+		main._drag = PILOT.approach_drag(main.encounter, true)
+		main.advance_tick()
+	check(main.encounter.stripes.size(), 0, "warning and strike finished")
+	check(main.encounter.hull, 3, "still no hull lost")
+	main.free()
+
+
+func test_clear_victory_pause_reveal_map_and_latch_launch() -> void:
+	var main: Node = await start_main()
+	main._debug_fighter = 0
+	main._debug_rank = 3
+	main._debug_key(KEY_F3)
+	await process_frame
+	check(main.screen, Main.Screen.PLAYING, "boss shortcut starts in flight")
+	run_scripted_stage(main)
+	check(main.screen, Main.Screen.VICTORY, "drive broken enters the VICTORY convoy sequence")
+	check(main.encounter.outcome, Encounter.Outcome.WON, "outcome is WON")
+	check(main.scrap_belt_revealed, false, "Scrap Belt not revealed before CLEAR")
+	check(main.encounter.friendly_shots.size() + main.encounter.enemy_shots.size() + main.encounter.stripes.size(), 0, "win removes every shot")
+	var won_enc: Encounter = main.encounter
+	tick_main(main, 120)
+	check(main.state_ticks, 120, "convoy animation runs")
+	check(main.hud.pause_button.visible, true, "Pause is available during VICTORY")
+	var pause_btn: Vector2 = main.hud.pause_rect().get_center()
+	tap(0, pause_btn)
+	check(main.paused, true, "Pause tap works during the victory sequence")
+	tick_main(main, 100)
+	check(main.state_ticks, 120, "convoy animation frozen while paused")
+	check(main.screen, Main.Screen.VICTORY, "still in VICTORY while paused")
+	main.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	check(main.paused, true, "second pause is harmless")
+	main.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	check(main.paused, true, "resuming the app never clears pause")
+	var resume: Vector2 = main.hud.resume_rect().get_center()
+	touch(0, resume, true)
+	touch(0, resume, false)
+	check(main.paused, false, "Resume continues the convoy sequence")
+	tick_main(main, 300)
+	check(main.screen, Main.Screen.CLEAR, "convoy sequence reaches CLEAR after 7 s (420 ticks)")
+	check(main.state_ticks, 0, "CLEAR starts fresh")
+	check(main.scrap_belt_revealed, true, "entering CLEAR reveals Scrap Belt")
+	check(main.encounter, won_enc, "CLEAR keeps the won encounter")
+	await process_frame
+	check(main.hud.status.visible, false, "run HUD hidden on CLEAR")
+	check(main.hud.pause_button.visible, false, "Pause hidden on CLEAR")
+	var replay_rect: Rect2 = main.hud.menu.hit_rect(&"replay")
+	var map_rect: Rect2 = main.hud.menu.hit_rect(&"map")
+	check(replay_rect.size.x >= 48 and replay_rect.size.y >= 48, true, "Replay >= 48 dp")
+	check(map_rect.size.x >= 48 and map_rect.size.y >= 48, true, "Map >= 48 dp")
+	# Map from CLEAR; a second tap at the same pixel on MAP must do nothing.
+	var map_btn: Vector2 = map_rect.get_center()
+	touch(1, map_btn, true)
+	check(main.screen, Main.Screen.MAP, "Map changes screen on the first tap")
+	check(main.encounter, null, "MAP drops the encounter")
+	touch(1, map_btn, false)
+	touch(1, map_btn, true)
+	touch(1, map_btn, false)
+	check(main.screen, Main.Screen.MAP, "double tap on Map stays on MAP")
+	check(main.scrap_belt_revealed, true, "reveal stays on MAP")
+	check(main.hud.menu.scrap_belt_revealed, true, "MAP shows the Scrap Belt tag")
+	# Scrap Belt tag is not a button.
+	var tag_pt: Vector2 = main.hud.menu.scrap_tag_rect().get_center()
+	check(main.hud.button_at(tag_pt), &"", "Scrap Belt tag has no action")
+	tap(2, tag_pt)
+	check(main.screen, Main.Screen.MAP, "tapping Scrap Belt launches nothing")
+	check(main.encounter, null, "still no run")
+	# Back to FIGHTER, change fighter, Launch from the map.
+	tap(2, main.hud.menu.hit_rect(&"back").get_center())
+	check(main.screen, Main.Screen.FIGHTER, "Back on MAP returns to FIGHTER")
+	check(main.fighter_index, 0, "Latch still selected")
+	tap(2, main.hud.menu.hit_rect(&"card_1").get_center())
+	check(main.fighter_index, 1, "picked Sweeper")
+	tap(2, main.hud.menu.hit_rect(&"card_0").get_center())
+	check(main.fighter_index, 0, "picked Latch again")
+	tap(2, main.hud.menu.hit_rect(&"choose").get_center())
+	check(main.screen, Main.Screen.MAP, "Choose goes to MAP")
+	check(main.hud.menu.scrap_belt_revealed, true, "Scrap Belt stays revealed on MAP")
+	main._debug_rank = 1
+	tap(2, main.hud.menu.hit_rect(&"launch").get_center())
+	check(main.screen, Main.Screen.LAUNCH, "Launch Rail launches after a clear")
+	check(main.encounter != null and main.encounter.fighter == LATCH, true, "Latch run created at rank 1")
+	tick_main(main, 120)
+	check(main.screen, Main.Screen.PLAYING, "launch drop finishes")
+	check_fresh_run(main, LATCH, "launch after clear")
+	check(main.scrap_belt_revealed, true, "reveal carries over in memory")
+	main.free()
+
+
+func test_replay_and_retry_reset_runs_and_double_taps_start_one() -> void:
+	var main: Node = await start_main()
+	main._debug_fighter = 1
+	main._debug_rank = 3
+	main._debug_key(KEY_F3)
+	await process_frame
+	run_scripted_stage(main)
+	tick_main(main, 420)
+	check(main.screen, Main.Screen.CLEAR, "reached CLEAR")
+	var won: Encounter = main.encounter
+	check(won.fighter, SWEEPER, "won with the Rail Sweeper")
+	var replay: Vector2 = main.hud.menu.hit_rect(&"replay").get_center()
+	touch(0, replay, true)  # tap Replay and keep the finger down
+	check(main.screen, Main.Screen.PLAYING, "Replay starts W1 immediately")
+	var first: Encounter = main.encounter
+	check(first != won, true, "Replay creates a new encounter")
+	check(main._finger, Main.NO_FINGER, "the Replay finger does not steer")
+	check_fresh_run(main, SWEEPER, "replay")
+	check(main.scrap_belt_revealed, true, "reveal stays in memory while replaying")
+	# Second Replay tap (same pixel) while already flying: one run only.
+	touch(1, replay, true)
+	check(main.screen, Main.Screen.PLAYING, "second Replay tap changes no screen")
+	check(main.encounter, first, "second Replay tap creates no second run")
+	check(main.encounter.ticks, 0, "still the same fresh run")
+	touch(1, replay, false)
+	touch(0, replay, false)
+	# Lose the replayed run by parking at x 180 (sweepers cover every lane there? use parked start).
+	# Park at the starting position and ignore the touch: three sentry shots end the run.
+	var guard := 0
+	while main.screen == Main.Screen.PLAYING and guard < 4000:
+		tick_main(main, 1)
+		guard += 1
+	check(main.screen, Main.Screen.LOST, "parked fresh run is lost")
+	check(main.encounter.outcome, Encounter.Outcome.LOST, "outcome LOST")
+	check(main.encounter.hull, 0, "all three hull points spent")
+	check(main.arena.effects.size() > 0, true, "final hit stays on screen during the hold")
+	var lost_enc: Encounter = main.encounter
+	var retry: Vector2 = main.hud.menu.hit_rect(&"retry").get_center()
+	tap(2, retry)
+	check(main.screen, Main.Screen.LOST, "Retry is not live before the hold ends")
+	tick_main(main, 47)
+	tap(2, retry)
+	check(main.screen, Main.Screen.LOST, "Retry still not live at 47 ticks")
+	var frozen_tick: int = main.encounter.ticks
+	tick_main(main, 1)
+	check(main.state_ticks, 48, "hold is 48 ticks (0.8 s)")
+	check(main.encounter.ticks, frozen_tick, "final hit frame held")
+	check(main.hud.menu.lost_ready, true, "Retry and Map are live after the hold")
+	touch(3, retry, true)
+	check(main.screen, Main.Screen.PLAYING, "Retry starts W1 immediately")
+	var second: Encounter = main.encounter
+	check(second != lost_enc, true, "Retry creates a new encounter")
+	check_fresh_run(main, SWEEPER, "retry")
+	check(main.arena.effects.size(), 0, "final hit effect dropped on Retry")
+	# The Retry finger never steers.
+	drag_event(3, retry + Vector2(-20, 0), Vector2(-20, 0))
+	tick_main(main, 1)
+	check(main.encounter.ship, Vector2(180, 520), "the Retry finger never steers")
+	touch(3, retry, false)
+	# Double tap Retry: lose again (parked), wait out the hold, tap twice fast.
+	guard = 0
+	while main.screen == Main.Screen.PLAYING and guard < 4000:
+		tick_main(main, 1)
+		guard += 1
+	check(main.screen, Main.Screen.LOST, "second parked loss")
+	check(main.encounter, second, "new encounter ran and lost")
+	tick_main(main, 48)
+	check(main.hud.menu.lost_ready, true, "buttons live")
+	touch(4, retry, true)
+	check(main.screen, Main.Screen.PLAYING, "first Retry tap starts a run")
+	var third: Encounter = main.encounter
+	check(third != second, true, "one new encounter for Retry")
+	touch(5, retry, true)
+	check(main.encounter, third, "second Retry tap starts no second run")
+	check(main.encounter.ticks, 0, "still at 0:00")
+	check(main._finger, 5, "second tap is just a fresh flight touch")
+	touch(4, retry, false)
+	touch(5, retry, false)
+	main.free()
+
+
+func test_fresh_start_forgets_choice_and_reveal() -> void:
+	var main: Node = await start_main()
+	main._debug_fighter = 1
+	main._debug_rank = 3
+	main._debug_key(KEY_F3)
+	run_scripted_stage(main)
+	tick_main(main, 420)
+	check(main.screen, Main.Screen.CLEAR, "first session reached CLEAR")
+	check(main.scrap_belt_revealed, true, "Scrap Belt revealed in this session")
+	main.free()
+	await process_frame
+	var fresh: Node = await start_main()
+	check(fresh.screen, Main.Screen.FIGHTER, "fresh app opens on the fighter screen")
+	check(fresh.fighter_index, 0, "Latch is selected on a fresh start")
+	check(fresh.scrap_belt_revealed, false, "Scrap Belt hidden on a fresh start")
+	check(fresh.encounter, null, "no encounter on a fresh start")
+	await process_frame
+	check(fresh.hud.menu.scrap_belt_revealed, false, "menu shows no reveal on a fresh start")
+	fresh.free()
+
+
+func test_flow_choose_sweeper_both_cells_loss_retry_win_replay() -> void:
+	# One continuous sitting in the real Main scene using touch events.
+	var main: Node = await start_main()
+	check(main.screen, Main.Screen.FIGHTER, "opens on the fighter screen")
+	check(main.fighter_index, 0, "Latch preselected")
+	check(main.scrap_belt_revealed, false, "Scrap Belt hidden")
+	await process_frame
+	# 1. Choose the Rail Sweeper with a real tap, then Choose.
+	tap(0, main.hud.menu.hit_rect(&"card_1").get_center())
+	check(main.fighter_index, 1, "Rail Sweeper chosen")
+	tap(0, main.hud.menu.hit_rect(&"choose").get_center())
+	check(main.screen, Main.Screen.MAP, "Choose goes to the map")
+	# 2. Launch with a real tap and play the 2 s drop.
+	var launch: Vector2 = main.hud.menu.hit_rect(&"launch").get_center()
+	touch(0, launch, true)
+	touch(0, launch, false)
+	check(main.screen, Main.Screen.LAUNCH, "Launch goes to the drop")
+	check(main.encounter != null and main.encounter.fighter == SWEEPER, true, "launch creates a Sweeper run")
+	tick_main(main, 120)
+	check(main.screen, Main.Screen.PLAYING, "drop ends in flight")
+	check(main.encounter.ticks, 0, "W1 begins at 0:00")
+	check(main._finger, Main.NO_FINGER, "the Launch finger never steers")
+	# 3. Play the approach, collecting both cells with the scripted thumb.
+	var collects: Array = []
+	var hits := 0
+	var guard := 0
+	while main.screen == Main.Screen.PLAYING and main.encounter.ticks < 7200 and guard < 7500:
+		main._drag = PILOT.approach_drag(main.encounter, false, true)
+		main.advance_tick()
+		guard += 1
+		for event in main.encounter.events:
+			if event.type == &"cell_collected":
+				collects.append([main.encounter.ticks, int(event.rank)])
+			elif event.type == &"hull_hit":
+				hits += 1
+	check(main.encounter.ticks, 7200, "reached 2:00")
+	check(main.encounter.phase, Encounter.Phase.CLAMPS, "Deadbolt's clamp phase begins")
+	check(collects, [[1584, 2], [5106, 3]], "collected both cells: rank 2, then rank 3")
+	check(main.encounter.rank, 3, "fought the boss at rank 3")
+	check(hits, 0, "approach cleared without a hit")
+	check(main.encounter.hull, 3, "full hull at the boss")
+	await process_frame
+	check(main.hud.gun_label.text, "GUN 3", "HUD shows GUN 3")
+	# 4. Lose at the boss by parking at x 180 through the clamp stripes.
+	var old_loss_enc: Encounter = main.encounter
+	main._drag = Vector2(180.0 - main.encounter.ship.x, 520.0 - main.encounter.ship.y)
+	main.advance_tick()
+	guard = 0
+	while main.screen == Main.Screen.PLAYING and guard < 900:
+		main._drag = Vector2.ZERO
+		main.advance_tick()
+		guard += 1
+	check(main.screen, Main.Screen.LOST, "parked ship loses to Deadbolt's clamps")
+	check(main.encounter, old_loss_enc, "LOST keeps the final frame")
+	check(main.encounter.outcome, Encounter.Outcome.LOST, "outcome LOST")
+	check(main.encounter.hull, 0, "third hit spent the hull")
+	check(main.encounter.rank, 3, "hits never lower the gun rank")
+	check(main.arena.effects.size() > 0, true, "final hit frozen on screen during the hold")
+	var lost_tick: int = main.encounter.ticks
+	var retry: Vector2 = main.hud.menu.hit_rect(&"retry").get_center()
+	tap(1, retry)
+	check(main.screen, Main.Screen.LOST, "Retry not live during the hold")
+	tick_main(main, 47)
+	tap(1, retry)
+	check(main.screen, Main.Screen.LOST, "Retry not live at 47 ticks")
+	tick_main(main, 1)
+	check(main.encounter.ticks, lost_tick, "final hit frame held through the hold")
+	check(main.hud.menu.lost_ready, true, "Retry and Map live after 48 ticks")
+	# 5. Retry with a real tap: fresh Sweeper run, no leftovers, Retry finger inert.
+	touch(2, retry, true)
+	check(main.screen, Main.Screen.PLAYING, "Retry starts W1 immediately")
+	var retried: Encounter = main.encounter
+	check(retried != old_loss_enc, true, "Retry creates a new encounter")
+	check_fresh_run(main, SWEEPER, "retry after rank 3 loss at the boss")
+	check(main.arena.effects.size(), 0, "no leftover hit effect")
+	drag_event(2, retry + Vector2(-20, 0), Vector2(-20, 0))
+	tick_main(main, 1)
+	check(main.encounter.ship, Vector2(180, 520), "the Retry finger never steers")
+	touch(2, retry, false)
+	check(main.encounter.ticks, 1, "retried run ticked once")
+	# 6. Win the retried run: both cells again, then Deadbolt's drive.
+	var win_info: Dictionary = run_scripted_stage(main, true)
+	check(win_info.collects, [[1584, 2], [5106, 3]], "retried run collects both cells again")
+	check(win_info.hull_hits, 0, "retried run takes no hits")
+	check(main.screen, Main.Screen.VICTORY, "winning enters the convoy sequence")
+	check(main.encounter.outcome, Encounter.Outcome.WON, "the retried Sweeper run wins")
+	check(main.encounter.fighter, SWEEPER, "still the Rail Sweeper")
+	check(main.encounter.rank, 3, "won with both upgrades")
+	check(main.encounter.friendly_shots.size() + main.encounter.enemy_shots.size() + main.encounter.stripes.size(), 0, "all shots removed on the win")
+	tick_main(main, 420)
+	check(main.screen, Main.Screen.CLEAR, "convoy sequence ends on CLEAR")
+	check(main.scrap_belt_revealed, true, "Scrap Belt revealed after the clear")
+	await process_frame
+	check(main.hud.menu.scrap_belt_revealed, true, "CLEAR draws the Scrap Belt reveal")
+	# 7. Replay with a real tap: fresh Sweeper run, reveal stays in memory.
+	var replay: Vector2 = main.hud.menu.hit_rect(&"replay").get_center()
+	touch(3, replay, true)
+	touch(3, replay, false)
+	check(main.screen, Main.Screen.PLAYING, "Replay starts W1 immediately")
+	var replayed: Encounter = main.encounter
+	check(replayed != retried, true, "Replay creates a new encounter")
+	check(replayed.fighter, SWEEPER, "Replay keeps the Rail Sweeper")
+	check_fresh_run(main, SWEEPER, "replay after clear")
+	check(main.scrap_belt_revealed, true, "reveal stays in memory after Replay")
+	main.free()
+
+
+func test_menu_buttons_fit_short_and_tall_viewports() -> void:
+	var sizes: Array[Vector2i] = [Vector2i(720, 1280), Vector2i(1080, 2400)]
+	var main: Node = await start_main()
+	for screen in sizes:
+		root.size = screen
+		await process_frame
+		await process_frame
+		var view := root.get_visible_rect()
+		for action: StringName in [&"choose", &"card_0", &"card_1"]:
+			var r: Rect2 = main.hud.menu.hit_rect(action)
+			check(r.size.x >= 48 and r.size.y >= 48, true, "fighter %s >= 48 dp on %s" % [action, screen])
+			check(Rect2(Vector2.ZERO, view.size).encloses(r), true, "fighter %s on screen %s" % [action, screen])
+		check(main.hud.menu.hit_rect(&"choose").intersects(main.hud.menu.hit_rect(&"card_0")), false, "Choose clear of card on %s" % screen)
+	main.free()
+	main = await start_main()
+	main._choose()
+	for screen in sizes:
+		root.size = screen
+		await process_frame
+		await process_frame
+		var view := root.get_visible_rect()
+		for action: StringName in [&"launch", &"back"]:
+			var r: Rect2 = main.hud.menu.hit_rect(action)
+			check(r.size.x >= 48 and r.size.y >= 48, true, "map %s >= 48 dp on %s" % [action, screen])
+			check(Rect2(Vector2.ZERO, view.size).encloses(r), true, "map %s on screen %s" % [action, screen])
+		check(main.hud.menu.hit_rect(&"launch").intersects(main.hud.menu.hit_rect(&"back")), false, "Launch clear of Back on %s" % screen)
+	main.free()
+	# LOST: parked ship under the boss takes three clamp strikes.
+	main = await start_main()
+	main._debug_key(KEY_F3)
+	var guard := 0
+	while main.screen == Main.Screen.PLAYING and guard < 700:
+		main.advance_tick()
+		guard += 1
+	check(main.screen, Main.Screen.LOST, "parked boss-debug ship loses to clamp stripes")
+	tick_main(main, 48)
+	for screen in sizes:
+		root.size = screen
+		await process_frame
+		await process_frame
+		var view := root.get_visible_rect()
+		for action: StringName in [&"retry", &"map"]:
+			var r: Rect2 = main.hud.menu.hit_rect(action)
+			check(r.size.x >= 48 and r.size.y >= 48, true, "lost %s >= 48 dp on %s" % [action, screen])
+			check(Rect2(Vector2.ZERO, view.size).encloses(r), true, "lost %s on screen %s" % [action, screen])
+	main.free()
+	# CLEAR
+	main = await start_main()
+	main._debug_fighter = 0
+	main._debug_rank = 3
+	main._debug_key(KEY_F3)
+	run_scripted_stage(main)
+	tick_main(main, 420)
+	check(main.screen, Main.Screen.CLEAR, "reached CLEAR for its button layout")
+	for screen in sizes:
+		root.size = screen
+		await process_frame
+		await process_frame
+		var view := root.get_visible_rect()
+		for action: StringName in [&"replay", &"map"]:
+			var r: Rect2 = main.hud.menu.hit_rect(action)
+			check(r.size.x >= 48 and r.size.y >= 48, true, "clear %s >= 48 dp on %s" % [action, screen])
+			check(Rect2(Vector2.ZERO, view.size).encloses(r), true, "clear %s on screen %s" % [action, screen])
+	main.free()
+
+
+func test_back_notification_paths() -> void:
+	var main: Node = await start_main()
+	main._choose()
+	check(main.screen, Main.Screen.MAP, "on MAP")
+	main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(main.screen, Main.Screen.FIGHTER, "Back on MAP returns to FIGHTER")
+	main._choose()
+	main._launch()
+	tick_main(main, 30)
+	main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(main.screen, Main.Screen.LAUNCH, "Back on LAUNCH keeps the screen")
+	check(main.paused, true, "Back pauses LAUNCH")
+	main.free()
+	# LOST -> MAP via Back, even during the hold.
+	main = await start_main()
+	main._debug_key(KEY_F3)
+	var guard := 0
+	while main.screen == Main.Screen.PLAYING and guard < 700:
+		main.advance_tick()
+		guard += 1
+	check(main.screen, Main.Screen.LOST, "boss park loss")
+	main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(main.screen, Main.Screen.MAP, "Back on LOST goes to MAP")
+	main.free()
+	# VICTORY -> Back pauses; CLEAR -> Back goes to MAP.
+	main = await start_main()
+	main._debug_fighter = 0
+	main._debug_rank = 3
+	main._debug_key(KEY_F3)
+	run_scripted_stage(main)
+	check(main.screen, Main.Screen.VICTORY, "reached VICTORY")
+	tick_main(main, 50)
+	main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(main.paused, true, "Back pauses VICTORY")
+	check(main.state_ticks, 50, "victory timer frozen by Back pause")
+	tick_main(main, 20)
+	check(main.state_ticks, 50, "still frozen while paused")
+	var resume: Vector2 = main.hud.resume_rect().get_center()
+	touch(0, resume, true)
+	touch(0, resume, false)
+	check(main.paused, false, "resumed after Back pause")
+	tick_main(main, 370)
+	check(main.screen, Main.Screen.CLEAR, "victory finished after resume")
+	main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(main.screen, Main.Screen.MAP, "Back on CLEAR goes to MAP")
+	check(main.scrap_belt_revealed, true, "reveal kept after Back to MAP")
+	main.free()
+
+
+func test_two_enemy_shots_on_one_tick_cost_one_hull_point() -> void:
+	var stage := bare_stage()
+	stage.hover_ticks = 0
+	stage.spawns = [
+		{"tick": 0, "kind": &"sentry", "move": &"hover", "x": 180.0, "y": 460.0, "flashes": PackedInt32Array([10])},
+		{"tick": 0, "kind": &"sentry", "move": &"hover", "x": 180.0, "y": 460.0, "flashes": PackedInt32Array([10])},
+	]
+	var encounter := Encounter.new(stage, LATCH)
+	var hit_tick := -1
+	var hits := 0
+	for i in 70:
+		encounter.step(Vector2.ZERO)
+		for event in events_of(encounter.events, &"hull_hit"):
+			hit_tick = encounter.ticks
+			hits += 1
+	check(hits, 1, "two shots landing on one tick give one hull_hit event")
+	check(hit_tick, 58, "both shots arrive together at tick 58")
+	check(encounter.hull, 2, "only one hull point is lost")
+	check(encounter.enemy_shots.size(), 0, "both hitting shots are removed")

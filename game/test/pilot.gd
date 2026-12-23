@@ -61,13 +61,27 @@ static func choose_safe_x(intervals: Array, current_x: float, min_x: float, max_
 
 
 ## Drag for one approach tick. Returns zero unless a warning or live shot
-## (or, with avoid_cells, a falling cell) threatens the current lane.
-static func approach_drag(encounter: Encounter, avoid_cells: bool = true) -> Vector2:
+## threatens the current lane. chase_cells=true stands under a falling cell
+## whenever that column is safe, so the pilot can collect both upgrades.
+static func approach_drag(encounter: Encounter, avoid_cells: bool = true, chase_cells: bool = false) -> Vector2:
 	var y: float = encounter.ship.y
 	var intervals: Array = forbidden_intervals(encounter, y, avoid_cells)
-	var target_x: float = choose_safe_x(intervals, encounter.ship.x,
-		encounter.stage.flight_area.position.x, encounter.stage.flight_area.end.x)
+	var min_x: float = encounter.stage.flight_area.position.x
+	var max_x: float = encounter.stage.flight_area.end.x
+	if chase_cells:
+		for cell in encounter.cells:
+			if cell.position.y <= y + 10.0 and cell.position.x >= min_x and cell.position.x <= max_x:
+				if not _x_forbidden(cell.position.x, intervals):
+					return Vector2(cell.position.x - encounter.ship.x, 0.0)
+	var target_x: float = choose_safe_x(intervals, encounter.ship.x, min_x, max_x)
 	return Vector2(target_x - encounter.ship.x, 0.0)
+
+
+static func _x_forbidden(x: float, intervals: Array) -> bool:
+	for iv: Vector2 in intervals:
+		if x >= iv.x and x <= iv.y:
+			return true
+	return false
 
 
 ## A boss-only LaunchRail starting at CLAMPS on tick 1 with no approach.

@@ -1,5 +1,6 @@
 extends CanvasLayer
-## Shows the run and the pause state. Main reads the button positions from here.
+## Shows the run HUD and the pause overlay, and passes read-only Main state to
+## the menu layer. Main reads every button's touch rect from here.
 
 const MIN_TOUCH_DP := 48.0
 ## Deadbolt's clamps start this far down the arena. The HUD never covers them.
@@ -8,7 +9,10 @@ const STATUS_TOP := 14.0
 const STATUS_BOTTOM := 6.0
 
 var _min_touch := MIN_TOUCH_DP
+var _area := Rect2(0, 0, 360, 640)
+var _main: Node = null
 
+@onready var menu: Control = $Menu
 @onready var safe: Control = $Safe
 @onready var status: Control = $Safe/Status
 @onready var pips: Array[Node] = $Safe/Status/Row/Hull.get_children()
@@ -23,14 +27,41 @@ func _ready() -> void:
 	_fit_safe_area()
 
 
-func show_run(encounter: Encounter, paused: bool, resume_held: bool, active: bool = true) -> void:
-	for i in pips.size():
-		pips[i].get_node("Fill").visible = i < encounter.hull
-	gun_label.text = "GUN %d" % encounter.rank
-	pause_button.visible = active and not paused and encounter.outcome == Encounter.Outcome.RUNNING
+## Called every frame and after every state change in Main.
+func refresh(main: Node) -> void:
+	_main = main
+	var encounter: Encounter = main.encounter
+	var paused: bool = main.paused
+	var hud_active: bool = main.hud_active()
+	status.visible = hud_active and encounter != null
+	if encounter != null:
+		for i in pips.size():
+			pips[i].get_node("Fill").visible = i < encounter.hull
+		gun_label.text = "GUN %d" % encounter.rank
+	pause_button.visible = hud_active and not paused
 	shade.visible = paused
 	resume_button.visible = paused
-	resume_button.set_pressed_no_signal(resume_held)
+	resume_button.set_pressed_no_signal(paused and main._finger != main.NO_FINGER)
+	_sync_menu()
+
+
+func _sync_menu() -> void:
+	if _main == null:
+		return
+	menu.update({
+		"screen": _main.screen,
+		"fighter_index": _main.fighter_index,
+		"scrap_belt_revealed": _main.scrap_belt_revealed,
+		"state_ticks": _main.state_ticks,
+		"opening_mode": _main.opening_mode,
+		"visible_size": get_viewport().get_visible_rect().size,
+		"area": _area,
+		"min_touch": _min_touch,
+	})
+
+
+func button_at(at: Vector2) -> StringName:
+	return menu.button_at(at)
 
 
 func pause_rect() -> Rect2:
@@ -61,6 +92,7 @@ func _fit_safe_area() -> void:
 ## area when nothing fits there. Pause sits beside the clamps.
 func fit(area: Rect2, units_per_dp: float) -> void:
 	_min_touch = MIN_TOUCH_DP * units_per_dp
+	_area = area
 	safe.position = area.position.ceil()
 	safe.size = area.end.floor() - safe.position
 	var arena_top := floorf((get_viewport().get_visible_rect().size.y - Encounter.ARENA.y) / 2)
@@ -69,6 +101,7 @@ func fit(area: Rect2, units_per_dp: float) -> void:
 		status.position.y = minf(room, STATUS_TOP)
 	else:
 		status.position.y = safe.size.y - status.size.y - STATUS_BOTTOM
+	_sync_menu()
 
 
 ## The button, widened where needed to the smallest size a thumb can hit.
