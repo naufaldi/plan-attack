@@ -4,6 +4,35 @@ Build [Stage 1](break-orbit.md) through Deadbolt and stop. A player should choos
 
 Use the [product requirements](prd.md) and [technical requirements](trd.md) for the rules and wave schedule. [They win](prd.md#the-agreement) where this guide differs. The values below are examples, not measured results. Current starting values are in [one table](trd.md#starting-values), and the [implementation plan](implementation-plan.md) sets the build order and proof.
 
+## Play the prototype
+
+After the [project setup](../AGENTS.md#tools), run these commands from the repository root. Import once in a fresh checkout.
+
+```powershell
+tools\godot.cmd --headless --path game --import
+tools\godot.cmd --path game
+```
+
+Pick a fighter, press **Choose**, then **Launch**. Drag with one finger or the left mouse button on Windows. The gun fires automatically. A new touch starts a new drag without moving the ship. Use **Pause** and **Resume** to stop and continue.
+
+For a short debug session, run one of these instead of the second command.
+
+```powershell
+tools\godot.cmd --path game -- --opening --fighter=sweeper
+tools\godot.cmd --path game -- --boss --fighter=latch --rank=3
+```
+
+**F4** runs the 34-second opening. **F3** starts Deadbolt. **F1** switches the debug fighter, and **F2** cycles the boss rank. The opening always starts at rank 1. The debug console reports how many forward volleys hit Deadbolt with the Sweeper and how many landed both banks.
+
+To build the offline Android APK, create the output folder and export with the project wrapper.
+
+```powershell
+New-Item -ItemType Directory -Force build
+tools\godot.cmd --headless --path game --export-debug Android ../build/break-orbit-debug.apk
+```
+
+For T3 testing on this PC, check the shared emulator is free first. Run `powershell -NoProfile -File tools\emulator.ps1 -Panel` to boot the disposable read-only copy and install the APK. Open that running copy in the Device panel, launch Break Orbit there, and shut the copy down through the panel after the check.
+
 ## 1. Try the flight on paper
 
 Draw the rails on a phone-sized rectangle. Put a coin near the bottom for Latch, a skiff halfway up and two scouts near the edges. Draw a straight line up from the coin for the nose gun. Slide the coin under the skiff, remove the skiff and slide a paper cell down the rail. On contact, add two diagonal lines to the coin's firing pattern.

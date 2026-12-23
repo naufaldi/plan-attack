@@ -1,6 +1,6 @@
 # Break Orbit: technical requirements
 
-How the first playable works. It implements the [product requirements](prd.md) in the order set by the [implementation plan](implementation-plan.md). Only steps 1 and 2 have been built, and nothing has been measured.
+How the first playable works. It implements the [product requirements](prd.md) in the order set by the [implementation plan](implementation-plan.md). The playable prototype covers steps 1 through 6. Release performance on phones remains unmeasured.
 
 Both specs are [the agreement](prd.md#the-agreement). T1 to T19 are fixed, and so are values marked †. Values marked *tentative* are for playtests to tune. Changing anything fixed needs Naufaldi's agreement, plus a matching update to the spec and its issues.
 

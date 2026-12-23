@@ -1,6 +1,6 @@
 # Break Orbit: product requirements
 
-What the first playable must do for the person holding the phone. The [technical requirements](trd.md) say how it works, and the [implementation plan](implementation-plan.md) gives the build order. Only steps 1 and 2 have been built, and nothing has been playtested.
+What the first playable must do for the person holding the phone. The [technical requirements](trd.md) say how it works, and the [implementation plan](implementation-plan.md) gives the build order. The playable prototype covers steps 1 through 6. The five-player test is still pending.
 
 ## The agreement
 
