@@ -2,6 +2,8 @@ extends Control
 ## Draws the menu and result screens and keeps their touch rects. Text and
 ## chrome live here; the world behind them is drawn by arena_view.
 
+const LATCH_FIGHTER: Fighter = preload("res://fighters/latch.tres")
+const SWEEPER_FIGHTER: Fighter = preload("res://fighters/rail_sweeper.tres")
 const IVORY := Color("fff3c4")
 const INK := Color("0a111e")
 const PANEL := Color("0c1626")
@@ -235,17 +237,23 @@ func _draw_fighter(font: Font) -> void:
 			draw_line(frame.position + Vector2(2, 14), frame.position + Vector2(2, 40), c, 3.0)
 			draw_line(Vector2(frame.end.x - 40, frame.position.y + 2), Vector2(frame.end.x - 14, frame.position.y + 2), c, 3.0)
 			draw_line(Vector2(frame.end.x - 2, frame.position.y + 14), Vector2(frame.end.x - 2, frame.position.y + 40), c, 3.0)
-		var title: String = "LATCH" if i == 0 else "RAIL SWEEPER"
+		var fighter: Fighter = LATCH_FIGHTER if i == 0 else SWEEPER_FIGHTER
 		var name_rect := Rect2(card.position.x, card.position.y + 6.0, card.size.x, 34.0)
-		_label_in(font, title, name_rect, 19, IVORY if selected else DIM_TEXT)
+		_label_in(font, fighter.title, name_rect, 19, IVORY if selected else DIM_TEXT)
 		# Selected tag under the name.
 		if selected:
 			_label_in(font, "SELECTED", Rect2(card.position.x, card.position.y + 32.0, card.size.x, 14.0), 10, AMBER)
-		# One line from R37, split at the sentence break for the narrow card.
-		var lines: Array = ["ONE HEAVY SHOT.", "LINE IT UP."] if i == 0 else ["TWO LIGHT SHOTS.", "LAND BOTH."]
+		# R37 line comes from the Fighter resource; split at its sentence break
+		# for the narrow card so the preview can never disagree with the fight.
+		var lines: Array[String] = []
+		var cut: int = fighter.line.find(". ")
+		if cut >= 0:
+			lines = [fighter.line.substr(0, cut + 1), fighter.line.substr(cut + 2)]
+		else:
+			lines = [fighter.line]
 		var line_y: float = card.end.y - 76.0
 		for line_i in lines.size():
-			_label_in(font, String(lines[line_i]), Rect2(card.position.x + 4.0, line_y + float(line_i) * 24.0, card.size.x - 8.0, 20.0),
+			_label_in(font, lines[line_i], Rect2(card.position.x + 4.0, line_y + float(line_i) * 24.0, card.size.x - 8.0, 20.0),
 				13, IVORY if selected else Color("c6d0de"))
 	_draw_button(font, &"choose", "CHOOSE", true)
 
