@@ -1,0 +1,100 @@
+extends Node
+## Placeholder synthesized tones for Encounter events. No audio files and no
+## music yet: step 10 replaces these. Sounds never feed back into the rules.
+
+const MIX_RATE := 22050
+const VOICES := 8
+
+var _streams: Dictionary = {}
+var _players: Array[AudioStreamPlayer] = []
+var _next_voice: int = 0
+
+
+func _ready() -> void:
+	for i in VOICES:
+		var player := AudioStreamPlayer.new()
+		player.max_polyphony = 1
+		add_child(player)
+		_players.append(player)
+	_build_stream(&"shot1", [[520.0, 0.06, 0.20]])
+	_build_stream(&"shot2", [[660.0, 0.06, 0.20], [880.0, 0.04, 0.12]])
+	_build_stream(&"shot3", [[820.0, 0.06, 0.20], [1120.0, 0.05, 0.14]])
+	_build_stream(&"hit", [[1250.0, 0.035, 0.16]])
+	_build_stream(&"break", [[220.0, 0.16, 0.24], [110.0, 0.14, 0.18]])
+	_build_stream(&"warn", [[920.0, 0.10, 0.20], [700.0, 0.10, 0.20]])
+	_build_stream(&"warn_low", [[360.0, 0.14, 0.24], [300.0, 0.10, 0.18]])
+	_build_stream(&"cell", [[660.0, 0.12, 0.20], [990.0, 0.14, 0.20]])
+	_build_stream(&"hull", [[150.0, 0.24, 0.28], [95.0, 0.20, 0.22]])
+	_build_stream(&"clamp_break", [[170.0, 0.28, 0.28], [85.0, 0.24, 0.24]])
+	_build_stream(&"drive_open", [[420.0, 0.18, 0.20], [760.0, 0.16, 0.20]])
+	_build_stream(&"clear", [[523.0, 0.16, 0.2], [659.0, 0.16, 0.2], [784.0, 0.18, 0.2], [1047.0, 0.30, 0.22]])
+	_build_stream(&"loss", [[320.0, 0.22, 0.22], [180.0, 0.28, 0.22]])
+	_build_stream(&"button", [[740.0, 0.045, 0.16]])
+
+
+func _build_stream(id: StringName, notes: Array) -> void:
+	var samples := PackedByteArray()
+	for note: Array in notes:
+		var frequency: float = note[0]
+		var duration: float = note[1]
+		var amplitude: float = note[2]
+		var count: int = int(duration * MIX_RATE)
+		for i in count:
+			var t: float = float(i) / MIX_RATE
+			var fade: float = 1.0 - float(i) / float(count)
+			var wave: float = sin(TAU * frequency * t)
+			var value: int = int(clampf(wave * amplitude * fade, -1.0, 1.0) * 32767.0)
+			samples.append(value & 0xFF)
+			samples.append((value >> 8) & 0xFF)
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = MIX_RATE
+	stream.stereo = false
+	stream.data = samples
+	_streams[id] = stream
+
+
+func play(id: StringName) -> void:
+	if not _streams.has(id) or _players.is_empty():
+		return
+	var player := _players[_next_voice]
+	_next_voice = (_next_voice + 1) % _players.size()
+	player.stream = _streams[id]
+	player.play()
+
+
+## Rules events drive sound; the view never triggers audio on its own.
+func play_events(events: Array[Dictionary], shot_rank: int) -> void:
+	for event: Dictionary in events:
+		match event.get("type", &""):
+			&"volley_fired":
+				play(StringName("shot%d" % clampi(shot_rank, 1, 3)))
+			&"shot_hit":
+				play(&"hit")
+			&"enemy_destroyed":
+				play(&"break")
+			&"sentry_flash":
+				play(&"warn")
+			&"stripe_warning":
+				if bool(event.get("harmful", true)):
+					play(&"warn_low")
+			&"cell_collected":
+				play(&"cell")
+			&"hull_hit":
+				play(&"hull")
+			&"clamp_broken":
+				play(&"clamp_break")
+			&"drive_open":
+				play(&"drive_open")
+			&"drive_broken":
+				play(&"clear")
+			&"lost":
+				play(&"loss")
+			_:
+				pass
+
+
+## Pause stops every sound; nothing loops and nothing resumes mid-tone.
+func stop_all() -> void:
+	for player in _players:
+		player.stop()

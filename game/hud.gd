@@ -13,6 +13,7 @@ var _min_touch := MIN_TOUCH_DP
 @onready var status: Control = $Safe/Status
 @onready var pips: Array[Node] = $Safe/Status/Row/Hull.get_children()
 @onready var pause_button: Button = $Safe/Pause
+@onready var gun_label: Label = $Safe/Status/Row/Gun
 @onready var shade: ColorRect = $Shade
 @onready var resume_button: Button = $Safe/Resume
 
@@ -25,6 +26,7 @@ func _ready() -> void:
 func show_run(encounter: Encounter, paused: bool, resume_held: bool) -> void:
 	for i in pips.size():
 		pips[i].get_node("Fill").visible = i < encounter.hull
+	gun_label.text = "GUN %d" % encounter.rank
 	pause_button.visible = not paused and encounter.outcome == Encounter.Outcome.RUNNING
 	shade.visible = paused
 	resume_button.visible = paused

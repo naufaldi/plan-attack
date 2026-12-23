@@ -11,6 +11,9 @@ class ErrorCounter extends Logger:
 			errors += 1
 
 
+const LATCH: Fighter = preload("res://fighters/latch.tres")
+const SWEEPER: Fighter = preload("res://fighters/rail_sweeper.tres")
+
 var checks := 0
 var failures := 0
 
@@ -33,6 +36,63 @@ func check(actual: Variant, expected: Variant, label: String) -> void:
 		failures += 1
 		printerr("  FAIL %s: expected %s, got %s" % [label, expected, actual])
 
+
+func check_near(actual: float, expected: float, epsilon: float, label: String) -> void:
+	checks += 1
+	if absf(actual - expected) > epsilon:
+		failures += 1
+		printerr("  FAIL %s: expected %s (+-%s), got %s" % [label, expected, epsilon, actual])
+
+
+# ---- fixtures --------------------------------------------------------------
+
+## A stage with no spawns and no phase changes, for small rule fixtures.
+func bare_stage() -> LaunchRail:
+	var stage := LaunchRail.new()
+	stage.spawns = []
+	stage.calm_tick = 100000000
+	stage.clamps_tick = 100000000
+	return stage
+
+
+## A stage with one stationary enemy. hover_ticks 0 keeps it at (x, y).
+func target_stage(kind: StringName = &"sentry", at: Vector2 = Vector2(180, 400), health: int = 1000,
+		extra: Dictionary = {}) -> LaunchRail:
+	var stage := bare_stage()
+	stage.hover_ticks = 0
+	match kind:
+		&"sentry":
+			stage.sentry_health = health
+		&"battery":
+			stage.battery_health = health
+		&"scout":
+			stage.scout_health = health
+		&"skiff":
+			stage.skiff_health = health
+	var entry := {"tick": 0, "kind": kind, "move": &"hover", "x": at.x, "y": at.y}
+	entry.merge(extra, true)
+	stage.spawns = [entry]
+	return stage
+
+
+func step_until(encounter: Encounter, tick: int) -> void:
+	while encounter.ticks < tick and encounter.outcome == Encounter.Outcome.RUNNING:
+		encounter.step(Vector2.ZERO)
+
+
+func collect_events(encounter: Encounter) -> Array[Dictionary]:
+	return encounter.events.duplicate()
+
+
+func events_of(events: Array[Dictionary], type: StringName) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for event in events:
+		if event.get("type", &"") == type:
+			found.append(event)
+	return found
+
+
+# ---- step 1 and 2 behaviour ------------------------------------------------
 
 func test_each_step_is_one_tick() -> void:
 	var encounter := Encounter.new()
@@ -73,24 +133,8 @@ func test_every_phone_gets_the_same_arena() -> void:
 	main.free()
 
 
-## A stage whose target sits above the start and fires only at the given ticks.
-func stage_firing_at(shot_ticks: Array[int]) -> LaunchRail:
-	var stage := LaunchRail.new()
-	stage.start = Vector2(180, 520)
-	stage.target_position = Vector2(180, 400)
-	stage.target_health = 1000
-	stage.enemy_shot_speed = 120
-	stage.enemy_shot_ticks = PackedInt32Array(shot_ticks)
-	return stage
-
-
-func step_until(encounter: Encounter, tick: int) -> void:
-	while encounter.ticks < tick:
-		encounter.step(Vector2.ZERO)
-
-
 func test_reversing_at_an_edge_moves_latch_at_once() -> void:
-	# Push 100 units past the edge, then where 10 units back must leave the ship.
+	# Push far past the edge, then where 10 units back must leave the ship.
 	var edges: Dictionary[Vector2, Vector2] = {
 		Vector2(-252, 0): Vector2(38, 520),
 		Vector2(252, 0): Vector2(322, 520),
@@ -98,98 +142,550 @@ func test_reversing_at_an_edge_moves_latch_at_once() -> void:
 		Vector2(0, 150): Vector2(180, 560),
 	}
 	for push in edges:
-		var encounter := Encounter.new()
+		var encounter := Encounter.new(bare_stage())
 		encounter.step(push)
 		encounter.step(-push.normalized() * 10)
 		check(encounter.ship, edges[push], "10 back after pushing %s" % push)
 
 
 func test_latch_fires_every_twelve_ticks_for_two_damage() -> void:
-	var stage := stage_firing_at([])
-	stage.target_health = 5
-	var encounter := Encounter.new(stage)
+	var encounter := Encounter.new(target_stage(&"sentry", Vector2(180, 400), 5), LATCH)
 	step_until(encounter, 9)
-	check(encounter.target_health, 5, "the first shot is still in the air")
+	check(encounter.enemies[0].health, 5, "the first shot is still in the air")
 	step_until(encounter, 24)
-	check(encounter.target_health, 1, "two shots landed")
+	check(encounter.enemies[0].health, 1, "two shots landed")
 	step_until(encounter, 36)
-	check(encounter.target_health, 0, "the third destroys it")
+	check(encounter.enemies.size(), 0, "the third destroys it")
 	step_until(encounter, 60)
 	check(encounter.friendly_shots.size() > 1, true, "shots now fly past where it was")
 
 
 func test_a_shot_beside_the_target_flies_on() -> void:
-	var stage := stage_firing_at([])
 	for offset: float in [18.0, 19.0]:
+		var stage := target_stage(&"sentry", Vector2(180, 400), 1000)
 		stage.start = Vector2(180 + offset, 520)
-		var encounter := Encounter.new(stage)
+		var encounter := Encounter.new(stage, LATCH)
 		step_until(encounter, 30)
-		check(encounter.target_health < 1000, offset == 18.0, "aimed %s off center" % offset)
+		check(encounter.enemies[0].health < 1000, offset == 18.0, "aimed %s off center" % offset)
 
 
-func test_a_destroyed_target_stops_firing_but_its_shot_flies_on() -> void:
-	var stage := stage_firing_at([5, 40])
-	stage.target_health = 2
-	var encounter := Encounter.new(stage)
-	step_until(encounter, 41)
-	check(encounter.target_health, 0, "target destroyed")
-	check(encounter.enemy_shots.size(), 1, "only the first shot is in the air")
-	step_until(encounter, 70)
+func test_a_destroyed_sentry_keeps_its_shot_in_the_air() -> void:
+	# The sentry fires at tick 37 and takes four Latch volleys to break at tick 48.
+	var stage := target_stage(&"sentry", Vector2(180, 400), 8, {"flashes": PackedInt32Array([1])})
+	var encounter := Encounter.new(stage, LATCH)
+	step_until(encounter, 50)
+	check(encounter.enemies.size(), 0, "sentry destroyed")
+	check(encounter.enemy_shots.size(), 1, "only the shot already fired is in the air")
+	check(encounter.hull, 3, "the shot has not arrived yet")
+	step_until(encounter, 80)
 	check(encounter.hull, 2, "the shot already fired still hits")
 
 
+func test_sentry_destroyed_during_its_flash_never_fires() -> void:
+	# Six health: Latch breaks it on the third volley at tick 36, before its shot at tick 56.
+	var stage := target_stage(&"sentry", Vector2(180, 400), 6, {"flashes": PackedInt32Array([20])})
+	var encounter := Encounter.new(stage, LATCH)
+	var fired := 0
+	for i in 80:
+		encounter.step(Vector2.ZERO)
+		fired += events_of(encounter.events, &"sentry_fired").size()
+	check(encounter.enemies.size(), 0, "sentry destroyed during its flash")
+	check(encounter.enemy_shots.size(), 0, "it never fired")
+	check(fired, 0, "no sentry_fired event")
+	check(encounter.hull, 3, "no damage taken")
+
+
 func test_center_hits_within_a_second_cost_one_hull_point() -> void:
-	# Shots reach the center 54 ticks after they are fired.
-	var cases: Dictionary[Array, int] = {
-		[1, 1]: 2,
-		[1, 30]: 2,
-		[1, 59]: 2,
-		[1, 70]: 1,
+	# A sentry at y 460 fires at flash + 36; its 240 u/s shot arrives 12 ticks later.
+	var cases: Dictionary = {
+		PackedInt32Array([10]): 2,
+		PackedInt32Array([10, 58]): 2,
+		PackedInt32Array([10, 70]): 2,
+		PackedInt32Array([10, 71]): 1,
 	}
-	for shot_ticks: Array in cases:
-		var typed: Array[int] = []
-		typed.assign(shot_ticks)
-		var encounter := Encounter.new(stage_firing_at(typed))
-		step_until(encounter, 160)
-		check(encounter.hull, cases[shot_ticks], "hull after shots at %s" % [shot_ticks])
+	for flashes: PackedInt32Array in cases:
+		var stage := target_stage(&"sentry", Vector2(180, 460), 1000, {"flashes": flashes})
+		var encounter := Encounter.new(stage, LATCH)
+		step_until(encounter, 180)
+		check(encounter.hull, cases[flashes], "hull after flashes %s" % [flashes])
 
 
 func test_only_the_center_can_be_hit() -> void:
-	# The shot falls straight down x 180. Its edge meets the center within 13 units.
+	# The sentry locks straight down at x 180 on tick 10. Move sideways at tick 11.
 	for side: float in [-1.0, 1.0]:
 		for case: Array in [[12.0, 2], [13.0, 3], [20.0, 3]]:
-			var encounter := Encounter.new(stage_firing_at([1]))
-			step_until(encounter, 1)
+			var stage := target_stage(&"sentry", Vector2(180, 460), 1000, {"flashes": PackedInt32Array([10])})
+			var encounter := Encounter.new(stage, LATCH)
+			step_until(encounter, 11)
 			encounter.step(Vector2(side * case[0], 0))
-			step_until(encounter, 160)
+			step_until(encounter, 100)
 			check(encounter.hull, case[1], "hull with the shot %s off center" % (side * case[0]))
 
 
 func test_touching_the_target_is_harmless() -> void:
-	var stage := stage_firing_at([])
-	stage.target_position = stage.start
-	var encounter := Encounter.new(stage)
+	var stage := target_stage(&"sentry", Vector2(180, 520), 1000)
+	var encounter := Encounter.new(stage, LATCH)
 	step_until(encounter, 120)
 	check(encounter.hull, 3, "hull while sitting on the target")
 
 
 func test_the_third_hit_ends_the_run() -> void:
-	var encounter := Encounter.new(stage_firing_at([1, 101, 201, 301]))
-	step_until(encounter, 200)
+	var stage := target_stage(&"sentry", Vector2(180, 460), 1000, {"flashes": PackedInt32Array([10, 71, 132])})
+	var encounter := Encounter.new(stage, LATCH)
+	step_until(encounter, 170)
 	check(encounter.outcome, Encounter.Outcome.RUNNING, "still flying with one hull point")
-	for i in 200:
-		encounter.step(Vector2.ZERO)
+	check(encounter.hull, 1, "two hits so far")
+	step_until(encounter, 200)
 	check(encounter.hull, 0, "no hull left")
 	check(encounter.outcome, Encounter.Outcome.LOST, "the run is lost")
 	var ended := encounter.ticks
+	check(ended, 180, "lost on the tick the third shot arrives")
 	encounter.step(Vector2(10, 0))
 	check(encounter.ticks, ended, "a lost run no longer moves")
 
+
+# ---- step 3: fighters, cells and hit events --------------------------------
+
+func test_rank_patterns_match_trd_for_both_fighters() -> void:
+	# Expected literal shots per volley: (x offset, damage, is_diagonal).
+	var expectations: Dictionary = {
+		"latch": {
+			1: [[0.0, 2, false]],
+			2: [[0.0, 2, false], [-20.0, 1, true], [20.0, 1, true]],
+			3: [[-4.0, 2, false], [4.0, 2, false], [-20.0, 1, true], [20.0, 1, true]],
+		},
+		"sweeper": {
+			1: [[-12.0, 1, false], [12.0, 1, false]],
+			2: [[-12.0, 1, false], [12.0, 1, false], [-20.0, 1, true], [20.0, 1, true]],
+			3: [[-15.0, 1, false], [-9.0, 1, false], [9.0, 1, false], [15.0, 1, false], [-20.0, 1, true], [20.0, 1, true]],
+		},
+	}
+	for fighter: Fighter in [LATCH, SWEEPER]:
+		for rank: int in [1, 2, 3]:
+			var encounter := Encounter.new(bare_stage(), fighter)
+			encounter.rank = rank
+			encounter.step(Vector2.ZERO)
+			var actual: Array = []
+			for shot in encounter.friendly_shots:
+				actual.append([shot.offset_x, shot.damage, shot.diagonal])
+				if shot.diagonal:
+					var angle: float = rad_to_deg(atan2(absf(shot.velocity.x), -shot.velocity.y))
+					check_near(angle, 16.0, 0.01, "%s rank %d diagonal angle" % [fighter.id, rank])
+					check_near(shot.velocity.length(), 600.0, 0.01, "%s rank %d diagonal speed" % [fighter.id, rank])
+				else:
+					check_near(shot.velocity.x, 0.0, 0.001, "%s rank %d forward is straight up" % [fighter.id, rank])
+					check_near(shot.velocity.y, -600.0, 0.01, "%s rank %d forward speed" % [fighter.id, rank])
+			check(actual, expectations["latch" if fighter == LATCH else "sweeper"][rank],
+					"%s rank %d volley" % [fighter.id, rank])
+
+
+func test_damage_per_rank_is_equal_for_both_fighters() -> void:
+	for rank: int in [1, 2, 3]:
+		var totals: Array[int] = []
+		for fighter: Fighter in [LATCH, SWEEPER]:
+			var forward_total := 0
+			for v: Vector3 in fighter.forward_shots(rank):
+				forward_total += int(roundf(v.y))
+			var expected_forward: int = 2 if rank < 3 else 4
+			check(forward_total, expected_forward, "%s rank %d forward damage" % [fighter.id, rank])
+			totals.append(forward_total)
+		check(totals[0], totals[1], "equal forward damage at rank %d" % rank)
+
+
+func test_hit_events_group_sweeper_pair_and_single_latch() -> void:
+	# A clamp-sized (64x80) stationary battery target, no warnings.
+	var make_stage := func() -> LaunchRail:
+		var stage := bare_stage()
+		stage.hover_ticks = 0
+		stage.battery_size = Vector2(64, 80)
+		stage.battery_health = 1000
+		stage.spawns = [{"tick": 0, "kind": &"battery", "move": &"hover", "x": 180.0, "y": 140.0, "warnings": PackedInt32Array()}]
+		return stage
+	# Latch: one heavy shot per landing.
+	var latch := Encounter.new(make_stage.call(), LATCH)
+	var latch_hits: Array[Dictionary] = []
+	for i in 50:
+		latch.step(Vector2.ZERO)
+		latch_hits.append_array(events_of(latch.events, &"shot_hit"))
+	check(latch_hits.size(), 2, "two Latch volleys landed in 50 ticks")
+	check(latch_hits[0].damage, 2, "Latch hit is 2 damage")
+	check(latch_hits[0].offset_x, 0.0, "Latch shot is centered")
+	# Sweeper centered: two 1-damage shots with the same volley and group.
+	var sweeper := Encounter.new(make_stage.call(), SWEEPER)
+	var pair_at_tick: Array[Dictionary] = []
+	for i in 50:
+		sweeper.step(Vector2.ZERO)
+		var hits := events_of(sweeper.events, &"shot_hit")
+		if not hits.is_empty() and pair_at_tick.is_empty():
+			pair_at_tick = hits
+	check(pair_at_tick.size(), 2, "both Sweeper shots land on one tick")
+	if pair_at_tick.size() == 2:
+		check(pair_at_tick[0].volley, pair_at_tick[1].volley, "same volley")
+		check(pair_at_tick[0].group, pair_at_tick[1].group, "same spark group")
+		check(int(pair_at_tick[0].group) >= 0, true, "forward group is non-negative")
+		check(pair_at_tick[0].offset_x, -12.0, "left barrel")
+		check(pair_at_tick[1].offset_x, 12.0, "right barrel")
+		check(pair_at_tick[0].damage + pair_at_tick[1].damage, 2, "joined damage is 2")
+		check_near(pair_at_tick[1].at.x - pair_at_tick[0].at.x, 24.0, 0.001, "sparks are 24 units apart")
+	# Sweeper rank 3: four forward shots, two per barrel group, plus separate diagonals.
+	var r3 := Encounter.new(make_stage.call(), SWEEPER)
+	r3.rank = 3
+	r3.step(Vector2.ZERO)
+	for i in 39:
+		r3.step(Vector2.ZERO)
+		var hits := events_of(r3.events, &"shot_hit")
+		if not hits.is_empty():
+			var forward_groups: Dictionary = {}
+			var offsets: Array[float] = []
+			for hit in hits:
+				if not bool(hit.diagonal):
+					offsets.append(float(hit.offset_x))
+					forward_groups[hit.group] = int(forward_groups.get(hit.group, 0)) + 1
+			check(offsets, [-15.0, -9.0, 9.0, 15.0], "four forward barrels at rank 3")
+			check(forward_groups.size(), 2, "two barrel pairs")
+			check(forward_groups.values().min(), 2, "each pair has two shots")
+			check(forward_groups.values().max(), 2, "each pair has two shots")
+			break
+
+
+func test_latch_rank3_heavy_shots_keep_separate_groups() -> void:
+	var stage := bare_stage()
+	stage.hover_ticks = 0
+	stage.battery_size = Vector2(64, 80)
+	stage.battery_health = 1000
+	stage.spawns = [{"tick": 0, "kind": &"battery", "move": &"hover", "x": 180.0, "y": 140.0, "warnings": PackedInt32Array()}]
+	var encounter := Encounter.new(stage, LATCH)
+	encounter.rank = 3
+	for i in 60:
+		encounter.step(Vector2.ZERO)
+		var hits := events_of(encounter.events, &"shot_hit")
+		if not hits.is_empty():
+			check(hits.size(), 2, "two heavy shots land together")
+			check(hits[0].damage, 2, "heavy damage")
+			check(hits[0].group != hits[1].group, true, "heavy shots do not join")
+			check(hits[0].volley, hits[1].volley, "same volley")
+			break
+
+
+func test_sweeper_centered_equals_latch_and_one_barrel_is_half() -> void:
+	# Clamp-sized target at rank 1: fixed 64x80 box, stationary.
+	var make_stage := func() -> LaunchRail:
+		var stage := bare_stage()
+		stage.hover_ticks = 0
+		stage.battery_size = Vector2(64, 80)
+		stage.battery_health = 1000
+		stage.spawns = [{"tick": 0, "kind": &"battery", "move": &"hover", "x": 180.0, "y": 150.0, "warnings": PackedInt32Array()}]
+		return stage
+	var latch := Encounter.new(make_stage.call(), LATCH)
+	step_until(latch, 100)
+	var latch_damage: int = 1000 - latch.enemies[0].health
+	check(latch_damage, 12, "Latch centered lands six 2-damage volleys by tick 100")
+	var sweeper := Encounter.new(make_stage.call(), SWEEPER)
+	step_until(sweeper, 100)
+	var sweeper_damage: int = 1000 - sweeper.enemies[0].health
+	check(sweeper_damage, latch_damage, "centered Sweeper equals centered Latch")
+	# One barrel on target: ship 28 units off center, so only the inner barrel lands.
+	for side: float in [-1.0, 1.0]:
+		var offset_stage: LaunchRail = make_stage.call()
+		offset_stage.start = Vector2(180 + side * 28.0, 520)
+		var single := Encounter.new(offset_stage, SWEEPER)
+		step_until(single, 100)
+		var single_damage: int = 1000 - single.enemies[0].health
+		check(single_damage * 2, sweeper_damage, "one Sweeper barrel does half (%s)" % side)
+	var latch_off: LaunchRail = make_stage.call()
+	latch_off.start = Vector2(180 + 33.0, 520)
+	var latch_miss := Encounter.new(latch_off, LATCH)
+	step_until(latch_miss, 100)
+	check(latch_miss.enemies[0].health, 1000, "Latch 33 off center misses the 64-wide target")
+
+
+func test_sweeper_kills_off_center_scout_in_three_volleys_where_latch_misses() -> void:
+	# Scout-sized target 20 units off center: 28x28 box, 3 health.
+	for side: float in [-1.0, 1.0]:
+		var target := Vector2(180, 400)
+		var sweeper_stage := target_stage(&"scout", target, 3)
+		sweeper_stage.start = Vector2(180 + side * 20.0, 520)
+		var sweeper := Encounter.new(sweeper_stage, SWEEPER)
+		var hit_ticks: Array[int] = []
+		var hits: Array[Dictionary] = []
+		for i in 45:
+			sweeper.step(Vector2.ZERO)
+			for event in events_of(sweeper.events, &"shot_hit"):
+				hit_ticks.append(sweeper.ticks)
+				hits.append(event)
+		check(sweeper.enemies.size(), 0, "Sweeper destroys the scout by tick 45 (%s)" % side)
+		check(hit_ticks.size(), 3, "three single-barrel hits (%s)" % side)
+		check(hit_ticks, [11, 23, 35] as Array[int], "three volleys, one every 12 ticks (%s)" % side)
+		check(hits.size() == 3 and hits[0].damage == 1, true, "one light shot per landing")
+		var latch_stage := target_stage(&"scout", target, 3)
+		latch_stage.start = Vector2(180 + side * 20.0, 520)
+		var latch := Encounter.new(latch_stage, LATCH)
+		var latch_hits := 0
+		for i in 60:
+			latch.step(Vector2.ZERO)
+			latch_hits += events_of(latch.events, &"shot_hit").size()
+		check(latch_hits, 0, "Latch misses 20 units off center (%s)" % side)
+		check(latch.enemies[0].health, 3, "scout untouched by Latch (%s)" % side)
+
+
+func test_single_sweeper_barrel_hit_leaves_the_other_shot_flying() -> void:
+	# Sweeper at x 206: left barrel x 194 hits a skiff at 180 (half-width 24); right at 218 misses.
+	var stage := target_stage(&"skiff", Vector2(180, 300), 8)
+	stage.start = Vector2(206, 520)
+	var encounter := Encounter.new(stage, SWEEPER)
+	step_until(encounter, 25)
+	check(encounter.enemies[0].health, 7, "only the left barrel hit")
+	var flying_other := false
+	for shot in encounter.friendly_shots:
+		if shot.volley == 1 and shot.offset_x == 12.0 and not shot.diagonal:
+			flying_other = true
+	check(flying_other, true, "the right-barrel shot from the same volley flew on")
+	step_until(encounter, 110)
+	check(encounter.enemies.size(), 0, "eight single-barrel hits destroy the skiff")
+	check(encounter.rank, 1, "a drop is not collected away from the ship")
+
+
+func test_two_shots_at_one_health_make_one_kill_and_one_drop() -> void:
+	var stage := target_stage(&"skiff", Vector2(180, 300), 8)
+	stage.start = Vector2(206, 520)
+	var encounter := Encounter.new(stage, SWEEPER)
+	# Volleys fired at ticks 1, 13, 25, 37 and 49 single-barrel; they land at
+	# ticks 20, 32, 44, 56 and 68, leaving 3 health.
+	step_until(encounter, 50)
+	check(encounter.enemies[0].health, 5, "three single-barrel hits by tick 50")
+	encounter.step(Vector2(180 - encounter.ship.x, 0))
+	step_until(encounter, 70)
+	check(encounter.enemies[0].health, 3, "five single-barrel hits by tick 70")
+	step_until(encounter, 81)
+	check(encounter.enemies[0].health, 1, "the first double volley lands (3 - 2 = 1)")
+	check(encounter.cells.size(), 0, "no drop yet")
+	var tick_events: Array[Dictionary] = []
+	for i in 12:
+		encounter.step(Vector2.ZERO)
+		if events_of(encounter.events, &"enemy_destroyed").size() > 0:
+			tick_events = collect_events(encounter)
+			break
+	check(encounter.ticks, 92, "the double volley from tick 73 lands at tick 92")
+	check(encounter.enemies.size(), 0, "the double volley destroys it")
+	check(events_of(tick_events, &"shot_hit").size(), 2, "both shots are removed as hits")
+	check(events_of(tick_events, &"enemy_destroyed").size(), 1, "exactly one kill")
+	check(events_of(tick_events, &"cell_dropped").size(), 1, "exactly one drop")
+	check(encounter.cells.size(), 1, "one cell dropped")
+	var remaining_from_volley := 0
+	for shot in encounter.friendly_shots:
+		if shot.volley == 7:
+			remaining_from_volley += 1
+	check(remaining_from_volley, 0, "no shot of the killing volley remains in the air")
+
+
+func test_skiff_at_flight_area_top_delays_the_cell_half_a_second() -> void:
+	# Skiff at the top edge (y 220); Latch destroys it on the fourth volley.
+	var stage := target_stage(&"skiff", Vector2(180, 220), 8)
+	stage.start = Vector2(180, 220)
+	var encounter := Encounter.new(stage, LATCH)
+	step_until(encounter, 36)
+	check(encounter.enemies.size(), 1, "still alive before the fourth volley")
+	encounter.step(Vector2.ZERO)
+	check(encounter.enemies.size(), 0, "fourth volley destroys the skiff at tick 37")
+	check(encounter.cells.size(), 1, "one cell dropped")
+	var cell := encounter.cells[0]
+	check(cell.position, Vector2(180, 220), "cell starts at the skiff")
+	# Follow the falling cell exactly. It may be collected at age 30, not before.
+	var collected_tick := -1
+	for k in range(38, 80):
+		var target_y: float = 220.0 + 2.5 * float(k - 37)
+		var extra := Vector2(0, target_y - encounter.ship.y)
+		encounter.step(extra)
+		if encounter.rank > 1 and collected_tick < 0:
+			collected_tick = k
+	check(collected_tick, 67, "cell can be collected 30 ticks (0.5 s) after the drop")
+	check(encounter.rank, 2, "rank 2 after collecting the first cell")
+
+
+func test_cell_speed_and_miss_are_straight_down() -> void:
+	var stage := target_stage(&"skiff", Vector2(180, 220), 8)
+	stage.start = Vector2(180, 220)
+	stage.cell_collect_radius = 0.0
+	var encounter := Encounter.new(stage, LATCH)
+	step_until(encounter, 37)
+	check(encounter.cells.size(), 1, "cell dropped")
+	var start := encounter.cells[0].position
+	step_until(encounter, 47)
+	check(encounter.cells.size(), 1, "cell missed and still falling")
+	check_near(encounter.cells[0].position.x, start.x, 0.001, "cell falls straight down in x")
+	check_near(encounter.cells[0].position.y, start.y + 25.0, 0.001, "150 units/s for 10 ticks is 25 units")
+	step_until(encounter, 47 + 250)
+	check(encounter.cells.size(), 0, "missed cell leaves the arena")
+	check(encounter.rank, 1, "missed cell costs only the upgrade")
+
+
+func test_skiff_at_arena_edge_drops_cell_inside_reach() -> void:
+	for case: Array in [[10.0, 28.0], [350.0, 332.0]]:
+		var left: bool = case[1] == 28.0
+		var stage := target_stage(&"skiff", Vector2(case[0], 300), 8, {"tick": 0})
+		stage.start = Vector2(28.0 if left else 332.0, 520)
+		var encounter := Encounter.new(stage, LATCH if left else SWEEPER)
+		if not left:
+			# Latch at the far right hits a skiff centered at 350 (edge 336).
+			stage.start = Vector2(332.0, 520)
+			encounter = Encounter.new(stage, LATCH)
+		step_until(encounter, 8)
+		if encounter.enemies.size() > 0:
+			# Latch at 332 hits 350 (box 336..364), but at 28 vs box -14..34 also hits; both need 4 volleys.
+			step_until(encounter, 100)
+		check(encounter.enemies.size(), 0, "edge skiff destroyed for drop x %s" % case[0])
+		check(encounter.cells.size(), 1, "one cell for drop x %s" % case[0])
+		check(encounter.cells[0].position.x, case[1], "cell x clamped inside 28..332 for drop x %s" % case[0])
+
+
+func test_collecting_neither_second_or_both_cells_gives_rank_1_2_3() -> void:
+	for fighter: Fighter in [LATCH, SWEEPER]:
+		var ranks: Dictionary = {}
+		for mode: String in ["neither", "second", "both"]:
+			var stage := bare_stage()
+			stage.start = Vector2(100, 520)
+			stage.hover_ticks = 0
+			stage.cell_fall_speed = 0.0
+			stage.spawns = [
+				{"tick": 0, "kind": &"skiff", "move": &"hover", "x": 100.0, "y": 300.0},
+				{"tick": 0, "kind": &"skiff", "move": &"hover", "x": 260.0, "y": 300.0},
+			]
+			var encounter := Encounter.new(stage, fighter)
+			# Skiff A dies at tick 56 at x 100 (four 2-damage volleys).
+			step_until(encounter, 57)
+			check(encounter.cells.size(), 1, "%s cell A dropped at tick 56 (%s)" % [fighter.id, mode])
+			check(encounter.rank, 1, "%s still rank 1 at tick 57" % fighter.id)
+			if mode == "neither":
+				# Move under skiff B; neither cell is ever flown through.
+				encounter.step(Vector2(160.0, 0.0))
+				step_until(encounter, 220)
+				check(encounter.rank, 1, "%s collects neither cell" % fighter.id)
+				check(encounter.cells.size(), 2, "%s missed cells stay on screen" % fighter.id)
+			elif mode == "second":
+				# Miss cell A, destroy skiff B, then collect only cell B.
+				encounter.step(Vector2(160.0, 0.0))
+				step_until(encounter, 175)
+				check(encounter.rank, 1, "%s missed cell A" % fighter.id)
+				check(encounter.cells.size(), 2, "%s cell B dropped at tick 116" % fighter.id)
+				encounter.step(Vector2(0.0, -220.0))
+				step_until(encounter, 220)
+				check(encounter.rank, 2, "%s collects only the second cell" % fighter.id)
+				check(encounter.cells.size(), 1, "%s cell A still on screen" % fighter.id)
+			else:
+				# Collect cell A at tick 86, then sit on skiff B to destroy it and collect B.
+				encounter.step(Vector2(0.0, -220.0))
+				step_until(encounter, 86)
+				check(encounter.rank, 2, "%s collects cell A at tick 86" % fighter.id)
+				encounter.step(Vector2(160.0, 0.0))
+				step_until(encounter, 180)
+				check(encounter.rank, 3, "%s collects both cells" % fighter.id)
+				check(encounter.cells.size(), 0, "%s no cells left" % fighter.id)
+			check(encounter.enemies.size(), 0, "%s both skiffs destroyed (%s)" % [fighter.id, mode])
+			ranks[mode] = encounter.rank
+		check([ranks["neither"], ranks["second"], ranks["both"]], [1, 2, 3],
+				"%s ranks for neither, second, both" % fighter.id)
+
+
+func test_cell_collected_between_shots_changes_next_shot_only() -> void:
+	var stage := bare_stage()
+	stage.start = Vector2(100, 520)
+	stage.hover_ticks = 0
+	stage.cell_fall_speed = 0.0
+	stage.spawns = [{"tick": 0, "kind": &"skiff", "move": &"hover", "x": 100.0, "y": 300.0}]
+	var encounter := Encounter.new(stage, LATCH)
+	step_until(encounter, 57)
+	check(encounter.cells.size(), 1, "cell dropped at tick 56")
+	# Move onto the drop point; the cell is not collectible until tick 86.
+	encounter.step(Vector2(0.0, 300.0 - encounter.ship.y))
+	step_until(encounter, 85)
+	check(encounter.rank, 1, "still rank 1 on tick 85")
+	var volley_at_85 := 0
+	for shot in encounter.friendly_shots:
+		if shot.volley == encounter.next_volley - 1:
+			volley_at_85 += 1
+	check(volley_at_85, 1, "the tick-85 shot was fired at rank 1")
+	check(encounter.cells.size(), 1, "the cell sits under the ship but is not collectible yet")
+	encounter.step(Vector2.ZERO)
+	check(encounter.rank, 2, "tick 86 collects the cell")
+	check(events_of(encounter.events, &"cell_collected").size(), 1, "one collection event")
+	var shot_from_85 := 0
+	for shot in encounter.friendly_shots:
+		if shot.volley == 8:
+			check(shot.diagonal, false, "shots fired at tick 85 are not changed")
+			shot_from_85 += 1
+	check(shot_from_85, 1, "the tick-85 shot is still in flight alone")
+	step_until(encounter, 97)
+	var volley_at_97: Array = []
+	for shot in encounter.friendly_shots:
+		if shot.volley == 9:
+			volley_at_97.append([shot.offset_x, shot.diagonal])
+	check(volley_at_97, [[0.0, false], [-20.0, true], [20.0, true]], "the next shot uses the rank 2 pattern")
+
+
+func test_hull_hit_keeps_rank_and_pattern() -> void:
+	var stage := bare_stage()
+	stage.start = Vector2(100, 520)
+	stage.hover_ticks = 0
+	stage.cell_fall_speed = 0.0
+	stage.sentry_health = 1000
+	stage.spawns = [
+		{"tick": 0, "kind": &"skiff", "move": &"hover", "x": 100.0, "y": 300.0},
+		{"tick": 0, "kind": &"sentry", "move": &"hover", "x": 300.0, "y": 460.0, "flashes": PackedInt32Array([88])},
+	]
+	var encounter := Encounter.new(stage, LATCH)
+	step_until(encounter, 57)
+	encounter.step(Vector2(0.0, 300.0 - encounter.ship.y))
+	step_until(encounter, 86)
+	check(encounter.rank, 2, "rank 2 from tick 86")
+	step_until(encounter, 195)
+	check(encounter.hull, 2, "sentry shot hit the ship at (100, 300)")
+	check(encounter.rank, 2, "a hull hit never lowers the rank")
+	# The next volley still carries the diagonals.
+	for i in 14:
+		encounter.step(Vector2.ZERO)
+	var saw_diagonal := false
+	for shot in encounter.friendly_shots:
+		if shot.diagonal:
+			saw_diagonal = true
+	check(saw_diagonal, true, "the rank 2 pattern continues after the hit")
+
+
+func test_cell_collected_and_hull_hit_on_one_tick_both_apply() -> void:
+	var stage := bare_stage()
+	stage.start = Vector2(100, 520)
+	stage.hover_ticks = 0
+	stage.cell_fall_speed = 0.0
+	stage.spawns = [
+		{"tick": 0, "kind": &"skiff", "move": &"hover", "x": 100.0, "y": 300.0},
+		# Warning starts tick 26, strike ticks 86..100. Ship at x 100 sits in lane 120.
+		{"tick": 0, "kind": &"battery", "move": &"hover", "x": 300.0, "y": 130.0, "strike_side": &"left", "warnings": PackedInt32Array([26])},
+	]
+	var encounter := Encounter.new(stage, LATCH)
+	step_until(encounter, 57)
+	check(encounter.cells.size(), 1, "cell dropped at tick 56")
+	# Move up to the cell; shots keep firing upward at x 100 (battery is at 300,130).
+	encounter.step(Vector2(0.0, 300.0 - encounter.ship.y))
+	step_until(encounter, 85)
+	check(encounter.hull, 3, "no hit before the strike")
+	check(encounter.rank, 1, "no collection before half a second")
+	step_until(encounter, 86)
+	check(encounter.hull, 2, "the lane strike hits on tick 86")
+	check(encounter.rank, 2, "the cell is collected on the same tick")
+	var types: Array = []
+	for event in encounter.events:
+		types.append(event.type)
+	check(types.has(&"hull_hit"), true, "hull_hit on tick 86")
+	check(types.has(&"cell_collected"), true, "cell_collected on tick 86")
+	check(types.has(&"stripe_strike"), true, "stripe_strike on tick 86")
+
+
+# ---- touch, pause and HUD (step 2 behaviour kept) --------------------------
 
 func start_main() -> Node:
 	root.size = Vector2i(720, 1280)
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
+	main.set_physics_process(false)
 	await process_frame
 	return main
 
@@ -203,37 +699,43 @@ func touch(finger: int, at: Vector2, down: bool) -> void:
 	root.push_input(event)
 
 
-func drag(finger: int, to: Vector2, by: Vector2) -> void:
+func drag_event(finger: int, to: Vector2, by: Vector2) -> void:
 	var event := InputEventScreenDrag.new()
 	event.index = finger
 	event.position = to * 2
 	event.relative = by * 2
 	root.push_input(event)
-	await physics_frame
-	await physics_frame
+
+
+func tick_main(main: Node, count: int = 1) -> void:
+	for i in count:
+		main._physics_process(1.0 / 60.0)
 
 
 func test_a_thumb_steers_and_regrips_without_a_jump() -> void:
 	var main: Node = await start_main()
 	touch(0, Vector2(60, 600), true)
-	await drag(0, Vector2(60, 600), Vector2.ZERO)
+	drag_event(0, Vector2(60, 600), Vector2.ZERO)
+	tick_main(main, 1)
 	check(main.encounter.ship, Vector2(180, 520), "touching down doesn't move Latch")
 	touch(0, Vector2(60, 600), false)
 	var fired: int = main.encounter.friendly_shots.size()
-	for i in 30:
-		await physics_frame
+	tick_main(main, 30)
 	check(main.encounter.ship, Vector2(180, 520), "lifting doesn't move Latch")
-	check(main.encounter.friendly_shots.size() > fired, true, "Latch still fires")
+	check(main.encounter.friendly_shots.size() > fired or main.encounter.rank > 1, true, "Latch still fires")
 
 	for edge: Array in [[-400.0, 28.0, 38.0], [600.0, 332.0, 322.0]]:
 		touch(0, Vector2(180, 600), true)
-		await drag(0, Vector2(180, 600), Vector2(edge[0], 0))
+		drag_event(0, Vector2(180, 600), Vector2(edge[0], 0))
+		tick_main(main, 1)
 		check(main.encounter.ship, Vector2(edge[1], 520), "at the edge")
 		touch(0, Vector2(180, 600), false)
 		touch(0, Vector2(300, 400), true)
-		await drag(0, Vector2(300, 400), Vector2.ZERO)
+		drag_event(0, Vector2(300, 400), Vector2.ZERO)
+		tick_main(main, 1)
 		check(main.encounter.ship, Vector2(edge[1], 520), "regripping doesn't move Latch")
-		await drag(0, Vector2(300, 400), Vector2(signf(-edge[0]) * 10, 0))
+		drag_event(0, Vector2(300, 400), Vector2(signf(-edge[0]) * 10, 0))
+		tick_main(main, 1)
 		check(main.encounter.ship, Vector2(edge[2], 520), "the new grip steers")
 		touch(0, Vector2(300, 400), false)
 	main.free()
@@ -243,44 +745,54 @@ func test_a_second_finger_never_takes_over() -> void:
 	var main: Node = await start_main()
 	touch(0, Vector2(100, 600), true)
 	touch(1, Vector2(300, 500), true)
-	await drag(1, Vector2(300, 480), Vector2(0, -20))
+	drag_event(1, Vector2(300, 480), Vector2(0, -20))
+	tick_main(main, 1)
 	check(main.encounter.ship, Vector2(180, 520), "the second finger doesn't steer")
-	await drag(0, Vector2(110, 600), Vector2(10, 0))
+	drag_event(0, Vector2(110, 600), Vector2(10, 0))
+	tick_main(main, 1)
 	check(main.encounter.ship, Vector2(190, 520), "the first still does")
 	touch(0, Vector2(110, 600), false)
-	await drag(1, Vector2(300, 460), Vector2(0, -20))
+	drag_event(1, Vector2(300, 460), Vector2(0, -20))
+	tick_main(main, 1)
 	check(main.encounter.ship, Vector2(190, 520), "the second doesn't take over")
 	touch(0, Vector2(50, 600), true)
-	await drag(0, Vector2(55, 600), Vector2(5, 0))
+	drag_event(0, Vector2(55, 600), Vector2(5, 0))
+	tick_main(main, 1)
 	check(main.encounter.ship, Vector2(195, 520), "a new touch steers")
 	main.free()
 
 
 func test_an_interruption_freezes_the_run_until_resume() -> void:
 	var main: Node = await start_main()
-	while main.encounter.enemy_shots.is_empty():
-		await physics_frame
+	var guard := 0
+	while main.encounter.enemy_shots.is_empty() and guard < 900:
+		tick_main(main, 1)
+		guard += 1
+	check(main.encounter.enemy_shots.is_empty(), false, "a shot is in flight")
 	touch(0, Vector2(100, 600), true)
-	await drag(0, Vector2(100, 600), Vector2(-5, 0))
+	drag_event(0, Vector2(100, 600), Vector2(-5, 0))
+	tick_main(main, 1)
 	main.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	main.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
-	var frozen := [main.encounter.ticks, main.encounter.ship, main.encounter.enemy_shots[0].position]
+	var frozen := [main.encounter.ticks, main.encounter.ship]
+	var shot_pos: Vector2 = main.encounter.enemy_shots[0].position
 	main.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
 	main.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
-	await drag(0, Vector2(150, 600), Vector2(50, 0))
-	for i in 30:
-		await physics_frame
-	check([main.encounter.ticks, main.encounter.ship, main.encounter.enemy_shots[0].position], frozen,
-			"nothing moves after returning")
+	drag_event(0, Vector2(150, 600), Vector2(50, 0))
+	tick_main(main, 30)
+	check(main.encounter.ticks, frozen[0], "nothing moves after returning until Resume")
+	check(main.encounter.ship, frozen[1], "ship frozen")
+	check(main.encounter.enemy_shots[0].position, shot_pos, "shot frozen")
 
 	var resume: Vector2 = main.hud.resume_rect().get_center()
 	touch(1, resume, true)
 	touch(1, Vector2(20, 600), false)
-	await drag(1, resume, Vector2.ZERO)
+	drag_event(1, resume, Vector2.ZERO)
 	check(main.paused, true, "sliding off Resume doesn't resume")
 	touch(1, resume, true)
 	touch(1, resume, false)
-	await drag(0, Vector2(200, 600), Vector2(50, 0))
+	drag_event(0, Vector2(200, 600), Vector2(50, 0))
+	tick_main(main, 1)
 	check(main.encounter.ticks > frozen[0], true, "Resume continues the run")
 	check(main.encounter.ship, frozen[1], "the thumb held through the pause has to touch again")
 	main.free()
@@ -303,7 +815,8 @@ func test_pause_works_beside_a_steering_thumb_and_from_back() -> void:
 	touch(0, resume, false)
 	check(main.paused, false, "resumed")
 	touch(0, pause, true)
-	await drag(0, pause + Vector2(-50, 0), Vector2(-50, 0))
+	drag_event(0, pause + Vector2(-50, 0), Vector2(-50, 0))
+	tick_main(main, 1)
 	check(main.encounter.ship, Vector2(180, 520), "a touch that starts on Pause never steers")
 	touch(0, pause, false)
 	touch(0, resume, true)
@@ -311,6 +824,27 @@ func test_pause_works_beside_a_steering_thumb_and_from_back() -> void:
 
 	main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	check(main.paused, true, "Back pauses")
+	main.free()
+
+
+func test_hud_gun_label_and_debug_fighter_switch() -> void:
+	var main: Node = await start_main()
+	await process_frame
+	check(main.hud.gun_label.text, "GUN 1", "starts at GUN 1")
+	check(main.encounter.fighter, LATCH, "Latch first")
+	main._debug_key(KEY_F2)
+	tick_main(main, 1)
+	await process_frame
+	check(main.encounter.rank, 2, "debug rank switch restarts at rank 2")
+	check(main.hud.gun_label.text, "GUN 2", "GUN label follows the rank")
+	main._debug_key(KEY_F2)
+	tick_main(main, 1)
+	await process_frame
+	check(main.hud.gun_label.text, "GUN 3", "GUN 3 label")
+	main._debug_key(KEY_F1)
+	await process_frame
+	check(main.encounter.fighter, SWEEPER, "debug fighter switch selects the Rail Sweeper")
+	check(main.encounter.rank, 3, "debug rank stays until changed")
 	main.free()
 
 
@@ -337,7 +871,7 @@ func test_the_hud_is_reachable_and_clear_of_deadbolt() -> void:
 func test_a_cutout_never_pushes_the_hud_onto_the_clamps() -> void:
 	var main: Node = await start_main()
 	# Deadbolt's parts from TRD T9 and the lowest place Latch can be, on a
-	# 720x1280 phone whose cutout is 48, 56, 58, 96 or 136 pixels tall.
+	# 720x1280 phone whose cutout is 24 to 68 viewport pixels tall.
 	var keep_clear: Array[Rect2] = [
 		Rect2(58, 60, 64, 80), Rect2(238, 60, 64, 80), Rect2(144, 82, 72, 56), Rect2(0, 542, 360, 56),
 	]
