@@ -129,7 +129,7 @@ static func stage_spawns() -> Array[Dictionary]:
 		{"tick": 5580, "kind": &"scout", "move": &"cross_left", "x": 20.0, "y": 0.0},
 		# W8 Everything (1:38; battery 1:40, 1:43.5, 1:47; sentry 1:41.5, 1:45.25)
 		{"tick": 5880, "kind": &"battery", "move": &"hover", "x": 120.0, "y": 130.0, "leave_tick": 6570, "strike_side": &"alternate", "warnings": PackedInt32Array([6000, 6210, 6420])},
-		{"tick": 5940, "kind": &"sentry", "move": &"hover", "x": 260.0, "y": 150.0, "leave_tick": 6540, "flashes": PackedInt32Array([6090, 6335])},
+		{"tick": 5940, "kind": &"sentry", "move": &"hover", "x": 260.0, "y": 150.0, "leave_tick": 6540, "flashes": PackedInt32Array([6090, 6315])},
 		{"tick": 5970, "kind": &"scout", "move": &"cross_left", "x": 20.0, "y": 0.0},
 		{"tick": 6060, "kind": &"scout", "move": &"cross_right", "x": 340.0, "y": 0.0},
 		{"tick": 6150, "kind": &"scout", "move": &"drop", "x": 180.0, "y": 0.0},
@@ -137,7 +137,3 @@ static func stage_spawns() -> Array[Dictionary]:
 		{"tick": 6300, "kind": &"scout", "move": &"cross_right", "x": 340.0, "y": 0.0},
 		{"tick": 6360, "kind": &"scout", "move": &"drop", "x": 200.0, "y": 0.0},
 	]
-
-
-static func opening_spawns() -> Array[Dictionary]:
-	return stage_spawns()

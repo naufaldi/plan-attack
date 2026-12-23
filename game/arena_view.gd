@@ -194,8 +194,8 @@ func _draw_gameplay() -> void:
 		if encounter.phase == Encounter.Phase.CALM and encounter.ticks < encounter.stage.calm_tick + 180:
 			coils_lit_from_y = -1000.0
 	_draw_scenery(ticks_total, rail_scroll, window_dim, true, coils_lit_from_y)
-	_draw_stripes()
 	_draw_ship_shadow(encounter.ship)
+	_draw_stripes()
 	_draw_boss()
 	if victory_mode:
 		_draw_victory_convoy(victory_v)
@@ -350,10 +350,6 @@ func _draw_stripe(stripe: Encounter.LaneStripe) -> void:
 		draw_rect(Rect2(right - 2.0, top, 2.0, height), Color(1.0, 1.0, 1.0, 0.55))
 
 
-func _draw_enemy_shots_and_walls_underlay() -> void:
-	pass
-
-
 func _draw_ship_shadow(at: Vector2) -> void:
 	var offset := Vector2(7.0, 10.0)
 	var points := PackedVector2Array()
@@ -386,8 +382,8 @@ func _draw_boss() -> void:
 		return
 	if phase != Encounter.Phase.CLAMPS and phase != Encounter.Phase.TILT and phase != Encounter.Phase.DRIVE:
 		return
-	var running: bool = encounter.outcome == Encounter.Outcome.RUNNING
-	if phase == Encounter.Phase.DRIVE and encounter.drive_step == Encounter.DriveStep.WARNING and running:
+	var defeated: bool = encounter.outcome == Encounter.Outcome.WON
+	if phase == Encounter.Phase.DRIVE and encounter.drive_step == Encounter.DriveStep.WARNING and not defeated:
 		_draw_gap_marker(encounter.drive_gap_center, stage.drive_position.y + stage.drive_size.y / 2.0 - 3.0, stage.drive_gap_width)
 	var tilt: float = 0.0
 	if phase == Encounter.Phase.TILT:
@@ -400,7 +396,6 @@ func _draw_boss() -> void:
 		angle = -0.10 * eased
 	elif encounter.broken_clamp == 1:
 		angle = 0.10 * eased
-	var y_shift: float = 10.0 * eased
 	var open_amount: float = 0.0
 	if phase == Encounter.Phase.DRIVE:
 		match encounter.drive_step:
@@ -410,15 +405,15 @@ func _draw_boss() -> void:
 				open_amount = 1.0
 			_:
 				open_amount = 0.0
-	if not running:
+	if defeated:
 		open_amount = 1.0
-	var pivot := Vector2(180.0, 140.0)
-	draw_set_transform(pivot + Vector2(0.0, y_shift), angle, Vector2.ONE)
+	var pivot := stage.drive_position
+	draw_set_transform(pivot, angle, Vector2.ONE)
 	var other_release: float = 0.0
-	if _victory_progress >= 0.0 and not running:
+	if _victory_progress >= 0.0 and defeated:
 		other_release = clampf(_victory_progress / 0.28, 0.0, 1.0)
 	_draw_deadbolt(-pivot, 0.0, phase != Encounter.Phase.CLAMPS, phase != Encounter.Phase.CLAMPS,
-		encounter.broken_clamp, open_amount, not running, other_release)
+		encounter.broken_clamp, open_amount, defeated, other_release)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -1311,17 +1306,16 @@ func _draw_launch_screen() -> void:
 
 func _draw_victory_convoy(v: float) -> void:
 	var travel: float = clampf((v - 0.04) / 0.72, 0.0, 1.0)
-	var ty: float = lerpf(-150.0, 720.0, travel)
+	var ty: float = lerpf(880.0, -220.0, travel)
 	var tx: float = 180.0
 	var w: float = 158.0
 	var h: float = 116.0
-	# Engine nozzles and mint exhaust above the transport.
-	for nx: float in [tx - 44.0, tx + 16.0]:
-		draw_rect(Rect2(nx, ty - h * 0.5 - 12.0, 28.0, 12.0), Color("2a3f5f"))
-	for i in 3:
-		var flick: float = 6.0 + 3.0 * sin(float(main.state_ticks) * 0.4 + float(i))
-		var nx2: float = tx - 30.0 + float(i) * 30.0
-		draw_line(Vector2(nx2, ty - h * 0.5 - 12.0), Vector2(nx2, ty - h * 0.5 - 18.0 - flick), Color(MINT.r, MINT.g, MINT.b, 0.6), 3.0)
+	# The convoy climbs from behind the pilot, exhaust trailing below.
+	for nx: float in [tx - 44.0, tx + 44.0]:
+		var base := Vector2(nx, ty + h * 0.5)
+		draw_rect(Rect2(base - Vector2(10, 0), Vector2(20, 12)), Color("2a3f5f"))
+		var flick: float = 3.0 * sin(float(main.state_ticks) * 0.4 + nx)
+		draw_line(base + Vector2(0, 12), base + Vector2(0, 23 + flick), MINT, 3.0)
 	_panel(Rect2(tx - w / 2.0, ty - h / 2.0, w, h), Color("1b2b44"), Color("4a6b98"), 16.0, 3)
 	draw_rect(Rect2(tx - w / 2.0 + 8.0, ty - h / 2.0 + 6.0, w - 16.0, 9.0), Color("2d4467"))
 	draw_rect(Rect2(tx - w / 2.0 + 8.0, ty + h / 2.0 - 14.0, w - 16.0, 9.0), Color("132036"))

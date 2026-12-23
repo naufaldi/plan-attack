@@ -924,6 +924,7 @@ func test_pressure_ceilings_and_warning_spacing_hold_when_nothing_is_destroyed()
 	var max_enemies := 0
 	var max_armed := 0
 	var warnings := 0
+	var sentry_ticks: Array[int] = []
 	var prev_attack_end := -1000
 	for i in 6600:
 		encounter.step(Vector2.ZERO)
@@ -951,6 +952,7 @@ func test_pressure_ceilings_and_warning_spacing_hold_when_nothing_is_destroyed()
 					entered_tick[event.enemy_id] = event.tick
 					entered_kind[event.enemy_id] = event.kind
 				&"sentry_flash":
+					sentry_ticks.append(encounter.ticks)
 					warnings += 1
 					check(encounter.ticks - int(entered_tick[event.enemy_id]) >= 150, true,
 						"sentry flashes >= 2.5 s after entry at tick %d" % encounter.ticks)
@@ -968,6 +970,7 @@ func test_pressure_ceilings_and_warning_spacing_hold_when_nothing_is_destroyed()
 	check(max_enemies, 6, "W6/W8 reach six enemies on screen")
 	check(max_armed, 2, "W6/W8 reach two armed enemies")
 	check(warnings, 19, "12 stripes + 7 sentry flashes in W1-W8")
+	check(sentry_ticks, [300, 720, 2430, 4950, 5190, 6090, 6315], "T9 sentry flash schedule, including 1:45.25")
 
 
 func test_lone_battery_warns_on_fighters_side_then_alternates() -> void:
@@ -2398,6 +2401,8 @@ func test_flow_choose_sweeper_both_cells_loss_retry_win_replay() -> void:
 	check(main.encounter.outcome, Encounter.Outcome.WON, "the retried Sweeper run wins")
 	check(main.encounter.fighter, SWEEPER, "still the Rail Sweeper")
 	check(main.encounter.rank, 3, "won with both upgrades")
+	check(main._boss_volleys, 66, "3 right, 40 left and 23 drive volleys counted once at rank 3")
+	check(main._paired_volleys, 66, "both forward banks landed in each centered volley")
 	check(main.encounter.friendly_shots.size() + main.encounter.enemy_shots.size() + main.encounter.stripes.size(), 0, "all shots removed on the win")
 	tick_main(main, 420)
 	check(main.screen, Main.Screen.CLEAR, "convoy sequence ends on CLEAR")
@@ -2411,6 +2416,7 @@ func test_flow_choose_sweeper_both_cells_loss_retry_win_replay() -> void:
 	check(main.screen, Main.Screen.PLAYING, "Replay starts W1 immediately")
 	var replayed: Encounter = main.encounter
 	check(replayed != retried, true, "Replay creates a new encounter")
+	check(main._boss_volleys + main._paired_volleys, 0, "Replay clears debug aim statistics")
 	check(replayed.fighter, SWEEPER, "Replay keeps the Rail Sweeper")
 	check_fresh_run(main, SWEEPER, "replay after clear")
 	check(main.scrap_belt_revealed, true, "reveal stays in memory after Replay")

@@ -20,6 +20,7 @@ window/handheld/orientation=1
 [input_devices]
 
 buffering/agile_event_flushing=true
+pointing/emulate_touch_from_mouse.windows=true
 
 [rendering]
 

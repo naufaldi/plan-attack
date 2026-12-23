@@ -27,7 +27,7 @@ var preview_ticks := 0
 var scroll_ticks := 0
 
 ## Debug-only state: opening practice and boss shortcut (T18, step 5).
-## Everything below is absent from release builds.
+## Shortcuts and diagnostic output are enabled only in debug builds.
 var opening_mode := false
 var _debug_fighter := 0
 var _debug_rank := 1
@@ -35,6 +35,8 @@ var _debug_start_opening := false
 var _debug_start_boss := false
 var _debug_at_boss := false
 var _opening_first_drag_logged := false
+var _boss_volleys := 0
+var _paired_volleys := 0
 
 ## The finger that steers. While paused, the finger holding Resume.
 var _finger := NO_FINGER
@@ -106,12 +108,8 @@ func _enter_map() -> void:
 
 
 func _choose() -> void:
-	if screen != Screen.FIGHTER:
-		return
-	screen = Screen.MAP
-	state_ticks = 0
-	_forget_touch()
-	_refresh_view()
+	if screen == Screen.FIGHTER:
+		_enter_map()
 
 
 func _select_fighter(index: int) -> void:
@@ -134,6 +132,8 @@ func _launch() -> void:
 func _start_run(fighter: Fighter, stage: LaunchRail, rank: int, from_launch: bool, keep_opening: bool) -> void:
 	opening_mode = keep_opening
 	_opening_first_drag_logged = false
+	_boss_volleys = 0
+	_paired_volleys = 0
 	encounter = Encounter.new(stage, fighter)
 	encounter.rank = rank
 	arena.encounter = encounter
@@ -191,10 +191,6 @@ func _replay() -> void:
 
 # ---- tick ------------------------------------------------------------------
 
-func _process(_delta: float) -> void:
-	_refresh_view()
-
-
 func _physics_process(_delta: float) -> void:
 	if _is_covered():
 		_pause()
@@ -250,10 +246,31 @@ func _advance_playing() -> void:
 
 
 func _consume_events() -> void:
-	if opening_mode and OS.is_debug_build():
-		_log_opening_events(encounter.events)
+	if OS.is_debug_build():
+		if opening_mode:
+			_log_opening_events(encounter.events)
+		if encounter.fighter == SWEEPER and encounter.phase >= Encounter.Phase.CLAMPS:
+			_count_sweeper_hits()
 	arena.consume(encounter.events, encounter)
-	sfx.play_events(encounter.events, encounter.rank)
+	sfx.play_events(encounter.events)
+
+
+## Forward shots of a volley reach a boss part together. Count the left and
+## right banks once each, including when rank 3 fires two shots per bank.
+func _count_sweeper_hits() -> void:
+	var banks: Dictionary[int, int] = {}
+	for event in encounter.events:
+		if event.type != &"shot_hit" or event.diagonal or event.target == &"enemy":
+			continue
+		var side := 1 if event.offset_x < 0.0 else 2
+		banks[event.volley] = int(banks.get(event.volley, 0)) | side
+	_boss_volleys += banks.size()
+	for mask in banks.values():
+		if mask == 3:
+			_paired_volleys += 1
+	if encounter.outcome != Encounter.Outcome.RUNNING:
+		print("[sweeper] tick=%d boss_volleys=%d both_banks=%d" % [
+			encounter.ticks, _boss_volleys, _paired_volleys])
 
 
 func _log_opening_events(events: Array[Dictionary]) -> void:

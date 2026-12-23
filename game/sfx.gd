@@ -64,11 +64,11 @@ func play(id: StringName) -> void:
 
 
 ## Rules events drive sound; the view never triggers audio on its own.
-func play_events(events: Array[Dictionary], shot_rank: int) -> void:
+func play_events(events: Array[Dictionary]) -> void:
 	for event: Dictionary in events:
 		match event.get("type", &""):
 			&"volley_fired":
-				play(StringName("shot%d" % clampi(shot_rank, 1, 3)))
+				play(StringName("shot%d" % event.rank))
 			&"shot_hit":
 				play(&"hit")
 			&"enemy_destroyed":
