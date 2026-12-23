@@ -3,11 +3,19 @@ extends RefCounted
 ## Draws only; never loads textures, generates images or changes game state.
 
 
-## Draws one frame of a sheet at 1:1, snapped to whole pixels, with the pivot
+## Keep each source pixel square while allowing a one-screen-pixel drag at 2x/3x.
+static func screen_snap(ci: CanvasItem, point: Vector2) -> Vector2:
+	if point == point.round():
+		return point
+	var scale := ci.get_viewport().get_final_transform().get_scale()
+	return (point * scale).round() / scale
+
+
+## Draws one frame of a sheet at 1:1, snapped to screen pixels, with the pivot
 ## matched to `at`.
 static func frame(ci: CanvasItem, tex: Texture2D, frame_size: Vector2i, col: int, row: int,
 		pivot: Vector2, at: Vector2, modulate: Color = Color.WHITE) -> void:
-	var dest := Vector2(roundf(at.x - pivot.x), roundf(at.y - pivot.y))
+	var dest := screen_snap(ci, at - pivot)
 	var fsize := Vector2(frame_size)
 	var src := Rect2(float(col * frame_size.x), float(row * frame_size.y), fsize.x, fsize.y)
 	ci.draw_texture_rect_region(tex, Rect2(dest, fsize), src, modulate)
@@ -16,7 +24,7 @@ static func frame(ci: CanvasItem, tex: Texture2D, frame_size: Vector2i, col: int
 ## Draws one frame clipped to `clip` by cropping both destination and source.
 static func frame_clipped(ci: CanvasItem, tex: Texture2D, frame_size: Vector2i, col: int, row: int,
 		pivot: Vector2, at: Vector2, clip: Rect2, modulate: Color = Color.WHITE) -> void:
-	var dest := Vector2(roundf(at.x - pivot.x), roundf(at.y - pivot.y))
+	var dest := screen_snap(ci, at - pivot)
 	var fsize := Vector2(frame_size)
 	var full := Rect2(dest, fsize)
 	var bounds := integer_rect(clip)
@@ -34,7 +42,7 @@ static func frame_clipped(ci: CanvasItem, tex: Texture2D, frame_size: Vector2i, 
 ## the listed receiving rectangles.
 static func shadow(ci: CanvasItem, tex: Texture2D, frame_size: Vector2i, col: int, row: int,
 		pivot: Vector2, at: Vector2, offset: Vector2, receivers: Array[Rect2], tint: Color) -> void:
-	var dest := Vector2(roundf(at.x - pivot.x + offset.x), roundf(at.y - pivot.y + offset.y))
+	var dest := screen_snap(ci, at - pivot + offset)
 	var fsize := Vector2(frame_size)
 	var full := Rect2(dest, fsize)
 	for rec: Rect2 in receivers:

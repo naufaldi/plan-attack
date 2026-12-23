@@ -52,6 +52,15 @@ const SHUTTER_PIVOT := Vector2(16.0, 28.0)
 const ARK_FRAME := Vector2i(240, 128)
 const ARK_PIVOT := Vector2(120.0, 70.0)
 const ORBITAL_FRAME := Vector2i(320, 280)
+const SCROLL_PER_TICK := 2.0 / 3.0
+const DRIVE_BREAK_TICKS := 30
+## Opaque spans of the tapered docked carrier in local art pixels, from
+## nose to tail. The hull narrows above the window bank and at the engines.
+const CARRIER_SPANS := [
+	Rect2(0, 12, 9, 51), Rect2(0, 63, 15, 41), Rect2(0, 104, 22, 16),
+	Rect2(0, 120, 30, 15), Rect2(0, 135, 36, 245), Rect2(0, 380, 28, 20),
+	Rect2(0, 400, 22, 22), Rect2(0, 422, 17, 37), Rect2(0, 459, 10, 18),
+]
 
 const SPACE := Color("040f20")
 const INK := Color("03070f")
@@ -86,10 +95,14 @@ var _has_prev_ship_x := false
 
 ## Whole-pixel rail/carrier rectangles currently on screen; shadows land only here.
 var _receivers: Array[Rect2] = []
+## Launch information for trails still in flight. Moving or upgrading the
+## fighter must not move a trail's starting point or change its sprite.
+var _launches: Dictionary[int, Dictionary] = {}
 
 
 func reset_effects() -> void:
 	effects.clear()
+	_launches.clear()
 	_bank_col = 2
 	_bank_target = 2
 	_bank_hold = 0
@@ -142,8 +155,6 @@ func consume(events: Array[Dictionary], encounter_now: Encounter) -> void:
 				effects.append({"kind": &"muzzle_enemy", "pos": event.at, "ttl": 5, "max_ttl": 5, "row": 6})
 			&"clamp_broken":
 				effects.append({"kind": &"clamp_break", "pos": event.at, "ttl": 24, "max_ttl": 24, "row": 3})
-			&"drive_broken":
-				effects.append({"kind": &"drive_break", "pos": event.at, "ttl": 30, "max_ttl": 30, "row": 4})
 			&"volley_fired":
 				_spawn_muzzles(event, encounter_now)
 			_:
@@ -187,6 +198,13 @@ func _track_bank(e: Encounter) -> void:
 func _spawn_muzzles(event: Dictionary, encounter_now: Encounter) -> void:
 	var rank: int = int(event.rank)
 	var shape: StringName = encounter_now.fighter.shape
+	var volley: int = event.volley
+	var shots := encounter_now.friendly_shots
+	var oldest: int = volley if shots.is_empty() else shots.front().volley
+	for id: int in _launches.keys():
+		if id < oldest:
+			_launches.erase(id)
+	_launches[volley] = {"rank": rank, "y": encounter_now.ship.y}
 	var forward_row: int = 4 if shape == &"latch" else 5
 	for v: Vector3 in encounter_now.fighter.forward_shots(rank):
 		effects.append({
@@ -279,8 +297,9 @@ func _draw_carriers(rail_scroll: float, window_dim: float, visible: Rect2) -> vo
 				if alpha > 0.01:
 					Art.frame_clipped(self, TEX_CARRIERS, Vector2i(56, 512), side, 1, Vector2.ZERO,
 						Vector2(carrier_x, float(cy)), visible, Color(1.0, 1.0, 1.0, alpha))
-				var hull_x := -4.0 if side == 0 else 327.0
-				_add_receiver(Rect2(hull_x, float(cy + 3), 37.0, 498.0), visible)
+				for span: Rect2 in CARRIER_SPANS:
+					var hull_x := carrier_x if side == 0 else carrier_x + 56.0 - span.size.x
+					_add_receiver(Rect2(Vector2(hull_x, cy + span.position.y), span.size), visible)
 			var ty: int = int(roundf(crane_base + float(n) * period))
 			if ty < int(visible.end.y) and ty + 288 > int(visible.position.y):
 				Art.frame_clipped(self, TEX_CRANE, Vector2i(96, 288), side, 0, Vector2.ZERO, Vector2(crane_x, float(ty)), visible)
@@ -294,17 +313,19 @@ func _draw_rail(rail_scroll: float, coils_lit_from_y: float, visible: Rect2) -> 
 		if ty >= int(visible.end.y):
 			break
 		if ty + 544 > int(visible.position.y):
-			Art.frame_clipped(self, TEX_RAIL, Vector2i(112, 544), 0, 0, Vector2.ZERO, Vector2(124.0, float(ty)), visible)
-			var lit_top: int = int(ceilf(coils_lit_from_y))
-			if lit_top < 5120 and ty + 544 > lit_top:
-				var lit_clip := Rect2(visible.position.x, maxf(visible.position.y, float(lit_top)), visible.size.x,
-					maxf(visible.end.y - maxf(visible.position.y, float(lit_top)), 0.0))
-				if lit_clip.size.y > 0.0:
-					Art.frame_clipped(self, TEX_RAIL, Vector2i(112, 544), 1, 0, Vector2.ZERO, Vector2(124.0, float(ty)), lit_clip)
+			var origin := Vector2(124.0, ty)
+			var tile := visible.intersection(Rect2(origin, Vector2(112, 544)))
+			var split := clampf(ceilf(coils_lit_from_y), tile.position.y, tile.end.y)
+			if split > tile.position.y:
+				var off_clip := Rect2(tile.position, Vector2(tile.size.x, split - tile.position.y))
+				Art.frame_clipped(self, TEX_RAIL, Vector2i(112, 544), 0, 0, Vector2.ZERO, origin, off_clip)
+			if split < tile.end.y:
+				var lit_clip := Rect2(tile.position.x, split, tile.size.x, tile.end.y - split)
+				Art.frame_clipped(self, TEX_RAIL, Vector2i(112, 544), 1, 0, Vector2.ZERO, origin, lit_clip)
 			_add_receiver(Rect2(124.0, float(ty), 26.0, 544.0), visible)
 			_add_receiver(Rect2(210.0, float(ty), 26.0, 544.0), visible)
 			for t in 4:
-				_add_receiver(Rect2(154.0, float(ty + 31 + 136 * t), 53.0, 19.0), visible)
+				_add_receiver(Rect2(150.0, float(ty + 31 + 136 * t), 60.0, 19.0), visible)
 		k += 1
 
 
@@ -314,7 +335,7 @@ func _add_receiver(rect: Rect2, visible: Rect2) -> void:
 		_receivers.append(clipped)
 
 
-func _draw_scenery(scroll_ticks: int, rail_scroll: float, window_dim: float, show_transports: bool, coils_lit_from_y: float) -> void:
+func _draw_scenery(rail_scroll: float, window_dim: float, show_transports: bool, coils_lit_from_y: float) -> void:
 	var visible := _visible_int()
 	_receivers.clear()
 	draw_rect(visible, SPACE)
@@ -328,9 +349,9 @@ func _draw_scenery(scroll_ticks: int, rail_scroll: float, window_dim: float, sho
 # ---- gameplay --------------------------------------------------------------
 
 func _draw_gameplay() -> void:
-	var ticks_total: int = int(main.scroll_ticks)
 	var phase: int = encounter.phase
-	var rail_scroll: float = float(ticks_total) * 0.6667
+	# Stop the same scroll clock at the blockade, regardless of menu time.
+	var rail_scroll := _course_scroll()
 	var coils_lit_from_y: float = -1000.0
 	var window_dim: float = 1.0
 	var victory_mode: bool = int(main.screen) == 4
@@ -339,30 +360,34 @@ func _draw_gameplay() -> void:
 	if victory_mode:
 		victory_v = clampf(float(main.state_ticks) / float(main.VICTORY_TICKS), 0.0, 1.0)
 		_victory_progress = victory_v
-		rail_scroll = float(encounter.stage.calm_tick) * 0.6667
 		coils_lit_from_y = lerpf(720.0, -80.0, clampf(victory_v / 0.65, 0.0, 1.0))
 		window_dim = 0.35
 	elif phase == Encounter.Phase.APPROACH:
 		elapsed = clampf(float(encounter.ticks) / maxf(float(encounter.stage.calm_tick), 1.0), 0.0, 1.0)
 		window_dim = lerpf(1.0, 0.42, elapsed)
 	else:
-		rail_scroll = float(encounter.stage.calm_tick) * 0.6667
 		coils_lit_from_y = 300.0
 		window_dim = 0.35
 		if encounter.phase == Encounter.Phase.CALM and encounter.ticks < encounter.stage.calm_tick + 180:
 			coils_lit_from_y = -1000.0
-	_draw_scenery(ticks_total, rail_scroll, window_dim, true, coils_lit_from_y)
+	_draw_scenery(rail_scroll, window_dim, true, coils_lit_from_y)
 	_draw_fighter_shadow()
-	_draw_deadbolt_shadow()
+	var boss := _deadbolt_state() if phase != Encounter.Phase.APPROACH else {}
+	if not boss.is_empty():
+		_draw_deadbolt_shadow(boss)
 	_draw_enemy_shadows()
 	_draw_stripes()
-	_draw_boss()
+	if not boss.is_empty():
+		_draw_boss(boss)
 	if victory_mode:
 		_draw_victory_convoy(victory_v)
 	_draw_enemies()
 	_draw_effects_layer(&"explosion")
 	_draw_effects_layer(&"clamp_break")
-	_draw_effects_layer(&"drive_break")
+	# The outcome clears combat effects. The first half-second of the rescue
+	# owns this burst, so it can finish even though Encounter no longer steps.
+	if victory_mode and main.state_ticks < DRIVE_BREAK_TICKS:
+		_draw_burst(4, DRIVE_BREAK_TICKS - int(main.state_ticks), DRIVE_BREAK_TICKS, encounter.stage.drive_position)
 	_draw_friendly_shots()
 	_draw_fighter()
 	_draw_cells()
@@ -373,6 +398,10 @@ func _draw_gameplay() -> void:
 	_draw_effects_layer(&"muzzle")
 	_draw_effects_layer(&"muzzle_enemy")
 	_draw_enemy_shots()
+
+
+func _course_scroll() -> float:
+	return (int(main.LAUNCH_TICKS) + mini(encounter.ticks, encounter.stage.calm_tick)) * SCROLL_PER_TICK
 
 
 # ---- fighter, engines and charge -------------------------------------------
@@ -415,7 +444,7 @@ func _draw_ship(at: Vector2, fighter: Fighter, gun_rank: int, immune: bool, lit:
 
 
 func _draw_fighter_shadow() -> void:
-	var immune: bool = encounter.immune_ticks > 0
+	var immune: bool = encounter.immune_ticks > 0 and encounter.outcome != Encounter.Outcome.WON
 	if immune:
 		Art.shadow(self, TEX_IMMUNE, FIGHTER_FRAME, _bank_col, _immune_row(encounter.fighter), FIGHTER_PIVOT,
 			encounter.ship, Vector2(8.0, 12.0), _receivers, SHADOW_TINT)
@@ -427,14 +456,14 @@ func _draw_fighter_shadow() -> void:
 
 func _draw_fighter() -> void:
 	var ship: Vector2 = encounter.ship
-	var immune: bool = encounter.immune_ticks > 0
+	var immune: bool = encounter.immune_ticks > 0 and encounter.outcome != Encounter.Outcome.WON
 	var fighter: Fighter = encounter.fighter
 	var ticks: int = encounter.ticks
+	if encounter.outcome == Encounter.Outcome.WON:
+		ticks += int(main.state_ticks)
+	_draw_ship(ship, fighter, encounter.rank, immune, true, _bank_col, ticks)
 	if immune:
-		Art.frame(self, TEX_IMMUNE, FIGHTER_FRAME, _bank_col, _immune_row(fighter), FIGHTER_PIVOT, ship)
 		return
-	_draw_engine_pair(ship, _bank_col, ticks)
-	Art.frame(self, TEX_FIGHTERS, FIGHTER_FRAME, _bank_col, _fighter_row(fighter, encounter.rank, true), FIGHTER_PIVOT, ship)
 	if encounter.rank >= 2 and encounter.outcome == Encounter.Outcome.RUNNING:
 		var charge_row: int = 0 if fighter.shape == &"latch" else 1
 		var charge_col: int = posmod(int(ticks / 3), 4)
@@ -587,13 +616,7 @@ func _deadbolt_state() -> Dictionary:
 	}
 
 
-func _draw_deadbolt_shadow() -> void:
-	if encounter == null:
-		return
-	var phase: int = encounter.phase
-	if phase != Encounter.Phase.CALM and phase != Encounter.Phase.CLAMPS and phase != Encounter.Phase.TILT and phase != Encounter.Phase.DRIVE:
-		return
-	var d := _deadbolt_state()
+func _draw_deadbolt_shadow(d: Dictionary) -> void:
 	var drive_pos: Vector2 = d.get("drive_pos", Vector2.ZERO)
 	var frame_col: int = int(d.get("frame_col", 2))
 	var drive_col: int = int(d.get("drive_col", 0))
@@ -613,20 +636,15 @@ func _draw_deadbolt_shadow() -> void:
 		Art.shadow(self, TEX_SHUTTERS, SHUTTER_FRAME, 1, 0, SHUTTER_PIVOT, drive_pos + Vector2(dx, 0.0), offset, _receivers, SHADOW_TINT)
 
 
-func _draw_boss() -> void:
-	if encounter == null:
-		return
+func _draw_boss(d: Dictionary) -> void:
 	var stage: LaunchRail = encounter.stage
 	var phase: int = encounter.phase
-	if phase != Encounter.Phase.CALM and phase != Encounter.Phase.CLAMPS and phase != Encounter.Phase.TILT and phase != Encounter.Phase.DRIVE:
-		return
 	var defeated: bool = encounter.outcome == Encounter.Outcome.WON
 	if phase == Encounter.Phase.DRIVE and not defeated:
 		if encounter.drive_step == Encounter.DriveStep.WARNING:
 			_draw_gap_marker(encounter.drive_gap_center, stage.drive_position.y + stage.drive_size.y / 2.0 - 3.0, stage.drive_gap_width)
 		elif encounter.drive_step == Encounter.DriveStep.WALL:
 			_draw_wall_gap_brackets(encounter.drive_gap_center, stage.drive_gap_width)
-	var d := _deadbolt_state()
 	var drive_pos: Vector2 = d.get("drive_pos", stage.drive_position)
 	var frame_col: int = int(d.get("frame_col", 2))
 	var drive_col: int = int(d.get("drive_col", 0))
@@ -640,7 +658,8 @@ func _draw_boss() -> void:
 		var row: int = int(entry.get("row", 0))
 		var col: int = int(entry.get("col", 0))
 		Art.frame(self, TEX_CLAMPS, CLAMP_FRAME, col, row, CLAMP_PIVOT, pos)
-		_draw_clamp_meter(pos, row)
+		if not is_phase2:
+			_draw_clamp_meter(pos, row)
 	Art.frame(self, TEX_DRIVE, DRIVE_FRAME, drive_col, 0, DRIVE_PIVOT, drive_pos)
 	if shutters:
 		var dx: float = 14.0 + 21.0 * open_amount
@@ -808,9 +827,18 @@ func _draw_dashed(from: Vector2, to: Vector2, color: Color, width: float, dash: 
 func _draw_friendly_shots() -> void:
 	var ticks: int = encounter.ticks
 	var shape: StringName = encounter.fighter.shape
-	var rank: int = encounter.rank
 	for shot in encounter.friendly_shots:
-		_draw_friendly_shot_sprite(shape, rank, shot.diagonal, shot.position, shot.velocity, shot.slot, ticks)
+		var launch: Dictionary = _launches.get(shot.volley, {})
+		var rank: int = launch.get("rank", encounter.rank)
+		var clip := Rect2()
+		if launch.has("y"):
+			var port_y: float = launch.y - (18.0 if shot.diagonal else 36.0)
+			var top := shot.position.y - ORDNANCE_PIVOT.y
+			if top >= port_y:
+				continue
+			if top + ORDNANCE_FRAME.y > port_y:
+				clip = Rect2(shot.position.x - ORDNANCE_PIVOT.x, top, ORDNANCE_FRAME.x, port_y - top)
+		_draw_friendly_shot_sprite(shape, rank, shot.diagonal, shot.position, shot.velocity, shot.slot, ticks, clip)
 
 
 func _draw_friendly_shot_sprite(shape: StringName, rank: int, diagonal: bool, at: Vector2,
@@ -897,7 +925,7 @@ func _draw_effect(kind: StringName, fx: Dictionary) -> void:
 			_draw_spark(int(fx.get("row", 4)), ttl, max_ttl, pos)
 		&"muzzle_enemy":
 			_draw_spark(int(fx.get("row", 6)), ttl, max_ttl, pos)
-		&"explosion", &"clamp_break", &"drive_break":
+		&"explosion", &"clamp_break":
 			_draw_burst(int(fx.get("row", 0)), ttl, max_ttl, pos)
 		_:
 			pass
@@ -911,10 +939,9 @@ func _draw_launch_screen() -> void:
 	var drop: float = p * p * (3.0 - 2.0 * p)
 	var leave: float = clampf((p - 0.35) / 0.65, 0.0, 1.0)
 	var leave_e: float = leave * leave * (3.0 - 2.0 * leave)
-	_draw_scenery(int(main.scroll_ticks), float(main.scroll_ticks) * 0.6667, 1.0, true, -1000.0)
+	_draw_scenery(float(main.state_ticks) * SCROLL_PER_TICK, 1.0, true, -1000.0)
 	var ark_center := Vector2(180.0, 86.0 - 250.0 * leave_e)
 	Art.frame(self, TEX_ARK, ARK_FRAME, 0, 0, ARK_PIVOT, ark_center)
-	var fighters: Array[Fighter] = [LATCH_FIGHTER, SWEEPER_FIGHTER]
 	var chosen: Fighter = encounter.fighter
 	var other: Fighter = SWEEPER_FIGHTER if chosen == LATCH_FIGHTER else LATCH_FIGHTER
 	var dock_other := ark_center + Vector2(-53.0, 90.0)
@@ -934,7 +961,6 @@ func _draw_victory_convoy(v: float) -> void:
 	Art.frame(self, TEX_OBJECTS, OBJECT_FRAME, col_left, 0, Vector2(20.0, 8.0), ark_center + Vector2(-90.0, 52.0))
 	Art.frame(self, TEX_OBJECTS, OBJECT_FRAME, col_right, 0, Vector2(20.0, 8.0), ark_center + Vector2(90.0, 52.0))
 	Art.frame(self, TEX_ARK, ARK_FRAME, 0, 0, ARK_PIVOT, ark_center)
-	var fighters: Array[Fighter] = [LATCH_FIGHTER, SWEEPER_FIGHTER]
 	var chosen: Fighter = encounter.fighter
 	var other: Fighter = SWEEPER_FIGHTER if chosen == LATCH_FIGHTER else LATCH_FIGHTER
 	_draw_ship(ark_center + Vector2(0.0, 90.0), other, 1, false, false, 2, ticks)
@@ -942,7 +968,7 @@ func _draw_victory_convoy(v: float) -> void:
 
 func _draw_clear_screen() -> void:
 	# Cleared Launch Rail: every coil lit, nothing blocking the way.
-	_draw_scenery(0, float(encounter.stage.calm_tick) * 0.6667, 0.35, false, -1000.0)
+	_draw_scenery(_course_scroll(), 0.35, false, -1000.0)
 
 
 # ---- fighter screen --------------------------------------------------------
@@ -950,7 +976,7 @@ func _draw_clear_screen() -> void:
 func _draw_fighter_screen() -> void:
 	var visible := _visible_int()
 	draw_rect(visible, SPACE)
-	_draw_stars(float(main.scroll_ticks) * 0.6667, visible)
+	_draw_stars(float(main.scroll_ticks) * SCROLL_PER_TICK, visible)
 	if main == null or main.hud == null:
 		return
 	var menu: Control = main.hud.menu
@@ -970,7 +996,7 @@ func _draw_fighter_screen() -> void:
 
 func _draw_fighter_preview(fighter: Fighter, clip: Rect2, selected: bool, pt: int) -> void:
 	var center_x: float = clip.get_center().x
-	var craft := Vector2(center_x, clip.end.y - 58.0)
+	var craft := Vector2(center_x, clip.end.y - 68.0)
 	var scout_y: float = craft.y - 120.0
 	var speed: float = 80.0 / 60.0
 	# The same crossing scout in each column: fully inside the preview card,
@@ -1037,7 +1063,7 @@ func _draw_fighter_preview(fighter: Fighter, clip: Rect2, selected: bool, pt: in
 func _draw_map_screen() -> void:
 	var visible := _visible_int()
 	draw_rect(visible, SPACE)
-	_draw_stars(float(main.scroll_ticks) * 0.6667, visible)
+	_draw_stars(float(main.scroll_ticks) * SCROLL_PER_TICK, visible)
 	if main == null or main.hud == null:
 		return
 	var menu: Control = main.hud.menu

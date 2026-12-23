@@ -3,8 +3,8 @@ extends CanvasLayer
 ## the menu layer. Main reads every button's touch rect from here.
 
 const MIN_TOUCH_DP := 48.0
-## Deadbolt's clamps start this far down the arena. The HUD never covers them.
-const CLAMP_TOP := 60.0
+## The raised clamp reaches y=38 after the crossbar tilts (100 - 18 - 44).
+const CLAMP_TOP := 38.0
 const STATUS_TOP := 0.0
 const STATUS_BOTTOM := 6.0
 const STATUS_HEIGHT := 28.0
@@ -110,12 +110,17 @@ func fit(area: Rect2, units_per_dp: float) -> void:
 	safe.position = area.position.ceil()
 	safe.size = area.end.floor() - safe.position
 	band.size = Vector2(safe.size.x, STATUS_HEIGHT)
+	gun_label.position.x = roundf(safe.size.x * 0.5 - 30.0)
+	stage_label.position.x = safe.size.x - 115.0
 	var arena_top := floorf((get_viewport().get_visible_rect().size.y - Encounter.ARENA.y) / 2.0)
 	var room := arena_top + CLAMP_TOP - safe.position.y - status.size.y
 	if room >= 0:
 		status.position.y = minf(room, STATUS_TOP)
 	else:
 		status.position.y = safe.size.y - status.size.y - STATUS_BOTTOM
+	# When the bar moves below the playfield, keep the two pause marks legible
+	# against the moving transport windows at the top right.
+	$Safe/Pause/Backdrop.visible = room < 0
 	_sync_menu()
 
 

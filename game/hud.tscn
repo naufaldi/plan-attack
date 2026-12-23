@@ -142,6 +142,14 @@ theme_override_styles/hover = SubResource("empty")
 theme_override_styles/pressed = SubResource("empty")
 theme_override_styles/normal = SubResource("empty")
 
+[node name="Backdrop" type="ColorRect" parent="Safe/Pause"]
+visible = false
+offset_left = 9.0
+offset_right = 39.0
+offset_bottom = 28.0
+mouse_filter = 2
+color = Color(0.0157, 0.0549, 0.1059, 1)
+
 [node name="Left" type="ColorRect" parent="Safe/Pause"]
 offset_left = 18.0
 offset_top = 8.0

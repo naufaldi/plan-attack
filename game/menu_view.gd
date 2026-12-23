@@ -123,7 +123,7 @@ func _layout_map() -> void:
 	var bottom: float = launch_y - 12.0
 	if bottom - top < 160.0:
 		bottom = top + 160.0
-	map_scope = Rect2(area.position.x, top, 360.0, bottom - top)
+	map_scope = Rect2(area.position.x, top, area.size.x, bottom - top)
 
 
 func scrap_tag_rect() -> Rect2:
