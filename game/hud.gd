@@ -5,24 +5,38 @@ extends CanvasLayer
 const MIN_TOUCH_DP := 48.0
 ## Deadbolt's clamps start this far down the arena. The HUD never covers them.
 const CLAMP_TOP := 60.0
-const STATUS_TOP := 14.0
+const STATUS_TOP := 0.0
 const STATUS_BOTTOM := 6.0
+const STATUS_HEIGHT := 28.0
+const HULL_TEX: Texture2D = preload("res://art/hull.png")
 
 var _min_touch := MIN_TOUCH_DP
 var _area := Rect2(0, 0, 360, 640)
 var _main: Node = null
+var _pip_full: AtlasTexture
+var _pip_empty: AtlasTexture
 
 @onready var menu: Control = $Menu
 @onready var safe: Control = $Safe
 @onready var status: Control = $Safe/Status
-@onready var pips: Array[Node] = $Safe/Status/Row/Hull.get_children()
+@onready var band: ColorRect = $Safe/Status/Band
+@onready var pips: Array[TextureRect] = [$Safe/Status/Pip1, $Safe/Status/Pip2, $Safe/Status/Pip3]
 @onready var pause_button: Button = $Safe/Pause
-@onready var gun_label: Label = $Safe/Status/Row/Gun
+@onready var gun_label: Label = $Safe/Status/Gun
+@onready var stage_label: Label = $Safe/Status/Stage
 @onready var shade: ColorRect = $Shade
 @onready var resume_button: Button = $Safe/Resume
 
 
 func _ready() -> void:
+	_pip_full = AtlasTexture.new()
+	_pip_full.atlas = HULL_TEX
+	_pip_full.region = Rect2(16, 0, 16, 10)
+	_pip_empty = AtlasTexture.new()
+	_pip_empty.atlas = HULL_TEX
+	_pip_empty.region = Rect2(0, 0, 16, 10)
+	for pip in pips:
+		pip.texture = _pip_full
 	get_viewport().size_changed.connect(_fit_safe_area)
 	_fit_safe_area()
 
@@ -36,7 +50,7 @@ func refresh(main: Node) -> void:
 	status.visible = hud_active and encounter != null
 	if encounter != null:
 		for i in pips.size():
-			pips[i].get_node("Fill").visible = i < encounter.hull
+			pips[i].texture = _pip_full if i < encounter.hull else _pip_empty
 		gun_label.text = "GUN %d" % encounter.rank
 	pause_button.visible = hud_active and not paused
 	shade.visible = paused
@@ -95,7 +109,8 @@ func fit(area: Rect2, units_per_dp: float) -> void:
 	_area = area
 	safe.position = area.position.ceil()
 	safe.size = area.end.floor() - safe.position
-	var arena_top := floorf((get_viewport().get_visible_rect().size.y - Encounter.ARENA.y) / 2)
+	band.size = Vector2(safe.size.x, STATUS_HEIGHT)
+	var arena_top := floorf((get_viewport().get_visible_rect().size.y - Encounter.ARENA.y) / 2.0)
 	var room := arena_top + CLAMP_TOP - safe.position.y - status.size.y
 	if room >= 0:
 		status.position.y = minf(room, STATUS_TOP)

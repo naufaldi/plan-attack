@@ -2,41 +2,31 @@
 
 [ext_resource type="Script" path="res://hud.gd" id="1"]
 [ext_resource type="Script" path="res://menu_view.gd" id="2"]
+[ext_resource type="FontFile" path="res://art/orbit_relay.ttf" id="3_font"]
 
-[sub_resource type="StyleBoxFlat" id="plate"]
-content_margin_left = 10.0
-content_margin_right = 10.0
-bg_color = Color(0.0196, 0.0314, 0.0549, 1)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
+[sub_resource type="StyleBoxEmpty" id="empty"]
 
-[sub_resource type="StyleBoxFlat" id="button"]
-bg_color = Color(0.0196, 0.0314, 0.0549, 1)
+[sub_resource type="StyleBoxFlat" id="resume"]
+bg_color = Color(1, 0.9333, 0.8157, 1)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(0.7255, 0.7765, 0.8471, 1)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
+border_color = Color(0.0118, 0.0275, 0.0588, 1)
+shadow_color = Color(0, 0, 0, 0.5)
+shadow_size = 1
+shadow_offset = Vector2(0, 4)
 
-[sub_resource type="StyleBoxFlat" id="resume"]
-bg_color = Color(1, 0.9529, 0.7686, 1)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-
-[sub_resource type="StyleBoxFlat" id="resume_held"]
-bg_color = Color(0.7882, 0.7412, 0.549, 1)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
+[sub_resource type="StyleBoxFlat" id="resume_pressed"]
+bg_color = Color(0.8784, 0.8118, 0.6824, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.0118, 0.0275, 0.0588, 1)
+shadow_color = Color(0, 0, 0, 0.5)
+shadow_size = 1
+shadow_offset = Vector2(0, 4)
 
 [node name="HUD" type="CanvasLayer"]
 script = ExtResource("1")
@@ -56,120 +46,117 @@ visible = false
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
-color = Color(0.02, 0.03, 0.055, 0.6)
+color = Color(0.016, 0.04, 0.08, 0.72)
 
 [node name="Safe" type="Control" parent="."]
 mouse_filter = 2
 
-[node name="Status" type="PanelContainer" parent="Safe"]
-offset_left = 16.0
-offset_top = 14.0
-offset_right = 16.0
-offset_bottom = 46.0
+[node name="Status" type="Control" parent="Safe"]
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 306.0
+offset_bottom = 28.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("plate")
 
-[node name="Row" type="HBoxContainer" parent="Safe/Status"]
+[node name="Band" type="ColorRect" parent="Safe/Status"]
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 360.0
+offset_bottom = 28.0
 mouse_filter = 2
-theme_override_constants/separation = 16
+color = Color(0.0157, 0.0549, 0.1059, 1)
 
-[node name="Hull" type="HBoxContainer" parent="Safe/Status/Row"]
+[node name="Hull" type="Label" parent="Safe/Status"]
+offset_left = 10.0
+offset_top = 0.0
+offset_right = 52.0
+offset_bottom = 28.0
 mouse_filter = 2
-theme_override_constants/separation = 4
+theme_override_colors/font_color = Color(1, 0.9333, 0.8157, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 14
+text = "HULL"
+vertical_alignment = 1
 
-[node name="Pip1" type="ReferenceRect" parent="Safe/Status/Row/Hull"]
-custom_minimum_size = Vector2(12, 16)
-size_flags_vertical = 4
+[node name="Pip1" type="TextureRect" parent="Safe/Status"]
+offset_left = 56.0
+offset_top = 9.0
+offset_right = 72.0
+offset_bottom = 19.0
 mouse_filter = 2
-border_color = Color(0.7255, 0.7765, 0.8471, 1)
-border_width = 2.0
-editor_only = false
 
-[node name="Fill" type="ColorRect" parent="Safe/Status/Row/Hull/Pip1"]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
+[node name="Pip2" type="TextureRect" parent="Safe/Status"]
+offset_left = 74.0
+offset_top = 9.0
+offset_right = 90.0
+offset_bottom = 19.0
 mouse_filter = 2
-color = Color(1, 0.9529, 0.7686, 1)
 
-[node name="Pip2" type="ReferenceRect" parent="Safe/Status/Row/Hull"]
-custom_minimum_size = Vector2(12, 16)
-size_flags_vertical = 4
+[node name="Pip3" type="TextureRect" parent="Safe/Status"]
+offset_left = 92.0
+offset_top = 9.0
+offset_right = 108.0
+offset_bottom = 19.0
 mouse_filter = 2
-border_color = Color(0.7255, 0.7765, 0.8471, 1)
-border_width = 2.0
-editor_only = false
 
-[node name="Fill" type="ColorRect" parent="Safe/Status/Row/Hull/Pip2"]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
+[node name="Gun" type="Label" parent="Safe/Status"]
+offset_left = 150.0
+offset_top = 0.0
+offset_right = 238.0
+offset_bottom = 28.0
 mouse_filter = 2
-color = Color(1, 0.9529, 0.7686, 1)
-
-[node name="Pip3" type="ReferenceRect" parent="Safe/Status/Row/Hull"]
-custom_minimum_size = Vector2(12, 16)
-size_flags_vertical = 4
-mouse_filter = 2
-border_color = Color(0.7255, 0.7765, 0.8471, 1)
-border_width = 2.0
-editor_only = false
-
-[node name="Fill" type="ColorRect" parent="Safe/Status/Row/Hull/Pip3"]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2
-color = Color(1, 0.9529, 0.7686, 1)
-
-[node name="Gun" type="Label" parent="Safe/Status/Row"]
-theme_override_colors/font_color = Color(1, 0.9529, 0.7686, 1)
-theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(1, 0.9333, 0.8157, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 14
 text = "GUN 1"
+vertical_alignment = 1
 
-[node name="Stage" type="Label" parent="Safe/Status/Row"]
-theme_override_colors/font_color = Color(1, 0.9529, 0.7686, 1)
-theme_override_font_sizes/font_size = 16
+[node name="Stage" type="Label" parent="Safe/Status"]
+offset_left = 245.0
+offset_top = 0.0
+offset_right = 316.0
+offset_bottom = 28.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.9333, 0.8157, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 14
 text = "STAGE 1"
+vertical_alignment = 1
 
 [node name="Pause" type="Button" parent="Safe"]
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -58.0
-offset_top = 6.0
-offset_right = -10.0
-offset_bottom = 54.0
+offset_left = -42.0
+offset_top = 0.0
+offset_right = -2.0
+offset_bottom = 48.0
 focus_mode = 0
 mouse_filter = 2
-theme_override_styles/normal = SubResource("button")
+theme_override_styles/focus = SubResource("empty")
+theme_override_styles/disabled = SubResource("empty")
+theme_override_styles/hover = SubResource("empty")
+theme_override_styles/pressed = SubResource("empty")
+theme_override_styles/normal = SubResource("empty")
 
 [node name="Left" type="ColorRect" parent="Safe/Pause"]
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -8.0
-offset_top = -9.0
-offset_right = -3.0
-offset_bottom = 9.0
+offset_left = 18.0
+offset_top = 8.0
+offset_right = 22.0
+offset_bottom = 20.0
 mouse_filter = 2
-color = Color(1, 0.9529, 0.7686, 1)
+color = Color(1, 0.9333, 0.8157, 1)
 
 [node name="Right" type="ColorRect" parent="Safe/Pause"]
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = 3.0
-offset_top = -9.0
-offset_right = 8.0
-offset_bottom = 9.0
+offset_left = 26.0
+offset_top = 8.0
+offset_right = 30.0
+offset_bottom = 20.0
 mouse_filter = 2
-color = Color(1, 0.9529, 0.7686, 1)
+color = Color(1, 0.9333, 0.8157, 1)
 
 [node name="Resume" type="Button" parent="Safe"]
 visible = false
@@ -184,10 +171,32 @@ offset_right = 80.0
 offset_bottom = 28.0
 focus_mode = 0
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.0196, 0.0314, 0.0549, 1)
-theme_override_colors/font_pressed_color = Color(0.0196, 0.0314, 0.0549, 1)
+theme_override_colors/font_color = Color(0.0118, 0.0275, 0.0588, 1)
+theme_override_colors/font_pressed_color = Color(0.0118, 0.0275, 0.0588, 1)
+theme_override_colors/font_hover_color = Color(0.0118, 0.0275, 0.0588, 1)
+theme_override_colors/font_focus_color = Color(0.0118, 0.0275, 0.0588, 1)
+theme_override_fonts/font = ExtResource("3_font")
 theme_override_font_sizes/font_size = 20
+theme_override_styles/focus = SubResource("resume")
+theme_override_styles/disabled = SubResource("resume")
+theme_override_styles/hover = SubResource("resume")
+theme_override_styles/pressed = SubResource("resume_pressed")
 theme_override_styles/normal = SubResource("resume")
-theme_override_styles/pressed = SubResource("resume_held")
 toggle_mode = true
 text = "RESUME"
+
+[node name="AccentL" type="ColorRect" parent="Safe/Resume"]
+offset_left = 8.0
+offset_top = 49.0
+offset_right = 20.0
+offset_bottom = 51.0
+mouse_filter = 2
+color = Color(0.9647, 0.6627, 0.2196, 1)
+
+[node name="AccentR" type="ColorRect" parent="Safe/Resume"]
+offset_left = 140.0
+offset_top = 49.0
+offset_right = 152.0
+offset_bottom = 51.0
+mouse_filter = 2
+color = Color(0.9647, 0.6627, 0.2196, 1)
