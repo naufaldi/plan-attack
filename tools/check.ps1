@@ -46,10 +46,11 @@ func _initialize() -> void:
     Check ((Get-Content "$templates\version.txt" -ErrorAction SilentlyContinue) -eq '4.8.stable' -and (Test-Path "$templates\android_debug.apk")) "Godot's Android templates are 4.8 stable"
     Check ((Get-Content (Join-Path $tools 'java\release')) -contains 'JAVA_VERSION="17.0.21.1"') "Java is 17.0.21.1"
     if (Test-Path (Join-Path $tools 'android')) {
-        $adb = & "$PSScriptRoot\adb.cmd" version
-        Check ($LASTEXITCODE -eq 0 -and "$adb" -like "*Installed as $tools\*") "adb runs from .tools"
+        $env:JAVA_HOME = Join-Path $tools 'java'
+        $signer = & (Join-Path $tools 'android\build-tools\36.1.0\apksigner.bat') --version
+        Check ($LASTEXITCODE -eq 0) "APKs can be signed (apksigner $signer)"
     }
-    else { Write-Host 'skip  Android SDK is not installed. Naufaldi can run tools\setup-android.ps1' }
+    else { Write-Host 'skip  Android builds are not set up. Run tools\setup-android.ps1' }
 
     $flutter = (& "$PSScriptRoot\flutter.cmd" --version --machine) -join "`n" | ConvertFrom-Json
     Check ($flutter.frameworkVersion -eq '3.50.4') "Flutter is 3.50.4 ($($flutter.frameworkVersion))"
