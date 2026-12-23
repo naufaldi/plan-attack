@@ -28,6 +28,18 @@ extends Resource
 @export var battery_health := 16
 @export var battery_size := Vector2(40, 40)
 
+## Subtype tuning (T21).
+@export var weaver_amplitude := 40.0
+@export var weaver_period_ticks := 90
+@export var bulwark_health := 6
+@export var bulwark_size := Vector2(48, 40)
+@export var bulwark_speed := 60.0
+@export var twin_spread_deg := 14.0
+@export var twin_aim_limit_deg := 70.0
+@export var carriage_speed := 60.0
+@export var escort_pause_y := 220.0
+@export var escort_pause_ticks := 60
+
 @export var sentry_flash_ticks := 36
 @export var sentry_shot_speed := 240.0
 @export var scout_drop_speed := 160.0
@@ -69,8 +81,13 @@ extends Resource
 @export var wall_first_x := 10.0
 @export var wall_last_x := 350.0
 
+## Route sectors (T20). Boundary ticks, names and display labels.
+@export var sector_ticks := PackedInt32Array([0, 1200, 3900, 6600])
+@export var sector_names := PackedStringArray(["BERTH YARD", "CAPACITOR SPINE", "LOCKDOWN GATE", "CLAMP HEAD"])
+@export var sector_labels := PackedStringArray(["0:00", "0:20", "1:05", "1:50"])
+
 ## Entries are dictionaries: tick, kind, move, x, y, and per-kind keys
-## (flashes / warnings / strike_side / leave_tick).
+## (variant, flashes / warnings / strike_side / rail_xs / leave_tick).
 @export var spawns: Array[Dictionary] = []
 
 
@@ -95,45 +112,45 @@ static func stage_spawns() -> Array[Dictionary]:
 		{"tick": 846, "kind": &"scout", "move": &"drop", "x": 80.0, "y": 0.0},
 		# W3 First skiff (0:20)
 		{"tick": 1200, "kind": &"skiff", "move": &"skiff_cross", "x": -24.0, "y": 160.0},
-		# W4 Flanks (0:30, 0:33, 0:41.5, 0:45.5; sentry 0:38, flash 0:40.5)
+		# W4 Flanks (0:30, 0:33 unchanged; twin-arc sentry 0:38, weave pairs 0:41.5 and 0:45.5)
 		{"tick": 1800, "kind": &"scout", "move": &"drop", "x": 95.0, "y": 0.0},
 		{"tick": 1800, "kind": &"scout", "move": &"drop", "x": 265.0, "y": 0.0},
 		{"tick": 1980, "kind": &"scout", "move": &"drop", "x": 95.0, "y": 0.0},
 		{"tick": 1980, "kind": &"scout", "move": &"drop", "x": 265.0, "y": 0.0},
-		{"tick": 2280, "kind": &"sentry", "move": &"hover", "x": 180.0, "y": 150.0, "leave_tick": 2760, "flashes": PackedInt32Array([2430])},
-		{"tick": 2490, "kind": &"scout", "move": &"drop", "x": 95.0, "y": 0.0},
-		{"tick": 2490, "kind": &"scout", "move": &"drop", "x": 265.0, "y": 0.0},
-		{"tick": 2730, "kind": &"scout", "move": &"drop", "x": 95.0, "y": 0.0},
-		{"tick": 2730, "kind": &"scout", "move": &"drop", "x": 265.0, "y": 0.0},
+		{"tick": 2280, "kind": &"sentry", "variant": &"twin_sentry", "move": &"hover", "x": 180.0, "y": 150.0, "leave_tick": 2760, "flashes": PackedInt32Array([2430])},
+		{"tick": 2490, "kind": &"scout", "variant": &"weaver", "move": &"drop", "x": 95.0, "y": 0.0},
+		{"tick": 2490, "kind": &"scout", "variant": &"weaver", "move": &"drop", "x": 265.0, "y": 0.0},
+		{"tick": 2730, "kind": &"scout", "variant": &"weaver", "move": &"drop", "x": 95.0, "y": 0.0},
+		{"tick": 2730, "kind": &"scout", "variant": &"weaver", "move": &"drop", "x": 265.0, "y": 0.0},
 		# W5 Battery (0:52; warnings 0:54, 0:57, 1:00, 1:03; leaves 1:04.5)
 		{"tick": 3120, "kind": &"battery", "move": &"hover", "x": 300.0, "y": 130.0, "leave_tick": 3870, "strike_side": &"alternate", "warnings": PackedInt32Array([3240, 3420, 3600, 3780])},
-		{"tick": 3330, "kind": &"scout", "move": &"drop", "x": 90.0, "y": 0.0},
+		{"tick": 3330, "kind": &"scout", "variant": &"bulwark", "move": &"drop", "x": 110.0, "y": 0.0},
 		{"tick": 3420, "kind": &"scout", "move": &"cross_right", "x": 340.0, "y": 0.0},
 		{"tick": 3570, "kind": &"scout", "move": &"drop", "x": 120.0, "y": 0.0},
-		{"tick": 3660, "kind": &"scout", "move": &"cross_left", "x": 20.0, "y": 0.0},
-		# W6 Two batteries (1:05; left 1:06, 1:11, 1:16; right 1:08.5, 1:13.5; leave 1:19.5)
+		{"tick": 3660, "kind": &"scout", "variant": &"weaver", "move": &"drop", "x": 95.0, "y": 0.0},
+		# W6 Two batteries (1:05; left 1:06, 1:11, 1:16; right carriage 1:08.5, 1:13.5; leave 1:19.5)
 		{"tick": 3900, "kind": &"battery", "move": &"hover", "x": 60.0, "y": 130.0, "leave_tick": 4770, "strike_side": &"left", "warnings": PackedInt32Array([3960, 4260, 4560])},
-		{"tick": 3900, "kind": &"battery", "move": &"hover", "x": 300.0, "y": 130.0, "leave_tick": 4770, "strike_side": &"right", "warnings": PackedInt32Array([4110, 4410])},
+		{"tick": 3900, "kind": &"battery", "variant": &"carriage_battery", "move": &"hover", "x": 300.0, "y": 130.0, "leave_tick": 4770, "strike_side": &"right", "warnings": PackedInt32Array([4110, 4410]), "rail_xs": PackedFloat32Array([240.0, 300.0])},
 		{"tick": 3990, "kind": &"scout", "move": &"drop", "x": 180.0, "y": 0.0},
 		{"tick": 4110, "kind": &"scout", "move": &"cross_left", "x": 20.0, "y": 0.0},
-		{"tick": 4230, "kind": &"scout", "move": &"drop", "x": 160.0, "y": 0.0},
+		{"tick": 4230, "kind": &"scout", "variant": &"weaver", "move": &"drop", "x": 160.0, "y": 0.0},
 		{"tick": 4320, "kind": &"scout", "move": &"cross_right", "x": 340.0, "y": 0.0},
-		{"tick": 4440, "kind": &"scout", "move": &"drop", "x": 200.0, "y": 0.0},
+		{"tick": 4440, "kind": &"scout", "variant": &"weaver", "move": &"drop", "x": 200.0, "y": 0.0},
 		{"tick": 4560, "kind": &"scout", "move": &"cross_left", "x": 20.0, "y": 0.0},
-		# W7 Covered skiff (1:20; sentry flash 1:22.5, 1:26.5; skiff 1:21 straight down x 300)
-		{"tick": 4800, "kind": &"sentry", "move": &"hover", "x": 120.0, "y": 150.0, "leave_tick": 5430, "flashes": PackedInt32Array([4950, 5190])},
-		{"tick": 4860, "kind": &"skiff", "move": &"skiff_down", "x": 300.0, "y": -24.0},
-		{"tick": 5160, "kind": &"scout", "move": &"drop", "x": 70.0, "y": 0.0},
+		# W7 Covered skiff (1:20; twin-arc flashes 1:22.5, 1:26.5; escort skiff 1:21 pauses mid-rail)
+		{"tick": 4800, "kind": &"sentry", "variant": &"twin_sentry", "move": &"hover", "x": 120.0, "y": 150.0, "leave_tick": 5430, "flashes": PackedInt32Array([4950, 5190])},
+		{"tick": 4860, "kind": &"skiff", "variant": &"escort", "move": &"skiff_down", "x": 300.0, "y": -24.0},
+		{"tick": 5160, "kind": &"scout", "variant": &"bulwark", "move": &"drop", "x": 90.0, "y": 0.0},
 		{"tick": 5340, "kind": &"scout", "move": &"cross_right", "x": 340.0, "y": 0.0},
-		{"tick": 5460, "kind": &"scout", "move": &"drop", "x": 110.0, "y": 0.0},
+		{"tick": 5460, "kind": &"scout", "variant": &"weaver", "move": &"drop", "x": 110.0, "y": 0.0},
 		{"tick": 5580, "kind": &"scout", "move": &"cross_left", "x": 20.0, "y": 0.0},
-		# W8 Everything (1:38; battery 1:40, 1:43.5, 1:47; sentry 1:41.5, 1:45.25)
-		{"tick": 5880, "kind": &"battery", "move": &"hover", "x": 120.0, "y": 130.0, "leave_tick": 6570, "strike_side": &"alternate", "warnings": PackedInt32Array([6000, 6210, 6420])},
-		{"tick": 5940, "kind": &"sentry", "move": &"hover", "x": 260.0, "y": 150.0, "leave_tick": 6540, "flashes": PackedInt32Array([6090, 6315])},
+		# W8 Everything (1:38; carriage 1:40, 1:43.5, 1:47; twin-arc 1:41.5, 1:45.25)
+		{"tick": 5880, "kind": &"battery", "variant": &"carriage_battery", "move": &"hover", "x": 120.0, "y": 130.0, "leave_tick": 6570, "strike_side": &"alternate", "warnings": PackedInt32Array([6000, 6210, 6420]), "rail_xs": PackedFloat32Array([120.0, 180.0, 120.0])},
+		{"tick": 5940, "kind": &"sentry", "variant": &"twin_sentry", "move": &"hover", "x": 260.0, "y": 150.0, "leave_tick": 6540, "flashes": PackedInt32Array([6090, 6315])},
 		{"tick": 5970, "kind": &"scout", "move": &"cross_left", "x": 20.0, "y": 0.0},
 		{"tick": 6060, "kind": &"scout", "move": &"cross_right", "x": 340.0, "y": 0.0},
-		{"tick": 6150, "kind": &"scout", "move": &"drop", "x": 180.0, "y": 0.0},
+		{"tick": 6150, "kind": &"scout", "variant": &"bulwark", "move": &"drop", "x": 180.0, "y": 0.0},
 		{"tick": 6240, "kind": &"scout", "move": &"cross_left", "x": 20.0, "y": 0.0},
-		{"tick": 6300, "kind": &"scout", "move": &"cross_right", "x": 340.0, "y": 0.0},
-		{"tick": 6360, "kind": &"scout", "move": &"drop", "x": 200.0, "y": 0.0},
+		{"tick": 6300, "kind": &"scout", "variant": &"weaver", "move": &"drop", "x": 265.0, "y": 0.0},
+		{"tick": 6360, "kind": &"scout", "variant": &"weaver", "move": &"drop", "x": 200.0, "y": 0.0},
 	]

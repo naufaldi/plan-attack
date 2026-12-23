@@ -30,6 +30,13 @@ func _ready() -> void:
 	_build_stream(&"clear", [[523.0, 0.16, 0.2], [659.0, 0.16, 0.2], [784.0, 0.18, 0.2], [1047.0, 0.30, 0.22]])
 	_build_stream(&"loss", [[320.0, 0.22, 0.22], [180.0, 0.28, 0.22]])
 	_build_stream(&"button", [[740.0, 0.045, 0.16]])
+	_build_stream(&"shot_slug1", [[190.0, 0.09, 0.16], [120.0, 0.07, 0.12]])
+	_build_stream(&"shot_slug2", [[200.0, 0.09, 0.16], [130.0, 0.07, 0.12], [260.0, 0.03, 0.08]])
+	_build_stream(&"shot_slug3", [[180.0, 0.09, 0.16], [240.0, 0.08, 0.13], [110.0, 0.08, 0.12]])
+	_build_stream(&"shot_rapid1", [[880.0, 0.025, 0.10]])
+	_build_stream(&"shot_rapid2", [[980.0, 0.025, 0.11], [1180.0, 0.02, 0.07]])
+	_build_stream(&"shot_rapid3", [[1060.0, 0.03, 0.12], [1320.0, 0.025, 0.08]])
+	_build_stream(&"sector_chime", [[392.0, 0.07, 0.12], [587.33, 0.14, 0.14]])
 
 
 func _build_stream(id: StringName, notes: Array) -> void:
@@ -68,7 +75,15 @@ func play_events(events: Array[Dictionary]) -> void:
 	for event: Dictionary in events:
 		match event.get("type", &""):
 			&"volley_fired":
-				play(StringName("shot%d" % event.rank))
+				var style: StringName = event.get("style", &"")
+				if style == &"slug":
+					play(StringName("shot_slug%d" % int(event.rank)))
+				elif style == &"rapid":
+					play(StringName("shot_rapid%d" % int(event.rank)))
+				else:
+					play(StringName("shot%d" % int(event.rank)))
+			&"sector_entered":
+				play(&"sector_chime")
 			&"shot_hit":
 				play(&"hit")
 			&"enemy_destroyed":

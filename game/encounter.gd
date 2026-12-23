@@ -18,6 +18,7 @@ const RIGHT_LANES: Array[int] = [2, 3, 4]
 class Enemy:
 	var id: int = 0
 	var kind: StringName = &"scout"
+	var variant: StringName = &""
 	var motion: StringName = &"drop"
 	var position: Vector2 = Vector2.ZERO
 	var size: Vector2 = Vector2.ZERO
@@ -35,11 +36,15 @@ class Enemy:
 	var flashing: bool = false
 	var flash_start_tick: int = 0
 	var lock_direction: Vector2 = Vector2.DOWN
+	var lock_directions: PackedVector2Array = PackedVector2Array()
 	var lock_target: Vector2 = Vector2.ZERO
 	var warnings: PackedInt32Array = PackedInt32Array()
 	var next_warning: int = 0
 	var side_mode: StringName = &"left"
 	var alternate_side: int = -1
+	var rail_xs: PackedFloat32Array = PackedFloat32Array()
+	var rail_lock_until: int = -1
+	var pause_start_m: int = -1
 
 
 class FriendlyShot:
@@ -78,6 +83,7 @@ class LaneStripe:
 
 var stage: LaunchRail
 var fighter: Fighter
+var gun_mode: int = 0
 var ticks: int = 0
 var outcome: Outcome = Outcome.RUNNING
 var phase: Phase = Phase.APPROACH
@@ -85,6 +91,7 @@ var ship: Vector2
 var hull: int = FULL_HULL
 var immune_ticks: int = 0
 var rank: int = 1
+var forward_parity: int = 0
 var enemies: Array[Enemy] = []
 var friendly_shots: Array[FriendlyShot] = []
 var enemy_shots: Array[EnemyShot] = []
@@ -114,9 +121,10 @@ var drive_openings: int = 0
 var _spawn_queue: Array[Dictionary] = []
 
 
-func _init(launch_rail: LaunchRail = null, chosen_fighter: Fighter = null) -> void:
+func _init(launch_rail: LaunchRail = null, chosen_fighter: Fighter = null, chosen_mode: int = 0) -> void:
 	stage = launch_rail if launch_rail != null else LaunchRail.new()
 	fighter = chosen_fighter if chosen_fighter != null else load("res://fighters/latch.tres") as Fighter
+	gun_mode = clampi(chosen_mode, 0, 1)
 	ship = stage.start
 	clamp_health = PackedInt32Array([stage.clamp_health, stage.clamp_health])
 	drive_health = stage.drive_health
@@ -148,6 +156,7 @@ func step(drag: Vector2) -> void:
 
 	# 1. Advance the clock, change phase if due and spawn what is due.
 	ticks += 1
+	_emit_sector_event()
 	_advance_phase_and_spawns()
 	_schedule_attacks()
 
@@ -156,9 +165,13 @@ func step(drag: Vector2) -> void:
 		clampf(ship.x + drag.x, stage.flight_area.position.x, stage.flight_area.end.x),
 		clampf(ship.y + drag.y, stage.flight_area.position.y, stage.flight_area.end.y))
 
-	# 3. Fire if due, using the fighter's pattern at the current rank.
-	if (ticks - 1) % stage.fire_interval == 0:
-		_fire_volley()
+	# 3. Fire if due. Forward fire uses the mode's interval. Diagonals keep the
+	# shared 12-tick cycle from rank 2, independent of the forward cadence.
+	var forward_due: bool = (ticks - 1) % fighter.forward_interval(gun_mode) == 0
+	var diagonal_due: bool = rank >= 2 and stage.fire_interval > 0 \
+		and (ticks - 1) % stage.fire_interval == 0
+	if forward_due or diagonal_due:
+		_fire_volley(forward_due, diagonal_due)
 
 	# 4. Move everything and advance attack timers.
 	_move_shots()
@@ -208,6 +221,7 @@ func _spawn(entry: Dictionary) -> void:
 	enemy.id = next_enemy_id
 	next_enemy_id += 1
 	enemy.kind = entry.get("kind", &"scout")
+	enemy.variant = entry.get("variant", &"")
 	enemy.motion = entry.get("move", &"drop")
 	enemy.entry_tick = int(entry.get("tick", 0))
 	enemy.leave_tick = int(entry.get("leave_tick", -1))
@@ -232,6 +246,15 @@ func _spawn(entry: Dictionary) -> void:
 		_:
 			enemy.size = Vector2(28, 28)
 			enemy.health = 1
+	match enemy.variant:
+		&"bulwark":
+			enemy.size = stage.bulwark_size
+			enemy.health = stage.bulwark_health
+		&"carriage_battery":
+			var rail_xs: PackedFloat32Array = entry.get("rail_xs", PackedFloat32Array())
+			enemy.rail_xs = rail_xs
+		_:
+			pass
 	enemy.max_health = enemy.health
 	var x: float = float(entry.get("x", 180.0))
 	var y: float = float(entry.get("y", 0.0))
@@ -256,14 +279,41 @@ func _spawn(entry: Dictionary) -> void:
 		&"skiff_down":
 			enemy.move_start = Vector2(x, y)
 			enemy.position = enemy.move_start
+			if enemy.variant == &"escort":
+				var speed: float = stage.skiff_down_speed / TICKS_PER_SECOND
+				if speed > 0.0 and stage.escort_pause_y > y:
+					enemy.pause_start_m = int(ceil((stage.escort_pause_y - y) / speed))
 		_:
 			enemy.move_start = Vector2(x, y)
 			enemy.position = enemy.move_start
 	enemies.append(enemy)
 	events.append({
-		"type": &"enemy_entered", "enemy_id": enemy.id, "kind": enemy.kind, "move": enemy.motion,
-		"tick": ticks, "x": enemy.position.x, "y": enemy.position.y,
+		"type": &"enemy_entered", "enemy_id": enemy.id, "kind": enemy.kind, "variant": enemy.variant,
+		"move": enemy.motion, "tick": ticks, "x": enemy.position.x, "y": enemy.position.y,
 	})
+
+
+## Route sector (T20). Debug boss routes start directly in Clamp Head.
+func sector_index() -> int:
+	var count: int = stage.sector_ticks.size()
+	if count == 0:
+		return 0
+	if stage.calm_tick <= 0:
+		return count - 1
+	var index: int = 0
+	for i in range(1, count):
+		if ticks >= stage.sector_ticks[i]:
+			index = i
+	return mini(index, count - 1)
+
+
+func _emit_sector_event() -> void:
+	if stage.calm_tick <= 0:
+		return
+	for i in range(1, stage.sector_ticks.size()):
+		if ticks == stage.sector_ticks[i]:
+			var sector_name: String = stage.sector_names[i] if i < stage.sector_names.size() else ""
+			events.append({"type": &"sector_entered", "sector": i, "name": sector_name, "tick": ticks})
 
 
 func _enter_calm() -> void:
@@ -390,11 +440,28 @@ func _schedule_attacks() -> void:
 				enemy.flash_start_tick = ticks
 				enemy.lock_target = ship
 				var delta: Vector2 = ship - enemy.position
-				enemy.lock_direction = delta.normalized() if delta.length_squared() > 0.0001 else Vector2.DOWN
+				var twin: bool = enemy.variant == &"twin_sentry"
+				if twin:
+					var base_angle: float = 0.0
+					if delta.length_squared() > 0.0001:
+						base_angle = atan2(delta.x, delta.y)
+						var limit: float = deg_to_rad(stage.twin_aim_limit_deg)
+						base_angle = clampf(base_angle, -limit, limit)
+					enemy.lock_direction = Vector2(sin(base_angle), cos(base_angle))
+					var spread: float = deg_to_rad(stage.twin_spread_deg)
+					enemy.lock_directions = PackedVector2Array([
+						Vector2(sin(base_angle - spread), cos(base_angle - spread)),
+						Vector2(sin(base_angle + spread), cos(base_angle + spread)),
+					])
+				else:
+					enemy.lock_direction = delta.normalized() if delta.length_squared() > 0.0001 else Vector2.DOWN
+					enemy.lock_directions = PackedVector2Array([enemy.lock_direction])
 				enemy.next_flash += 1
 				events.append({
 					"type": &"sentry_flash", "enemy_id": enemy.id, "at": enemy.position,
 					"target": enemy.lock_target, "fires_tick": ticks + stage.sentry_flash_ticks,
+					"variant": enemy.variant, "twin": twin,
+					"directions": enemy.lock_directions.duplicate(),
 				})
 		elif enemy.kind == &"battery":
 			if enemy.next_warning < enemy.warnings.size() and ticks >= enemy.warnings[enemy.next_warning]:
@@ -413,8 +480,20 @@ func _start_battery_warning(enemy: Enemy) -> void:
 				enemy.alternate_side = 0 if ship.x < ARENA.x / 2.0 else 1
 			side = enemy.alternate_side
 			enemy.alternate_side = 1 - side
+	if enemy.variant == &"carriage_battery":
+		# Freeze the carriage on its warning tick through the whole strike.
+		enemy.rail_lock_until = ticks + stage.stripe_warning_ticks + stage.stripe_strike_ticks
 	enemy.next_warning += 1
 	_start_stripe(&"battery", enemy.id, side, enemy.position.y + enemy.size.y / 2.0, true)
+
+
+## Locked aim directions of a flashing sentry. Empty when it is not flashing.
+## Twin-arc sentries return both directions. The view draws warning lines from
+## these and firing uses the same values (T21).
+func sentry_aim_directions(enemy: Enemy) -> PackedVector2Array:
+	if enemy.kind == &"sentry" and enemy.flashing:
+		return enemy.lock_directions
+	return PackedVector2Array()
 
 
 func _start_stripe(source: StringName, owner_id: int, side: int, top: float, harmful: bool) -> void:
@@ -442,23 +521,29 @@ func _start_stripe(source: StringName, owner_id: int, side: int, top: float, har
 	})
 
 
-func _fire_volley() -> void:
+func _fire_volley(forward_due: bool, diagonal_due: bool) -> void:
 	var volley: int = next_volley
 	next_volley += 1
 	var slot: int = 0
-	for v: Vector3 in fighter.forward_shots(rank):
-		var shot := FriendlyShot.new()
-		shot.position = ship + Vector2(v.x, 0.0)
-		shot.velocity = Vector2(0.0, -stage.friendly_shot_speed)
-		shot.damage = int(roundf(v.y))
-		shot.group = int(roundf(v.z))
-		shot.volley = volley
-		shot.slot = slot
-		shot.offset_x = v.x
-		shot.diagonal = false
-		friendly_shots.append(shot)
-		slot += 1
-	if rank >= 2:
+	var forward_offsets := PackedFloat32Array()
+	var diagonal_offsets := PackedFloat32Array()
+	if forward_due:
+		for v: Vector3 in fighter.forward_shots(rank, gun_mode, forward_parity):
+			var shot := FriendlyShot.new()
+			shot.position = ship + Vector2(v.x, 0.0)
+			shot.velocity = Vector2(0.0, -stage.friendly_shot_speed)
+			shot.damage = int(roundf(v.y))
+			shot.group = int(roundf(v.z))
+			shot.volley = volley
+			shot.slot = slot
+			shot.offset_x = v.x
+			shot.diagonal = false
+			friendly_shots.append(shot)
+			forward_offsets.append(v.x)
+			slot += 1
+		if fighter.alternates_forward(gun_mode):
+			forward_parity = 1 - forward_parity
+	if diagonal_due:
 		var angle: float = deg_to_rad(stage.diagonal_angle_deg)
 		var directions: Array[Vector2] = [Vector2(-sin(angle), -cos(angle)), Vector2(sin(angle), -cos(angle))]
 		var offsets: Array[float] = [-stage.diagonal_offset, stage.diagonal_offset]
@@ -473,8 +558,18 @@ func _fire_volley() -> void:
 			shot.offset_x = offsets[i]
 			shot.diagonal = true
 			friendly_shots.append(shot)
+			diagonal_offsets.append(offsets[i])
 			slot += 1
-	events.append({"type": &"volley_fired", "volley": volley, "rank": rank, "count": slot})
+	var all_offsets := PackedFloat32Array()
+	all_offsets.append_array(forward_offsets)
+	all_offsets.append_array(diagonal_offsets)
+	events.append({
+		"type": &"volley_fired", "volley": volley, "rank": rank, "count": slot,
+		"mode": gun_mode, "style": fighter.mode_id(gun_mode),
+		"forward": forward_due, "diagonal": diagonal_due,
+		"forward_offsets": forward_offsets, "diagonal_offsets": diagonal_offsets,
+		"offsets": all_offsets,
+	})
 
 
 # ---- step 4 ----------------------------------------------------------------
@@ -496,7 +591,15 @@ func _move_enemies() -> void:
 		var m: float = float(enemy.move_ticks)
 		match enemy.motion:
 			&"drop":
-				enemy.position = Vector2(enemy.move_start.x, m * stage.scout_drop_speed / TICKS_PER_SECOND)
+				if enemy.variant == &"weaver":
+					var sway: float = 0.0
+					if stage.weaver_period_ticks > 0:
+						sway = stage.weaver_amplitude * sin(TAU * m / float(stage.weaver_period_ticks))
+					enemy.position = Vector2(enemy.move_start.x + sway, m * stage.scout_drop_speed / TICKS_PER_SECOND)
+				elif enemy.variant == &"bulwark":
+					enemy.position = Vector2(enemy.move_start.x, m * stage.bulwark_speed / TICKS_PER_SECOND)
+				else:
+					enemy.position = Vector2(enemy.move_start.x, m * stage.scout_drop_speed / TICKS_PER_SECOND)
 			&"cross_left":
 				enemy.position = Vector2(
 					stage.cross_x_min + m * stage.scout_cross_speed / TICKS_PER_SECOND,
@@ -506,19 +609,38 @@ func _move_enemies() -> void:
 					stage.cross_x_max - m * stage.scout_cross_speed / TICKS_PER_SECOND,
 					m * stage.scout_descend_speed / TICKS_PER_SECOND)
 			&"hover":
-				if enemy.hover_ticks > 0:
-					var fraction: float = minf(m / float(enemy.hover_ticks), 1.0)
-					enemy.position = Vector2(enemy.move_start.x, enemy.hover_target.y * fraction)
-				else:
-					enemy.position = enemy.hover_target
+				var y_pos: float = enemy.hover_target.y
+				if enemy.hover_ticks > 0 and m <= float(enemy.hover_ticks):
+					var fraction: float = m / float(enemy.hover_ticks)
+					y_pos = enemy.hover_target.y * fraction
+				var x_pos: float = enemy.move_start.x
+				if enemy.variant == &"carriage_battery" and not enemy.rail_xs.is_empty():
+					x_pos = enemy.position.x
+					if enemy.rail_lock_until < 0 or ticks >= enemy.rail_lock_until:
+						var target_index: int = mini(enemy.next_warning, enemy.rail_xs.size() - 1)
+						var target_x: float = enemy.rail_xs[target_index]
+						if stage.carriage_speed > 0.0:
+							x_pos = move_toward(x_pos, target_x, stage.carriage_speed / TICKS_PER_SECOND)
+						else:
+							x_pos = target_x
+				enemy.position = Vector2(x_pos, y_pos)
 			&"skiff_cross":
 				enemy.position = Vector2(
 					enemy.move_start.x + m * stage.skiff_cross_speed / TICKS_PER_SECOND,
 					enemy.move_start.y)
 			&"skiff_down":
-				enemy.position = Vector2(
-					enemy.move_start.x,
-					enemy.move_start.y + m * stage.skiff_down_speed / TICKS_PER_SECOND)
+				var speed: float = stage.skiff_down_speed / TICKS_PER_SECOND
+				var y_pos: float = enemy.move_start.y + m * speed
+				if enemy.variant == &"escort" and enemy.pause_start_m >= 0:
+					var hold_m: int = enemy.pause_start_m
+					if enemy.move_ticks <= hold_m:
+						y_pos = enemy.move_start.y + m * speed
+					elif enemy.move_ticks <= hold_m + stage.escort_pause_ticks:
+						y_pos = enemy.move_start.y + float(hold_m) * speed
+					else:
+						y_pos = enemy.move_start.y + float(hold_m) * speed \
+							+ float(enemy.move_ticks - hold_m - stage.escort_pause_ticks) * speed
+				enemy.position = Vector2(enemy.move_start.x, y_pos)
 			_:
 				pass
 
@@ -529,13 +651,20 @@ func _advance_attack_timers() -> void:
 			continue
 		if enemy.kind == &"sentry" and enemy.flashing and ticks >= enemy.flash_start_tick + stage.sentry_flash_ticks:
 			enemy.flashing = false
-			var shot := EnemyShot.new()
-			shot.position = enemy.position
-			shot.velocity = enemy.lock_direction * stage.sentry_shot_speed
-			shot.radius = stage.enemy_shot_radius
-			shot.kind = &"sentry"
-			enemy_shots.append(shot)
-			events.append({"type": &"sentry_fired", "enemy_id": enemy.id, "at": enemy.position})
+			var dirs: PackedVector2Array = enemy.lock_directions
+			if dirs.is_empty():
+				dirs = PackedVector2Array([enemy.lock_direction])
+			for dir in dirs:
+				var shot := EnemyShot.new()
+				shot.position = enemy.position
+				shot.velocity = dir * stage.sentry_shot_speed
+				shot.radius = stage.enemy_shot_radius
+				shot.kind = &"sentry"
+				enemy_shots.append(shot)
+			events.append({
+				"type": &"sentry_fired", "enemy_id": enemy.id, "at": enemy.position,
+				"variant": enemy.variant, "directions": dirs.duplicate(), "count": dirs.size(),
+			})
 	for stripe in stripes:
 		if ticks == stripe.start_tick + stage.stripe_warning_ticks:
 			events.append({
@@ -723,9 +852,10 @@ func _resolve_destroyed_enemies() -> void:
 			stripes = remaining
 		elif enemy.kind == &"sentry":
 			enemy.flashing = false
+			enemy.lock_directions = PackedVector2Array()
 		events.append({
-			"type": &"enemy_destroyed", "kind": enemy.kind, "enemy_id": enemy.id,
-			"at": enemy.position, "drops_cell": enemy.kind == &"skiff",
+			"type": &"enemy_destroyed", "kind": enemy.kind, "variant": enemy.variant,
+			"enemy_id": enemy.id, "at": enemy.position, "drops_cell": enemy.kind == &"skiff",
 		})
 	enemies = kept
 
