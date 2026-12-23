@@ -2,7 +2,7 @@
 
 How the first playable works. It implements the [product requirements](prd.md) in the order set by the [implementation plan](implementation-plan.md). Nothing here has been built or measured.
 
-Both specs are [the agreement](prd.md#the-agreement). T1 to T14 are fixed, and so are values marked †. Values marked *tentative* are for playtests to tune. Changing anything fixed needs Naufaldi's agreement, plus a matching update to the spec and its issues.
+Both specs are [the agreement](prd.md#the-agreement). T1 to T17 are fixed, and so are values marked †. Values marked *tentative* are for playtests to tune. Changing anything fixed needs Naufaldi's agreement, plus a matching update to the spec and its issues.
 
 ## Stack
 
@@ -22,7 +22,7 @@ Both specs are [the agreement](prd.md#the-agreement). T1 to T14 are fixed, and s
 **T2.** Every phone gets the same arena.
 
 - Base size 360×640, portrait. That is 2× on a 720-pixel-wide phone, 3× on 1080 and 4× on 1440.
-- Stretch mode `canvas_items`, aspect `expand`, [scale mode `integer`](https://docs.godotengine.org/en/stable/tutorials/rendering/multiple_resolutions.html), default texture filter *Nearest*. Sprites keep even pixels while Latch can move in single screen pixels. Godot recommends `viewport` mode for pixel art, but that would move Latch in steps of two to four screen pixels.
+- Stretch mode `canvas_items`, aspect `expand`, [scale mode `integer`](https://docs.godotengine.org/en/stable/tutorials/rendering/multiple_resolutions.html), default texture filter *Nearest*. Sprites keep even pixels while the fighter can move in single screen pixels. Godot recommends `viewport` mode for pixel art, but that would move the fighter in steps of two to four screen pixels.
 - The 360×640 arena is centered in the visible area. Spawns, movement limits and removal use arena coordinates, so a tall phone shows more scenery and no extra warning.
 - Integer scaling can leave a black margin on unusual widths. Step 1 checks this on the real phone.
 - Place the HUD inside [`get_display_safe_area()`](https://docs.godotengine.org/en/stable/classes/class_displayserver.html), converted from screen pixels to viewport units.
@@ -34,20 +34,23 @@ Both specs are [the agreement](prd.md#the-agreement). T1 to T14 are fixed, and s
 
 | Part | Owns | Must not |
 | --- | --- | --- |
-| `Main` (`main.gd`) | Current screen, touch ownership, pause, creating and dropping an `Encounter` | Decide damage, drops or endings |
-| `Encounter` (`RefCounted`) | All run state: clock, Latch, enemies, shots, cells, Deadbolt, outcome | Touch nodes, input events, sound or wall-clock time |
+| `Main` (`main.gd`) | Current screen, chosen fighter, reveal flag, touch ownership, pause, creating and dropping an `Encounter` | Decide damage, drops or endings |
+| `Encounter` (`RefCounted`) | All run state: clock, player ship, enemies, shots, cells, Deadbolt, outcome | Touch nodes, input events, sound or wall-clock time |
 | `LaunchRail` (`Resource`) | Spawn list and tuning values | Hold run state |
+| `Fighter` (`Resource`), one per craft | Forward shot offsets and damage at each rank, its line of text, its art | Change hull, speed, hit area, fire rate or diagonals |
 | View, HUD, audio | Drawing and playing what the encounter reports | Feed anything back into the rules |
 
-`Encounter` has a small surface:
+`Encounter` is created with a `LaunchRail` and a `Fighter`, which can't change during a run. It has a small surface:
 
 - `step(drag: Vector2)` advances one tick.
 - Read-only state for the view: positions, hull, rank, phase, warning progress, outcome.
 - `events`, the list of things that happened this tick, such as `cell_collected` or `clamp_broken`. Sound and one-shot effects read it.
 
-**T4.** Runs are repeatable. `Main` calls `step` from `_physics_process` at 60 ticks a second. All durations are whole ticks. There is no randomness: the same drags give the same run.
+**T4.** Runs are repeatable. `Main` calls `step` from `_physics_process` at 60 ticks a second. All durations are whole ticks. There is no randomness: the same fighter and drags give the same run.
 
 This split makes a clean retry simple. `Main` drops the old `Encounter` and creates a new one, so no timer, shot or touch can survive. It also lets tests play a full stage without a screen. Don't use `SceneTreeTimer`, tweens or animation callbacks for rules, because they would outlive that boundary.
+
+**T17.** A fighter only supplies a firing pattern. `Encounter` never asks which craft it is, so damage, waves, boss and endings have no per-fighter branches.
 
 Overlaps are circle and rectangle checks inside `step`, not `Area2D` signals. The rules need every hit from one tick resolved together. Shots move at most 10 units a tick, less than the smallest target, so they can't skip through one.
 
@@ -59,18 +62,26 @@ Overlaps are circle and rectangle checks inside `step`, not `Area2D` signals. Th
 
 | State | Leaves when | Goes to |
 | --- | --- | --- |
-| `READY` | Tap | `LAUNCH` |
+| `FIGHTER`, where the app opens | Choose | `MAP` |
+| `MAP` | Launch / Back | `LAUNCH` / `FIGHTER` |
 | `LAUNCH` | Drop animation ends (2.0 s, tentative) | `PLAYING`, clock at 0:00 |
 | `PLAYING` | Outcome is won / lost | `VICTORY` / `LOST` |
 | `VICTORY` | Convoy sequence ends (7 s, tentative) | `CLEAR` |
-| `LOST` | Retry, enabled after 0.8 s (tentative) | `PLAYING` with a new encounter |
-| `CLEAR` | Replay | `PLAYING` with a new encounter |
+| `LOST` | Retry / Map, enabled after 0.8 s (tentative) | `PLAYING` with a new encounter / `MAP` |
+| `CLEAR` | Replay / Map | `PLAYING` with a new encounter / `MAP` |
 
 Pause is a flag allowed only in `LAUNCH`, `PLAYING` and `VICTORY`. While it is set, neither the encounter nor the launch and victory animations advance.
 
 - [`NOTIFICATION_APPLICATION_PAUSED` and `NOTIFICATION_APPLICATION_FOCUS_OUT`](https://docs.godotengine.org/en/stable/classes/class_node.html) set pause. They can both arrive, so setting it twice is harmless. Returning to the app never clears it. Only the Resume button does.
-- Turn off `quit_on_go_back`. Back pauses in a pausable state. If already paused, or on any other screen, it leaves the app.
-- Retry and Replay act once. The state changes on the first tap, so a second tap finds nothing to do.
+- Turn off `quit_on_go_back`. Back pauses in a pausable state. On `MAP` it returns to `FIGHTER`. On `LOST` and `CLEAR` it goes to `MAP`. If already paused, or on `FIGHTER`, it leaves the app.
+- Choose, Launch, Retry, Replay and Map act once. The state changes on the first tap, so a second tap finds nothing to do.
+
+**T15.** Two values outlive a run, and nothing else does.
+
+- `Main` keeps the chosen fighter, starting with Latch, and `scrap_belt_revealed`, starting false. Entering `CLEAR` sets the flag.
+- Both live in memory and are never written to disk. If Android closes the app, both return to their starting values.
+- A new `Encounter` receives only the fighter. The flag changes what `CLEAR` and `MAP` draw, never the fight.
+- The fighter screen draws both guns from the same `Fighter` data the fight uses, so the preview can't disagree with the game. It plays no shot sounds.
 
 ### Fight, owned by `Encounter`
 
@@ -91,12 +102,12 @@ Pause is a flag allowed only in `LAUNCH`, `PLAYING` and `VICTORY`. While it is s
 **T7.** Every tick resolves in this order.
 
 1. Advance the clock, change phase if due and spawn what is due.
-2. Move Latch by the drag, then clamp it to the flight area. Discard the excess so reversing responds at once.
-3. Fire if due, using the current rank.
+2. Move the fighter by the drag, then clamp it to the flight area. Discard the excess so reversing responds at once.
+3. Fire if due, using the fighter's pattern at the current rank. Shots in a volley are separate and can hit different targets.
 4. Move everything and advance attack timers.
 5. Find all overlaps from these final positions.
-6. Apply damage to targets, then at most one hull point to Latch if it isn't immune. Shots that hit are removed. During immunity they pass through.
-7. Destroyed skiffs drop their cell. Destroyed batteries cancel their stripe.
+6. Apply damage to targets, then at most one hull point to the fighter if it isn't immune. Shots that hit are removed. During immunity they pass through.
+7. Destroyed skiffs drop their cell, moved inside x 28 to 332 if needed. Destroyed batteries cancel their stripe, and destroyed sentries cancel a shot they haven't fired.
 8. Collected cells are removed and raise rank. The new pattern starts with the next shot.
 9. Decide the outcome: a destroyed drive wins, otherwise zero hull loses.
 10. Remove anything that has left the arena.
@@ -105,74 +116,118 @@ A battery destroyed on the tick its strike lands doesn't undo that hit. The stri
 
 ## Input
 
-**T8.** One finger steers, and nothing else moves Latch.
+**T8.** One finger steers, and nothing else moves the fighter.
 
 - `Main` remembers the index of the first finger down and ignores the rest. It adds up that finger's [`InputEventScreenDrag.relative`](https://docs.godotengine.org/en/stable/classes/class_inputeventscreendrag.html), which is already in viewport units, and passes the sum to the next `step`.
 - Lift, pause and any new encounter forget the finger and the unused drag. If a second finger is still down, it doesn't take over. The player touches again.
 - A touch that starts on Pause never steers. Check this by position, because the button consumes an emulated mouse event and not the touch itself.
-- Drag gain is 1.0†, because R1 moves Latch by the distance dragged. Start with no smoothing (tentative) and add some only if a thumb on a real phone shows a problem.
-- Turn on `agile_event_flushing` (Android). Leave physics interpolation off for Latch, since it delays movement. Use it for other objects only if a 120 Hz phone shows shaking.
+- Drag gain is 1.0†, because R1 moves the fighter by the distance dragged. Start with no smoothing (tentative) and add some only if a thumb on a real phone shows a problem.
+- Turn on `agile_event_flushing` (Android). Leave physics interpolation off for the fighter, since it delays movement. Use it for other objects only if a 120 Hz phone shows shaking.
 
 ## Starting values
 
 **T9.** Tuning values live in the `LaunchRail` resource and match this section. Every number here is **tentative** unless marked †. Earlier research notes disagree on some of them. This section replaces those notes.
 
-The order of the waves, what each one contains and the 1:50 and 2:00 marks are fixed. Exact entry times and positions are tentative.
-
-Damage is in whole points: a forward shot does 2, a diagonal 1.
+The order of the waves, the enemy types in each, the number of sentries, batteries and skiffs, and the 1:50 and 2:00 marks are fixed. Scout counts, entry times, attack times and positions are tentative, within [T16](#enemy-behavior).
 
 | Player | Value |
 | --- | --- |
 | Start position; flight area | (180, 520); x 28 to 332, y 220 to 570 |
 | Hit radius; hull; immunity | 8 units; 3†; 60 ticks† |
 | Fire interval; shot speed | 12 ticks; 600 units/s |
-| Diagonal angle | 16° from straight up |
+| Diagonals, both fighters | 16° from straight up, starting 20 units left and right of center, 1 damage each |
 | Cell fall speed; collect radius | 150 units/s; 26 units |
 
-| Target | Health | Rank 1 time to destroy, every shot landing |
+| Forward shots | Latch | Rail Sweeper |
 | --- | --- | --- |
-| Scout | 4 | 0.4 s |
-| Skiff | 8 | 0.8 s |
-| Sentry | 10 | 1.0 s |
-| Battery | 16 | 1.6 s |
-| Clamp, each | 160 | 16 s |
-| Drive | 90 | 9 s of open time |
+| Ranks 1 and 2 | One at x 0, 2 damage | Two at x −12 and +12, 1 damage each |
+| Rank 3 | Two at x −4 and +4, 2 damage each | Four at x −15, −9, +9 and +15, 1 damage each |
+| Forward damage per volley | 2, then 4 at rank 3 | 2, then 4 at rank 3 |
 
-**Sentry.** Locks aim at the start of a 0.6 s flash, then fires one shot at 240 units/s.
+x is measured from the fighter's center. R39 fixes the equal totals. The offsets are tentative.
 
-**Lane stripe, shared by batteries and clamps.** Five 60-unit lanes are centered at x = 60, 120, 180, 240 and 300. A left strike uses lanes 1 to 3, a right strike 3 to 5. It takes the one nearest Latch when the warning starts, then stays there. The warning lasts 60 ticks†, the strike 15. Deadbolt then rests 120 ticks†. A lone battery starts on Latch's side and alternates.
+Hit boxes match the drawn sizes in [T10](#art-and-depth), and a friendly shot counts as a point at its center. That gives each gun its own aiming window. This table is for rank 1. "Within" is how far the fighter's center can be from the target's, and the time assumes every such shot lands.
+
+| Target | Health | Latch | Sweeper, both shots | Sweeper, one shot |
+| --- | --- | --- | --- | --- |
+| Scout | 3 | Within 14, 0.4 s | Within 2, 0.4 s | Within 26, 0.6 s |
+| Skiff | 8 | Within 24, 0.8 s | Within 12, 0.8 s | Within 36, 1.6 s |
+| Sentry | 10 | Within 18, 1.0 s | Within 6, 1.0 s | Within 30, 2.0 s |
+| Battery | 16 | Within 20, 1.6 s | Within 8, 1.6 s | Within 32, 3.2 s |
+| Clamp, each | 160 | Within 32, 16 s | Within 20, 16 s | Within 44, 32 s |
+| Drive, open time | 90 | Within 36, 9 s | Within 24, 9 s | Within 48, 18 s |
+
+Scout health is 3, not 4, on purpose. Latch needs two volleys either way, but one Sweeper barrel needs three instead of four. That is what makes the Sweeper good at crossing scouts. At 4 it would match or trail Latch against every enemy.
+
+**Sentry.** Locks aim at the start of a 0.6 s flash, then fires one shot at 240 units/s. The shot has a 5-unit hit radius, so a center 13 units off its line is safe.
+
+**Lane stripe, shared by batteries and clamps.** Five 60-unit lanes are centered at x = 60, 120, 180, 240 and 300. A left strike uses lanes 1 to 3, a right strike 3 to 5. It takes the one nearest the fighter when the warning starts, then stays there. The warning lasts 60 ticks†, the strike 15. Deadbolt then rests 120 ticks†. A lone battery starts on the fighter's side and alternates.
+
+**Deadbolt's parts.** Clamps are centered at (90, 100) and (270, 100), the drive at (180, 110). A stripe edge runs under each clamp, so stepping between x 82 and x 98 escapes the left clamp's stripes while every forward shot of either gun still lands. The right side mirrors it.
 
 **Drive.** Closed 0.4 s, warning 0.5 s, wall falling from y = 150 at 150 units/s (about 3.3 s), open 120 ticks†. The gap is 80 units wide. Its center follows a fixed loop: 180, 125, 235, 290, 180, 70. No move is over 110 units.
 
-**Boss length on paper.** At rank 1, a clamp takes about 27 seconds if 60% of shots land. The drive breaks in the fifth opening, about 30 seconds in, if every shot in an opening lands. Rank 3 needs a third opening, at about 17 seconds, so it still sees the gap move twice. With two minutes of approach, a rank 1 clear comes to about three minutes.
+**Boss length on paper.** At rank 1, a clamp takes about 27 seconds if 60% of shots land. The drive breaks in the fifth opening, about 30 seconds in, if every shot in an opening lands. Rank 3 needs a third opening, at about 17 seconds, so it still sees the gap move twice.
+
+These times hold for both fighters when both Sweeper barrels land. A pilot who lands only one barrel all fight takes twice as long on the clamp, about 53 seconds, and needs nine openings, about 56 seconds. They can still win, because the boss has no time limit. [Step 7](implementation-plan.md#7-decide-whether-it-is-fun) checks how close real players come to that.
+
+With two minutes of approach, a rank 1 clear comes to about three minutes.
 
 ### Spawn list
 
-Times are when things enter. An enemy that isn't destroyed leaves at the time shown.
+Times are when things enter. An enemy that isn't destroyed leaves at the time shown. A scout **drops** straight down at the x given, or **crosses** between x 20 and x 340 at 80 units/s while it descends. Either takes 4 seconds from top to bottom.
 
 | Wave | Entries |
 | --- | --- |
-| W1 | 0:00 scouts x 120, 240 · 0:02.5 scouts x 80, 280 |
-| W2 | 0:09 sentry x 230, flash 0:11.2, leaves 0:15.5 · 0:13.5 scout x 80 |
-| W3 | 0:20 skiff crosses x 80 to 280 at y 210, 50 units/s · nothing else until 0:34 |
-| W4 | 0:34 scouts x 105, 255 · 0:38 scouts x 95, 265 · 0:39 sentry x 180, flash 0:41.5, leaves 0:46.5 |
-| W5 | 0:52 battery x 300, warnings 0:54, 0:57, 1:00, 1:03, leaves 1:04.5 · scouts 0:57 x 90, 1:01 x 250 |
-| W6 | 1:05 batteries x 60 and 300, leave 1:19.5 · left warnings 1:06, 1:11, 1:16 · right 1:08.5, 1:13.5 · scouts 1:08 x 180, 1:12 x 160, 1:16 x 200 |
-| W7 | 1:20 skiff x 300, y 120 to 470 at 85 units/s · 1:22 sentry x 120, flashes 1:23.5, 1:27.5, leaves 1:32 · scouts 1:26 x 70, 1:31 x 110 |
-| W8 | 1:38 battery x 120, warnings 1:40, 1:43.5, 1:47, leaves 1:49.5 · 1:39.5 sentry x 260, flashes 1:41, 1:45, leaves 1:49 · scouts 1:40 x 70 to 290, 1:43 x 290 to 70, 1:46 x 230 to 140 |
+| W1 | 0:00 two scouts cross, one from each side · 0:02.5 sentry x 230, flash 0:05, leaves 0:08.5 · 0:03.5 scout crosses from the right · 0:05 scout crosses from the left |
+| W2 | 0:09.5 sentry x 130, flash 0:12, leaves 0:15.5 · scouts drop 0:12.5 x 80, 0:13.3 x 110, 0:14.1 x 80 |
+| W3 | 0:20 skiff crosses from the left edge to the right at y 210, 60 units/s, gone by 0:26.8 · nothing else until 0:34 |
+| W4 | scout pairs drop at x 95 and 265 at 0:34, 0:36.5, 0:41.5, 0:45.5 · 0:38 sentry x 180, flash 0:40.5, leaves 0:46 |
+| W5 | 0:52 battery x 300, warnings 0:54, 0:57, 1:00, 1:03, leaves 1:04.5 · scouts 0:55.5 drops x 90, 0:57 crosses from the right, 0:59.5 drops x 120, 1:01 crosses from the left |
+| W6 | 1:05 batteries x 60 and 300, leave 1:19.5 · left warnings 1:06, 1:11, 1:16 · right 1:08.5, 1:13.5 · scouts 1:06.5 drops x 180, 1:08.5 crosses from the left, 1:10.5 drops x 160, 1:12 crosses from the right, 1:14 drops x 200, 1:16 crosses from the left |
+| W7 | 1:20 skiff enters at the top, x 300, straight down at 85 units/s, gone by 1:28.1 · 1:21.5 sentry x 120, flashes 1:24, 1:28, leaves 1:32 · scouts 1:26 drops x 70, 1:29 crosses from the right, 1:31 drops x 110, 1:33 crosses from the left |
+| W8 | 1:38 battery x 120, warnings 1:40, 1:43.5, 1:47, leaves 1:49.5 · 1:39 sentry x 260, flashes 1:41.5, 1:45.25, leaves 1:49 · scouts 1:39.5 and 1:44 cross from the left, 1:41 and 1:45 from the right, 1:42.5 drops x 180, 1:46 drops x 200 |
 | W9 | 1:50 clear the arena · 1:53 clamps close · 1:55 left and 1:57 right harmless preview stripes |
 
-Total: 19 scouts, 4 sentries, 4 batteries, 2 skiffs. Sentries hover at y 150 and batteries sit at y 130. Scouts take about four seconds to cross.
+Total: 46 enemies. That is 35 scouts, 5 sentries, 4 batteries and 2 skiffs. Sentries hover at y 150 and batteries sit at y 130.
+
+## Enemy behavior
+
+**T16.** Every wave stays inside these limits, whatever playtests change.
+
+- At most six enemies on screen, two of them armed.
+- One warning at a time. The next starts at least 0.25 s after the last warning, or the strike that follows it, has ended.
+- A sentry flashes no sooner than 2.5 s after it enters. A battery settles in 1.0 s and doesn't warn before that.
+- An enemy enters from an edge and can be hit once its center is inside the arena.
+- Scouts and skiffs never attack.
+- Neither rank nor fighter changes a spawn, a health value or an attack.
+
+This budget is worked out from the spawn list and health table. Update it when they change.
+
+| Wave | Length | Scouts, sentries, batteries, skiffs | Total health | Share of rank 1 fire needed | Most on screen | Warned attacks |
+| --- | --- | --- | --- | --- | --- | --- |
+| W1 | 9 s | 4, 1, 0, 0 | 22 | 24% | 4 | 1 shot |
+| W2 | 11 s | 3, 1, 0, 0 | 19 | 17% | 4 | 1 shot |
+| W3 | 14 s | 0, 0, 0, 1 | 8 | 6% | 1 | None |
+| W4 | 18 s | 8, 1, 0, 0 | 34 | 19% | 4 | 1 shot |
+| W5 | 13 s | 4, 0, 1, 0 | 28 | 22% | 3 | 4 stripes |
+| W6 | 15 s | 6, 0, 2, 0 | 50 | 33% | 5 | 5 stripes |
+| W7 | 18 s | 4, 1, 0, 1 | 30 | 17% | 3 | 2 shots |
+| W8 | 12 s | 6, 1, 1, 0 | 44 | 37% | 6 | 3 stripes, 2 shots |
+| W1 to W8 | 110 s | 35, 5, 4, 2 | 235 | 21% | 6 | 12 stripes, 7 shots |
+
+"Share of rank 1 fire needed" is the wave's health divided by 10 damage a second over its length. If 60% of shots land, W8 takes 61% of the time available. The last two columns assume nothing is destroyed. Pressure peaks in W6 and W8, with rests in W3 and W9.
 
 ## Art and depth
 
 **T10.** Art never changes the rules.
 
 - Draw at one art pixel per unit. Don't rotate or scale sprites at runtime. Draw the frames instead.
-- Back to front: stars, distant structures, rail and parked transports, ship shadows, stripes, enemies, explosions, friendly shots, Latch, cells, enemy shots, HUD.
+- Back to front: stars, distant structures, rail and parked transports, ship shadows, stripes, enemies, explosions, friendly shots, the fighter, cells, enemy shots, HUD.
 - Background layers scroll at 0.1, 0.4 and 1.0 of rail speed (tentative) and never affect the rules.
-- Latch has five banking frames chosen from sideways speed, with separate lit-barrel art for each rank. The shadow is the same silhouette at a fixed offset.
-- Approximate sizes in units: Latch 56, scout 28, sentry 36, battery 40, skiff 48, cell 24, enemy shot 10, clamp 64×80, drive 72×56 (tentative).
+- Each fighter has five banking frames chosen from sideways speed, with separate lit-barrel art for each rank. Its shadow is the same silhouette at a fixed offset.
+- Tell the fighters apart by outline, not color. Latch is short with a forked nose. The Sweeper is blunt with two barrels set apart. Both show the same bright center, because the hit area is the same.
+- Approximate sizes in units: each fighter 56, scout 28, sentry 36, battery 40, skiff 48, cell 24, enemy shot 10, clamp 64×80, drive 72×56 (tentative).
 - Keep one shared palette of about 32 colors. Record every image, sound and font in `game/CREDITS.md` with its creator, source and license.
 
 ## Audio
@@ -198,11 +253,16 @@ Total: 19 scouts, 4 sentries, 4 batteries, 2 skiffs. Sentries hover at y 150 and
 
 | Case | Expected | Step |
 | --- | --- | --- |
+| Only one Sweeper shot hits | It does its 1 damage. The other flies on | 3 |
+| Two shots reach a target with 1 health left | One kill and one drop. Both shots are removed | 3 |
+| Sentry destroyed during its flash | It never fires. A shot already in the air continues | 4 |
+| Choose or Launch tapped twice | One screen change, one run | 6 |
+| Changing fighter from the map after a run | The next launch uses the new fighter at rank 1. Scrap Belt stays as it was | 6 |
 | Two hits on one tick, or within a second | One hull point lost | 2 |
-| Drag far past an edge, then reverse | Latch moves back at once | 2 |
+| Drag far past an edge, then reverse | The fighter moves back at once | 2 |
 | Second finger lands or first lifts | No jump, no takeover | 2 |
 | Pause during a warning, twice, or by call and lock together | One pause. Same ticks left on resume | 2, 4 |
-| Skiff destroyed at the arena edge | Cell drops there and can still be reached | 3 |
+| Skiff destroyed at the arena edge | Cell drops inside x 28 to 332, where it can be reached | 3 |
 | Cell collected and hull hit on one tick | Both apply | 3 |
 | Cell or attack still active at 1:50 | Removed, no upgrade, no damage | 4 |
 | Battery destroyed mid-warning | Its strike never lands | 4 |
@@ -211,7 +271,7 @@ Total: 19 scouts, 4 sentries, 4 batteries, 2 skiffs. Sentries hover at y 150 and
 | Drive and last hull point on one tick | Win | 5, 6 |
 | Retry or Replay tapped twice | One new run | 6 |
 | Pause or Back during the victory sequence | Freezes, then finishes on Resume | 6 |
-| App closed by Android | Opens at the briefing | 6 |
+| App closed by Android | Opens at the fighter screen, Latch selected, Scrap Belt hidden | 6 |
 
 Accounts, permissions, network failure and hostile input don't apply. The game takes only touches and reads only files it ships with.
 
@@ -224,7 +284,8 @@ godot --headless --path game --script res://test/run_tests.gd
 ```
 
 - **Rule tests** drive `Encounter` through `step` and read its public state. Expected values are literals from the PRD or this page, not read from the tuning resource. A test about a tentative value passes its own small stage data, so tuning doesn't break it.
-- **One flow test** loads the real `Main` scene and sends touch events and lifecycle notifications: launch, lose, retry, clear, replay.
+- **One flow test** loads the real `Main` scene and sends touch events and lifecycle notifications: choose, launch, lose, retry, clear, replay, map.
+- **Both fighters.** Tests about damage, aim, or beating a wave or boss run once per fighter. Tests about hull, pause and endings run with one, because those rules are shared.
 - **Screens** are inspected in the running game at 360×640 and 360×800.
 - **Phone checks** cover what tests can't: thumb feel, readability, sound, heat and frame rate.
 
