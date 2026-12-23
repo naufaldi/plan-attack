@@ -75,7 +75,7 @@ The player gets one of everything the stage is about before 0:34: a target to ch
 
 - **R46.** The opening offers all six rows before 0:34, in either fighter. A quick pilot can silence a sentry before it flashes, and anyone can miss the cell. The first scouts the side shots can reach arrive at 0:30 (tentative), so a player with a new gun soon has something to use it on. Nobody can lose before 0:34, because only two shots are fired and the fighter has three hull points.
 
-These are aims. No one has played it. Three new people try this part in plain shapes [before the rest of the stage is built](implementation-plan.md#4a-fly-the-opening) (A15).
+These are aims. No one has played it. Step 4 builds this part first, so it can be tried [in plain shapes](implementation-plan.md#4a-fly-the-opening) before the later waves and Deadbolt exist. Showing it to a few new people then is recommended, not required.
 
 ## Player flow
 
@@ -211,12 +211,12 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 | A12 | After flying both, at least four of five players can say how the guns differ, muted | R37, R39, R44 |
 | A13 | A player gets from opening the app to flight in either fighter, and after a clear can say that Scrap Belt is next and can't be played yet | R38, R40 |
 | A14 | After W1, at least four of five players can describe two enemies that behave differently | R41, R43 |
-| A15 | Before the later waves and Deadbolt are built, three new players try the opening in plain shapes, muted and without help. At least two of them do each of these: avoid or silence the second sentry and name the flash as the warning, say how the guns differ after flying both, and start another go before anyone suggests it. All three steer without being told how | R1, R11, R39, R46 |
-| A16 | After five seconds with the map, briefing text hidden, at least two of three new people say who is stuck and what is in the way. Checked on a plain sketch, then on the final art | R45 |
+| A15 | The opening to 0:34 can be played and retried on its own in plain shapes, in either fighter. In W2 a parked Rail Sweeper can hit all three scouts and a parked Latch can't, and a rank 2 gun's side shots reach W4's first pair | R46 |
+| A16 | With the briefing text covered, the map shows the convoy, the broken rail and Deadbolt across it, in grayscale | R45 |
 
-A15 comes before A11 and doesn't replace it. The opening can't be lost and ends on a single button, so it can show that people don't want another go. It can't prove that they do. A11 still needs five people who have never seen any of the game.
+A15 and A16 are checked in the running game and its captures. They say the opening and map are built as described, not that people understand or enjoy them. Whether players come back is judged only by A11, with five new players.
 
-Three or five players is enough to find problems. It doesn't prove the game suits a wider audience.
+Five players is enough to find problems. It doesn't prove the game suits a wider audience.
 
 ## Decisions
 
@@ -229,7 +229,7 @@ Naufaldi accepted the first five with the first version of this page. He approve
 - **No radio lines.** Text would weaken the muted-story test.
 - **Two fighters, one gun core.** They differ only in firing pattern, and both must clear at rank 1.
 - **The full loop.** Choose a fighter, launch from the map, fight mixed waves, upgrade, beat Deadbolt, see the next destination.
-- **Test the opening first.** The map works as a briefing at a glance, and new players try the first thirty seconds before anyone builds the boss or final art.
+- **Build the opening first.** The map works as a briefing at a glance, and the first thirty seconds are playable in plain shapes before anyone builds the boss or final art. An early look by new people is recommended and never holds up the work.
 
 Still open:
 

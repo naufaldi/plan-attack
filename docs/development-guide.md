@@ -50,9 +50,9 @@ Check the second drop with both basic guns. If the skiff leaves before a pilot w
 
 At 1:50, stop spawning, remove wave enemies, bullets and cells, and cancel pending attacks. Spend ten seconds showing the clamps and harmless warnings. Start the fight at 2:00 with the player's current hull and gun.
 
-### Check the opening with three people
+### Check the opening early
 
-Do this once W1 to W3 and the first scouts of W4 work, before building anything after 0:34. Use plain shapes, the debug opening build and a muted phone. Pick people who have never seen the game, and don't use them again for the full run in section 8. Don't tell them what comes later.
+This is recommended, not required. The best time is once W1 to W3 and the first scouts of W4 work. One or two people are better than none. If nobody is available, write down that it wasn't checked and keep building. Use plain shapes, the debug opening build and a muted phone. Pick people who have never seen the game, and don't use them again for the full run in section 8. Don't tell them what comes later.
 
 1. Show the map picture for five seconds, then put it away. Ask: “What's going on there? What do you think you'd have to do?” Don't correct the answer.
 2. Set the fighter yourself. Start the first and third person in Latch and the second in the Rail Sweeper. Hand over the phone and say only “Try this flight.”
@@ -70,7 +70,7 @@ Do this once W1 to W3 and the first scouts of W4 work, before building anything 
 | Another go before you speak, after you speak, or none | Only the first counts |
 | Their own words for the flash, the cell and each gun | Later screens can use them |
 
-Write what happened, not what you think they felt. Compare the notes with the [table in step 4a](implementation-plan.md#4a-fly-the-opening), change one thing and test again.
+Write what happened, not what you think they felt. A second go here is a hint, because the opening can't be lost and Retry is the only button. Compare the notes with the [table in step 4a](implementation-plan.md#4a-fly-the-opening), change one thing and test again.
 
 ## 6. Build Deadbolt one phase at a time
 

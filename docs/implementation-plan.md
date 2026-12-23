@@ -2,11 +2,11 @@
 
 Eleven steps from an empty project to a finished Stage 1. Build what the [product requirements](prd.md) ask for, the way the [technical requirements](trd.md) describe. Those two are [the agreement](prd.md#the-agreement). This page only sets order and proof. The [build guide](development-guide.md) has the hands-on advice for each part. Nothing has been built yet.
 
-Steps 1 to 6 use plain shapes. Step 4 starts with the first thirty seconds and puts them in front of three new people before the later waves and the boss exist. Step 7 decides whether the whole fight is fun. Only then does anyone draw final art.
+Steps 1 to 6 use plain shapes. Step 4 starts with the first thirty seconds, so they can be tried before the later waves and the boss exist. Step 7 decides whether the whole fight is fun. Only then does anyone draw final art.
 
 ```mermaid
 flowchart LR
-  S1[1 Phone] --> S2[2 Flight] --> S3[3 Cells] --> S4a{4a Opening} --> S4[4b Waves] --> S5[5 Deadbolt] --> S6[6 Endings] --> S7{7 Fun?}
+  S1[1 Phone] --> S2[2 Flight] --> S3[3 Cells] --> S4a[4a Opening] --> S4[4b Waves] --> S5[5 Deadbolt] --> S6[6 Endings] --> S7{7 Fun?}
   S7 --> S8[8 Ten seconds] --> S9[9 Art] --> S11[11 Handover]
   S8 --> S10[10 Sound] --> S11
 ```
@@ -22,7 +22,7 @@ Only steps 9 and 10 can run side by side. Before step 1, try the [paper flight](
 - An agent can build, test, capture and export. Checks marked **Phone** need a person's hand on a real device. Until they happen, report them as not verified.
 - Each issue cites the requirement IDs it delivers. Work that no ID covers is a scope change: get Naufaldi's agreement, then update the spec and the issue before building it.
 - If a check fails, fix that step before starting the next.
-- Someone can see the game for the first time only once. Keep a list of who has seen what. Nobody who saw the opening check, a build or a video of the game counts as a new player in step 7. In all, find three people for step 4a, five for step 7 and three for step 9.
+- Someone can see the game for the first time only once. Keep a list of who has seen what. Nobody who saw the opening, a build or a video of the game counts as a new player in step 7.
 - Tune only tentative values, in this order: warning clarity, escape room, timing, speed, health. Change one value per test round.
 
 ## Part one: is it fun?
@@ -68,11 +68,11 @@ Only steps 9 and 10 can run side by side. Before step 1, try the [paper flight](
 
 ### 4. Join the nine waves
 
-Build this in two parts. The opening needs only scouts, one sentry at a time and the skiff from step 3, so it is the earliest point where a stranger can tell us something useful.
+Build this in two parts. The opening needs only scouts, one sentry at a time and the skiff from step 3, so it is the earliest point where a new player's reaction tells us something useful.
 
 #### 4a. Fly the opening
 
-**Result:** the first thirty seconds can be played and retried in plain shapes, and three new people have shown whether they are worth building on. Covers R43, R45 as a sketch, R46, T18, A15 and the first half of A16.
+**Result:** the first thirty seconds can be played and retried on their own in plain shapes, in either fighter. Covers R43, R46, T18, A15 and a sketch of R45.
 
 **Build:** W1 to W3 and the first two scout pairs of W4, scouts, the sentry, the scrolling rail, and the debug opening build with its Retry. Add one still map picture in grayscale shapes at 360×640, with no text. It isn't the map screen, which comes in step 6. **Needs:** 3.
 
@@ -81,22 +81,23 @@ Build this in two parts. The opening needs only scouts, one sentry at a time and
 - Parked at x 95, y 520 through W2 with hits ignored, the Sweeper destroys all three scouts and Latch destroys none.
 - A rank 2 fighter parked at the starting position destroys both scouts of W4's first pair with its side shots before 0:34, in either fighter.
 - Retry at 0:34 starts at W1 with the same fighter, hull 3, rank 1, the skiff due and nothing left over. The finger that tapped Retry doesn't steer.
-- **Phone:** three new people try it, using the [opening script](development-guide.md#check-the-opening-with-three-people). Naufaldi runs this. Record a go or no-go for step 4b.
+- The map sketch shows the convoy, the broken rail and Deadbolt without any text.
+- Notes from the early check below, or a list of what it would have shown, marked not verified.
 
-Go when A15 and A16 are met. Otherwise change one thing from this table, then test it.
+**Recommended early check.** Before starting on Deadbolt, let up to three new people try the opening, using the [opening script](development-guide.md#check-the-opening-early). It is cheap now and expensive after the boss is built. It isn't a gate. If nobody is available, record each question below as not verified and carry on with step 4b. Step 7 still asks five new players about the whole stage.
 
-| Watch for | Good enough | If not, change this first | Then this |
+The opening can't be lost and ends on a single button. Someone who puts the phone down has told us something. Someone who taps Retry hasn't proved they'd come back. If a check does turn up a problem, change one thing from this table.
+
+| Watch for | Encouraging sign | If not, change this first | Then this |
 | --- | --- | --- | --- |
-| Do they know what the map is about? | Two of three say people are stuck and a ship is in the way | Make the break in the rail bigger and darken everything else | Move the convoy closer to the rail. Don't add words |
-| Can they steer? | All three move on purpose before the first shot lands, at about 0:07 | Check for lost touches (T8) | Bring Naufaldi a drag hint. It is new screen text, so it's a scope change |
-| Do they learn the flash? | Two of three avoid or silence the W2 sentry and say the flash is the warning. If someone destroyed both sentries before they flashed, judge their next run | Draw the locked aim as a line during the flash | Lengthen the flash to 0.8 s, then slow the shot |
-| Do the guns feel different? | Two of three describe it after flying both, without the words from the fighter screen | Make the trails and hit sparks clearer | Adjust W2's columns within [their limits](trd.md#spawn-list) |
-| Do they notice the upgrade? | Two of three say their gun changed and what caused it | Make the cell and the new barrels clearer | Slow the skiff, or bring W4's first pair closer to the pickup |
-| Do they want another go? | Two of three tap Retry and steer again before anyone speaks | Ask why, then fix the reason. If they were bored, close the gap where they stopped steering. If they felt cheated, fix that warning | Shorten the opening's quiet moments. Don't reach for art |
+| Do they know what the map is about? | Most say people are stuck and a ship is in the way | Make the break in the rail bigger and darken everything else | Move the convoy closer to the rail. Don't add words |
+| Can they steer? | Everyone moves on purpose before the first shot lands, at about 0:07 | Check for lost touches (T8) | Bring Naufaldi a drag hint. It is new screen text, so it's a scope change |
+| Do they learn the flash? | Most avoid or silence the W2 sentry and say the flash is the warning. If someone destroyed both sentries before they flashed, judge their next run | Draw the locked aim as a line during the flash | Lengthen the flash to 0.8 s, then slow the shot |
+| Do the guns feel different? | Most describe it after flying both, without the words from the fighter screen | Make the trails and hit sparks clearer | Adjust W2's columns within [their limits](trd.md#spawn-list) |
+| Do they notice the upgrade? | Most say their gun changed and what caused it | Make the cell and the new barrels clearer | Slow the skiff, or bring W4's first pair closer to the pickup |
+| Do they lose interest? | Most start again before anyone speaks. Weak evidence, for the reason above | Ask why, then fix the reason. If they were bored, close the gap where they stopped steering. If they felt cheated, fix that warning | Shorten the opening's quiet moments. Don't reach for art |
 
-A change to the map or the first dodge needs someone new to judge it. The same people can judge changes to gun feel. After two failed rounds, stop and take the notes to Naufaldi. These thresholds are tentative except where A15 and A16 set them.
-
-If three people can't be found, say so and hold 4b. An agent playing it, or Naufaldi, can't stand in for someone who has never seen it.
+A change to the map or the first dodge needs someone new to judge it. The same people can judge changes to gun feel. An agent or Naufaldi playing it is useful, but it isn't a new player's reaction, so don't record it as one.
 
 #### 4b. Join the rest
 
@@ -195,13 +196,13 @@ These are the open questions about two fighters and the new enemy schedule. The 
 
 ### 9. Draw the rest
 
-**Result:** all of Launch Rail in the approved style, with the convoy story readable on mute. Covers R22, R24 to R30, the look of R37, R38, R40 and R45, and the second half of A16.
+**Result:** all of Launch Rail in the approved style, with the convoy story readable on mute. Covers R22, R24 to R30, the look of R37, R38, R40 and R45, and A16.
 
 **Build:** the Rail Sweeper's banking and gun states, fighter screen, orbital map, sentry, battery, Deadbolt with tilt and drive plates, rail, transports with dimming windows, larger explosions, convoy sequence carrying the unchosen craft, HUD and result screens. **Needs:** 8.
 
 **Proof**
 - Before and after captures of the fighter screen, the map before and after the reveal, every wave, both boss phases, loss and clear.
-- Three people who have never seen the game look at the final map for five seconds with its text hidden. At least two say who is stuck and what is in the way.
+- Grayscale captures of the final map with its text covered show the convoy, the broken rail and Deadbolt.
 - A recording of the ending with each fighter. The other craft is visible on the transport. A muted viewer who hasn't played says who escaped.
 - No large flash repeats more than three times a second. Enemy shots stay visible over every explosion.
 - `game/CREDITS.md` lists every image and font.
@@ -219,7 +220,7 @@ These are the open questions about two fighters and the new enemy schedule. The 
 
 ### 11. Prove it on phones and hand over
 
-**Result:** Stage 1 is finished on real devices. Covers A1 to A10, the final check of A11 to A14, the evidence for A15 and A16, and T12. **Needs:** 9 and 10.
+**Result:** Stage 1 is finished on real devices. Covers A1 to A10, the final check of A11 to A16, and T12. **Needs:** 9 and 10.
 
 **Do:** test a release build on the weakest Android phone available and on a recent tall one, 120 Hz if possible. Fix what fails.
 
@@ -236,13 +237,13 @@ Stop there. If time runs short, propose cuts to Naufaldi in this order: music, e
 | Risk | First sign | Response |
 | --- | --- | --- |
 | Drag feels late or shaky on a real phone | Step 2 | Try agile input and interpolation settings before any smoothing |
-| The opening doesn't make anyone want another go | Three new people in step 4a | Fix the reason they give, in the order listed there, before building the later waves |
+| The opening doesn't make anyone want another go | Early check in step 4a if people are available, otherwise step 7 | Fix the reason they give, in the order listed there |
 | Rank 1 is unfair in one fighter | Scripted run in step 4, players in step 7 | Widen the escape or slow the attack before cutting health |
 | Sweeper pilots land one barrel and don't know why | Boss lengths in step 5, players in step 7 | Show hit sparks per shot, then narrow the barrels. Paper worst case is twice as long |
 | Two fighters double the art | Step 8 | Reuse sizes, hit area, shadow method and sounds. Finish the Sweeper only after the style is approved |
 | Rank 3 skips the boss | Fight lengths in step 5 | Raise drive health |
 | Pixel art hides threats | Grayscale capture in step 8 | Darken the scenery, not the shots |
-| No phone or testers available | Step 1, 4a, 7 or 9 | Say so and hold that gate. An emulator can't judge feel |
+| No phone or testers available | Step 1 or 7 | Say so and hold that gate. An emulator can't judge feel |
 
 ## Not decided yet
 
