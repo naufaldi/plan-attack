@@ -1,6 +1,6 @@
 # Break Orbit: implementation plan
 
-Eleven steps from an empty project to a finished Stage 1. Build what the [product requirements](prd.md) ask for, the way the [technical requirements](trd.md) describe. Those two are [the agreement](prd.md#the-agreement). This page only sets order and proof. The [build guide](development-guide.md) has the hands-on advice for each part. The prototype in `game/` covers steps 1 through 6 and the step 6b and 6c expansions. The step 7 playtest still decides whether to proceed to final sound production beyond the prototype cues.
+Eleven steps from an empty project to a finished Stage 1. Build what the [product requirements](prd.md) ask for, the way the [technical requirements](trd.md) describe. Those two are [the agreement](prd.md#the-agreement). This page only sets order and proof. The [build guide](development-guide.md) has the hands-on advice for each part. The prototype in `game/` covers steps 1 through 6 and the step 6b, 6c and 6d expansions. The step 7 playtest still decides whether to proceed to final sound production beyond the prototype cues.
 
 Steps 1 to 6 use plain shapes. Step 4 starts with the first thirty seconds, so they can be tried before the later waves and the boss exist. Step 7 decides whether the whole fight is fun. Only then does anyone draw final art.
 
@@ -153,7 +153,7 @@ A change to the map or the first dodge needs someone new to judge it. The same p
 **Build:** sector data, boundaries and backdrops in `LaunchRail` and the views, subtype variants in the spawn list and `Encounter`, `Fighter` mode tables and the `Encounter` firing schedule, `Main` and `HUD` state for gun mode and the Field Log overlay, HUD progress strip, epilogue copy, original sprites and ordnance, and procedural cues for alternate modes and sector changes.
 
 **Proof:**
-- Step 6c revises the later waves. Every fighter, rank and mode uses the same 44 scheduled entries. W1 to W3 and the first two pairs of W4 keep their original timings.
+- Step 6c revises the later waves, and step 6d replaces that schedule. Every fighter, rank and mode uses the same scheduled entries (44 when 6c was built). W1 to W3 and the first two pairs of W4 keep their original timings.
 - Pressure ceilings and warning spacing hold across W1 to W8 when nothing is destroyed, including twin-arc flashes and carriage warnings.
 - Each subtype behaves as T21 says. Twin-arc aim is symmetric, stays pointed down and matches its fired shots. Destroying a twin-arc sentry mid-flash fires neither shot. Destroying a carriage battery mid-warning cancels its lane beam. The W7 escort pauses, drops a collectible cell and is gone before W8.
 - All four modes deal 10 DPS at rank 1 and 20 at rank 3. Diagonal volleys keep their 12-tick cycle in every mode. Scripted rank 1 and 3 boss fights win from both sides in all four modes. A rank 1 pilot that avoids enemy bodies and reacts after warnings reaches 2:00 unharmed in all four.
@@ -170,13 +170,29 @@ A change to the map or the first dodge needs someone new to judge it. The same p
 **Build** the new gun positions, beam widths, tower movement, shell damage and asteroid splits in `LaunchRail` and `Encounter`. Fit W4–W8 into T16. Use a test pilot that reacts to visible hazards. Connect those same gun positions to the pixel art and sounds. Give each threat a portrait, stats and a counter in the Field Log. Export the signed Android debug build.
 
 **Proof:**
-- Docs match `LaunchRail` literals and the actual final W1–W8 schedule (44 scheduled entries; real HP 270; 19 warnings; scheduled peak 6).
+- Docs match `LaunchRail` literals and the actual final W1–W8 schedule. At 6c that was 44 scheduled entries, 270 health and 19 warnings, with a scheduled peak of 6. Step 6d supersedes these numbers.
 - Every battery, carriage battery, clamp, sentry, twin-arc sentry, Rail Turret and Siege Tower warns, spawns, draws and hits from `enemy_muzzles` / `clamp_muzzle` with fitted widths 40 and 48; zero projected aim lines, lanes, arrows, connectors or gap markers. A battery at x300 strikes x300, clamps strike from (90, 140) and (270, 140), twin shots leave their two muzzles, and tower shots leave rounded rotated pixel muzzles.
 - The towers scroll at 40 units/s, turn in 5° steps and lock their aim through release. Breaking one cancels its charge. At full hull a heavy shell leaves one point and 60 ticks of immunity. At one or two points the loss frame retains the shell. Simultaneous hits cost at most two. Verify that the shell stands out in grayscale.
 - Both asteroid sizes drift and crack at half health. Destroying a large one spawns two small ones with `prev_position = position`. Neither size fires. All debris clears at 1:50.
 - T16 pressure tests with true final stage data pass in every fighter and mode; W1–W3 and W4a remain unchanged. A rank 1 warning-only pilot reaches 2:00 with 3/3 hull in all four modes; Deadbolt is beaten at ranks 1 and 3 from both clamp sides in all four modes under muzzle-aligned clamp beams, and a one-barrel Sweeper still wins legitimately from a beam-safe position.
 - Field Log > Threats shows the 5×3 grid in the decided order with one labeled live-stat detail, no PREV/NEXT, selection kept across tab switches and reset on Close/Back/screen change, tiles ≥48 dp at 360×640 and 360×800 including 1.25 scale and cutouts, and all map inputs blocked behind the log.
 - Inspect desktop captures at 360×640 and 360×800 in color and grayscale and check the signed debug APK in the Android emulator. Credit each new sheet and sound cue.
+
+### 6d. Arcade pass
+
+**Result:** from 0:34 to 1:50 the guns live long enough to shoot, and their shots make the player move, while the opening stays as gentle as it was. Covers A27, with R10, R12, R41, R49, A23 and A24 and T7, T9, T13, T16, T19, T21 and T24. **Needs:** 6c.
+
+**Build:** in `LaunchRail`, the new health values, `twin_sentry_health`, the 15° sweep and its 10-tick gap, and the W4 to W8 spawn list. In `Encounter`, the pinch before each spread and the one-barrel-at-a-time sweep. In the view, lamps that stay on until their barrel fires, drawn above every enemy body. Update the Field Log copy. Add `test/bounded_pilot.gd`, a pilot with a speed limit and a reaction delay that reads only what is on screen.
+
+**Proof:**
+- The schedule matches T9: 46 entries, 351 health and 36 warnings at the listed ticks, the same in every fighter, mode and rank. At most six scheduled and two armed. Each warning starts at least 15 ticks after the last round, beam or shell before it.
+- Every entry through tick 1980 and the plain sentry's health are unchanged, and the opening tests pass unedited.
+- In all four modes, the pilot that chases guns without dodging loses before 1:50. Count attacks separately over the full approach as described in A27. Check parking at 20 positions across the arena from 0:34, starting at rank 1 or 2.
+- In all four modes, the bounded pilot reaches 2:00 with full hull at rank 1 and wins from either clamp. Catching both cells, it reaches 2:00 at rank 3 with full hull. None of these runs edits hull, health, rank or position.
+- Destroying a turret mid-sweep or a twin-arc mid-flash cancels what it hasn't fired. Pause, Retry and a loss mid-sweep leave nothing behind.
+- Captures at 360×640 and 360×800, in color and grayscale, show both twin volleys, the unfired lamps, and the lit gun behind each bulwark.
+
+The two to four tries goal is for step 7. If a value has to move, change one at a time in the order given there.
 
 ### 7. Decide whether it is fun
 

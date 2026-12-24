@@ -29,11 +29,13 @@ static func forbidden_intervals(encounter: Encounter, ship_y: float, avoid_cells
 			var muzzles: PackedVector2Array = encounter.enemy_muzzles(enemy)
 			_add_warning_lines(muzzles, dirs, stage.hit_radius + stage.enemy_shot_radius + 6.0,
 				ship_y, stage.nose_offset, intervals)
-		elif enemy.kind == &"turret" and enemy.charging:
-			var dirs: PackedVector2Array = enemy.lock_directions
-			if dirs.is_empty():
-				dirs = PackedVector2Array([enemy.lock_direction])
-			var muzzles: PackedVector2Array = encounter.enemy_muzzles(enemy)
+		elif enemy.kind == &"turret" and (enemy.charging or enemy.burst_left > 0):
+			var all_muzzles: PackedVector2Array = encounter.enemy_muzzles(enemy)
+			var muzzles := PackedVector2Array()
+			var dirs := PackedVector2Array()
+			for barrel in encounter.unfired_barrels(enemy):
+				muzzles.append(all_muzzles[barrel])
+				dirs.append(enemy.lock_directions[barrel])
 			var shot_radius: float = stage.heavy_shell_radius \
 				if enemy.variant == &"siege_tower" else stage.enemy_shot_radius
 			_add_warning_lines(muzzles, dirs, stage.hit_radius + shot_radius + 6.0,

@@ -52,10 +52,10 @@ Craft notes:
 Threat notes:
 - Scout and Weaver: Unarmed spotter drones that crowd firing lanes. Their bodies hurt on contact. Weavers bank across two rails to break target lock.
 - Bulwark: Heavy unarmed salvage barge repurposed as a moving shield ahead of defense guns. Its hull hurts on contact.
-- Sentry and Twin-Arc: Automated pickets. A single bright muzzle marks a standard picket. Two muzzles mean a narrow V around your last fix. Their bodies hurt on contact.
+- Sentry and Twin-Arc: Automated pickets. A single bright muzzle marks a standard picket. Two muzzles close on your last fix with the first pair, then open into a narrow V with the next. Their bodies hurt on contact.
 - Battery and Carriage: Rail dischargers under Deadbolt's relay. They charge locally at the gun, then fire straight down from the same barrel. Carriage units slide along the gantry between strikes, locking down before discharge.
 - The supply skiff and its escort haul stolen coil charge. Break them for power cells.
-- Directive 4 took over the mining mounts when the evacuation order lost its seal. The Rail Turret still fires the three-bore fan that cleared loose slag. The Siege Tower once punched a path through the Scrap Belt. It now turns that heavy shell on the convoy.
+- Directive 4 took over the mining mounts when the evacuation order lost its seal. The Rail Turret still sweeps its three bores one after another, the way it cleared loose slag. The Siege Tower once punched a path through the Scrap Belt. It now turns that heavy shell on the convoy.
 - Rail discharges have shaken loose two sizes of asteroid. Hot cracks spread through the big ones. Shoot one early and let its two fragments drift apart.
 - Deadbolt grips Rail 01 with two clamps. Each jaw fires down from its own barrel. After either jaw breaks, a row of launch ports feeds the walls of pellets that guard the drive.
 
@@ -93,12 +93,12 @@ Start above the parked transports in Berth Yard. Follow the twin rails past the 
 | Elapsed | Encounter | Decision |
 | --- | --- | --- |
 | 0:00–0:20 | Scouts cross from both sides while a sentry settles above them, flashes, locks onto your position and fires one slow shot. A second sentry then covers a column of scouts. | Chase the scouts or silence the sentry. Next, bait its shot away and swing back. |
-| 0:20–0:52 | A skiff crosses the rails and two pairs of scouts dive past. A Rail Turret rolls into view on a bolted arm, followed by a twin sentry and tumbling ore. | Catch the cell, then slip between the fan shots. Break the large rock while there is room for its fragments to separate. |
-| 0:52–1:20 | A battery fires from the right. At Lockdown Gate the next beam gun slides along its carriage. A turret on the left fires across the rail. | Stay clear of the glowing barrel, then move under it to fire back. Watch the moving turret between beams. |
-| 1:20–1:50 | A twin sentry covers the second skiff as it pauses. The Siege Tower arrives at 1:38, followed by a twin sentry and a large asteroid. | Decide whether to chase the last cell. Dodge the heavy shell first. A direct hit costs two hull points. |
+| 0:20–0:52 | A skiff crosses the rails and two pairs of scouts dive past. A Rail Turret rolls into view on a bolted arm and sweeps the rail three times. A twin sentry and tumbling ore follow. | Catch the cell. Leave the turret's center line and wait for its last barrel. Take one short step after each twin flash. Break the large rock while there is room for its fragments to separate. |
+| 0:52–1:20 | A bulwark shields a battery that fires down the center. At Lockdown Gate the next beam gun slides across the middle on its carriage, taking turns with a turret on the left. | Break the shield or shoot past its edge. Stay clear of the glowing barrel, then move under it to fire back. |
+| 1:20–1:50 | A shielded twin sentry covers the second skiff as it pauses. Two scouts close in as another twin takes over. The Siege Tower arrives at 1:38 behind a bulwark, followed by a twin sentry and a large asteroid. | Decide whether to chase the last cell, then which gun to silence. Dodge the heavy shell first. A direct hit costs two hull points. |
 | 1:50–2:00 | End the waves, clear remaining hazards and pickups, and show both clamps closing. Preview the clamp charge and local discharge harmlessly. | Pick a clamp to attack first. |
 
-The approach has 44 scheduled enemies and obstacles. At most two can fire at once. Only one gun charges at a time, with at least a quarter second between warnings. A large asteroid releases two smaller rocks only when shot apart. The [stage table](trd.md#enemy-behavior) gives the schedule, health budget and peak counts.
+The approach has 46 scheduled enemies and obstacles. At most two armed enemies are on screen. Only one gun attacks at a time, with at least a quarter second between the last shot of one attack and the next warning. A large asteroid releases two smaller rocks only when shot apart. The [stage table](trd.md#enemy-behavior) gives the schedule, health budget and peak counts.
 
 ### Boss: Deadbolt
 

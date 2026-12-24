@@ -50,6 +50,9 @@ class Enemy:
 	var charging: bool = false
 	var charge_start_tick: int = 0
 	var charge_total: int = 0
+	## Rounds a tower still has to fire, and the tick its next one is due.
+	var burst_left: int = 0
+	var burst_tick: int = 0
 	## Asteroid drift in units per second.
 	var drift: Vector2 = Vector2.ZERO
 
@@ -279,6 +282,8 @@ func _spawn(entry: Dictionary) -> void:
 		&"bulwark":
 			enemy.size = stage.bulwark_size
 			enemy.health = stage.bulwark_health
+		&"twin_sentry":
+			enemy.health = stage.twin_sentry_health
 		&"carriage_battery":
 			var rail_xs: PackedFloat32Array = entry.get("rail_xs", PackedFloat32Array())
 			enemy.rail_xs = rail_xs
@@ -488,10 +493,32 @@ func enemy_muzzles(enemy: Enemy) -> PackedVector2Array:
 	return out
 
 
+## Barrels of a tower that are lit and still have to fire, next one first.
+## A sweep runs from the arena's side toward its center.
+func unfired_barrels(enemy: Enemy) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var count: int = enemy.lock_directions.size()
+	var left: int = count if enemy.charging else enemy.burst_left
+	for index in range(count - left, count):
+		out.append(count - 1 - index if enemy.position.x > ARENA.x / 2.0 else index)
+	return out
+
+
 ## Single source of origin for a Deadbolt clamp beam or local preview.
 func clamp_muzzle(index: int) -> Vector2:
 	var at: Vector2 = stage.clamp_positions[clampi(index, 0, stage.clamp_positions.size() - 1)]
 	return at + Vector2(0.0, stage.clamp_size.y / 2.0)
+
+
+## A twin-arc's closing volley: each barrel aims at the ship from its own muzzle.
+func _pinch_directions(muzzles: PackedVector2Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var limit: float = deg_to_rad(stage.twin_aim_limit_deg)
+	for muzzle in muzzles:
+		var to_ship: Vector2 = ship - muzzle
+		var angle: float = clampf(atan2(to_ship.x, to_ship.y), -limit, limit)
+		out.append(Vector2(sin(angle), cos(angle)))
+	return out
 
 
 func _turret_directions(enemy: Enemy) -> PackedVector2Array:
@@ -541,11 +568,14 @@ func _schedule_attacks() -> void:
 						base_angle = clampf(base_angle, -limit, limit)
 					enemy.aim_angle = base_angle
 					enemy.lock_direction = Vector2(sin(base_angle), cos(base_angle))
-					var spread: float = deg_to_rad(stage.twin_spread_deg)
-					enemy.lock_directions = PackedVector2Array([
-						Vector2(sin(base_angle - spread), cos(base_angle - spread)),
-						Vector2(sin(base_angle + spread), cos(base_angle + spread)),
-					])
+					if enemy.next_flash % 2 == 0:
+						enemy.lock_directions = _pinch_directions(muzzles)
+					else:
+						var spread: float = deg_to_rad(stage.twin_spread_deg)
+						enemy.lock_directions = PackedVector2Array([
+							Vector2(sin(base_angle - spread), cos(base_angle - spread)),
+							Vector2(sin(base_angle + spread), cos(base_angle + spread)),
+						])
 				else:
 					var from_muzzle: Vector2 = ship - muzzles[0] if not muzzles.is_empty() else ship - enemy.position
 					enemy.lock_direction = from_muzzle.normalized() if from_muzzle.length_squared() > 0.0001 else Vector2.DOWN
@@ -564,7 +594,8 @@ func _schedule_attacks() -> void:
 			if enemy.next_warning < enemy.warnings.size() and ticks >= enemy.warnings[enemy.next_warning]:
 				_start_battery_warning(enemy)
 		elif enemy.kind == &"turret":
-			if enemy.charging or enemy.next_warning >= enemy.warnings.size():
+			# The head stays locked until the last round of a sweep is out.
+			if enemy.charging or enemy.burst_left > 0 or enemy.next_warning >= enemy.warnings.size():
 				continue
 			var until_charge: int = enemy.warnings[enemy.next_warning] - ticks
 			if until_charge > 0:
@@ -829,32 +860,10 @@ func _advance_attack_timers() -> void:
 				})
 			if enemy.charging and ticks >= enemy.charge_start_tick + enemy.charge_total:
 				enemy.charging = false
-				var fire_muzzles: PackedVector2Array = enemy_muzzles(enemy)
-				var fire_dirs: PackedVector2Array = enemy.lock_directions
-				if fire_dirs.is_empty():
-					fire_dirs = _turret_directions(enemy)
-				var siege: bool = enemy.variant == &"siege_tower"
-				var speed: float = stage.siege_shot_speed if siege else stage.rail_turret_shot_speed
-				var radius: float = stage.heavy_shell_radius if siege else stage.enemy_shot_radius
-				var damage: int = stage.heavy_shell_damage if siege else LaunchRail.STANDARD_DAMAGE
-				var shot_kind: StringName = &"heavy_shell" if siege else &"turret"
-				for i in fire_dirs.size():
-					var muzzle: Vector2 = fire_muzzles[mini(i, fire_muzzles.size() - 1)] if not fire_muzzles.is_empty() else enemy.position
-					var shot := EnemyShot.new()
-					shot.position = muzzle
-					shot.prev_position = muzzle
-					shot.velocity = fire_dirs[i] * speed
-					shot.radius = radius
-					shot.kind = shot_kind
-					shot.damage = damage
-					enemy_shots.append(shot)
-				events.append({
-					"type": &"turret_fired", "enemy_id": enemy.id,
-					"kind": enemy.kind, "variant": enemy.variant,
-					"at": fire_muzzles[0] if not fire_muzzles.is_empty() else enemy.position,
-					"muzzles": fire_muzzles, "directions": fire_dirs.duplicate(),
-					"count": fire_dirs.size(), "damage": damage,
-				})
+				enemy.burst_left = enemy.lock_directions.size()
+				enemy.burst_tick = ticks
+			if enemy.burst_left > 0 and ticks >= enemy.burst_tick:
+				_release_tower_round(enemy)
 	for stripe in stripes:
 		if ticks == stripe.start_tick + stage.stripe_warning_ticks:
 			events.append({
@@ -862,6 +871,30 @@ func _advance_attack_timers() -> void:
 				"width": stripe.width, "source": stripe.source, "owner_id": stripe.owner_id,
 				"harmful": stripe.harmful,
 			})
+
+
+## Fires the next lit barrel from where its muzzle is now, along the locked aim.
+func _release_tower_round(enemy: Enemy) -> void:
+	var siege: bool = enemy.variant == &"siege_tower"
+	var barrel: int = unfired_barrels(enemy)[0]
+	var direction: Vector2 = enemy.lock_directions[barrel]
+	var shot := EnemyShot.new()
+	shot.position = enemy_muzzles(enemy)[barrel]
+	shot.prev_position = shot.position
+	shot.velocity = direction * (stage.siege_shot_speed if siege else stage.rail_turret_shot_speed)
+	shot.radius = stage.heavy_shell_radius if siege else stage.enemy_shot_radius
+	shot.kind = &"heavy_shell" if siege else &"turret"
+	shot.damage = stage.heavy_shell_damage if siege else LaunchRail.STANDARD_DAMAGE
+	enemy_shots.append(shot)
+	events.append({
+		"type": &"turret_fired", "enemy_id": enemy.id,
+		"kind": enemy.kind, "variant": enemy.variant, "at": shot.position,
+		"muzzles": PackedVector2Array([shot.position]), "directions": PackedVector2Array([direction]),
+		"count": 1, "damage": shot.damage,
+		"index": enemy.lock_directions.size() - enemy.burst_left, "barrel": barrel,
+	})
+	enemy.burst_left -= 1
+	enemy.burst_tick = ticks + stage.rail_turret_burst_gap_ticks
 
 
 # ---- steps 5 and 6 ---------------------------------------------------------
@@ -1216,6 +1249,7 @@ func _resolve_destroyed_enemies() -> void:
 			enemy.lock_directions = PackedVector2Array()
 		elif enemy.kind == &"turret":
 			enemy.charging = false
+			enemy.burst_left = 0
 			enemy.lock_directions = PackedVector2Array()
 		events.append({
 			"type": &"enemy_destroyed", "kind": enemy.kind, "variant": enemy.variant,

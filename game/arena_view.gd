@@ -931,13 +931,16 @@ func _draw_enemies() -> void:
 			_draw_carriage_rail(enemy)
 		Art.frame(self, _enemy_sheet(enemy), ENEMY_FRAME, cell.x, cell.y, ENEMY_PIVOT,
 			enemy.position, _impact_tint(enemy.id))
+	# Every muzzle light goes above every body, so a bulwark flying ahead of a
+	# gun never hides that gun's warning.
+	for enemy in encounter.enemies:
 		if enemy.kind == &"battery":
 			var charge: float = _battery_charge(enemy)
 			if charge > 0.0:
 				_draw_charge_glow(encounter.enemy_muzzles(enemy)[0], charge)
 		elif enemy.kind == &"sentry" and enemy.flashing:
 			_draw_gun_warning(enemy, enemy.flash_start_tick, encounter.stage.sentry_flash_ticks)
-		elif enemy.kind == &"turret" and enemy.charging:
+		elif enemy.kind == &"turret" and (enemy.charging or enemy.burst_left > 0):
 			_draw_gun_warning(enemy, enemy.charge_start_tick, enemy.charge_total)
 
 
@@ -953,7 +956,14 @@ func _draw_enemy_shadows() -> void:
 func _draw_gun_warning(enemy: Encounter.Enemy, start_tick: int, ticks: int) -> void:
 	var elapsed := encounter.ticks - start_tick
 	var fraction := clampf(float(elapsed) / maxi(ticks, 1), 0.0, 1.0)
-	for muzzle: Vector2 in encounter.enemy_muzzles(enemy):
+	var muzzles := encounter.enemy_muzzles(enemy)
+	if enemy.kind == &"turret":
+		# During a sweep, a barrel goes dark once its round is out.
+		var lit := PackedVector2Array()
+		for barrel in encounter.unfired_barrels(enemy):
+			lit.append(muzzles[barrel])
+		muzzles = lit
+	for muzzle: Vector2 in muzzles:
 		if enemy.variant == &"siege_tower":
 			var ring := 2 if fraction < 0.5 else 3
 			Art.frame(self, TEX_SIEGE, SIEGE_FRAME, ring, 1, SIEGE_PIVOT, muzzle)

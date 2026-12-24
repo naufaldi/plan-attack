@@ -86,7 +86,7 @@ placeholders; no external recordings or licences apply.
 | `warn` | Sentry starts charging |
 | `warn_low` | A beam gun or Rail Turret starts charging |
 | `warn_heavy` | Siege Tower locks its bore |
-| `fan_fire` | Rail Turret releases a three-shot fan |
+| `fan_fire` | Rail Turret fires one round of its sweep |
 | `heavy_fire` | Heavy shell leaves the barrel |
 | `rock_break` | An asteroid breaks apart |
 | `cell` | Cell collected |

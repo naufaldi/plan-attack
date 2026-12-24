@@ -14,6 +14,7 @@ class ErrorCounter extends Logger:
 const LATCH: Fighter = preload("res://fighters/latch.tres")
 const SWEEPER: Fighter = preload("res://fighters/rail_sweeper.tres")
 const FIELD_LOG = preload("res://field_log.gd")
+const BOUNDED = preload("res://test/bounded_pilot.gd")
 
 var checks := 0
 var failures := 0
@@ -942,35 +943,36 @@ func expected_full_spawn_list() -> Array:
 		[1800, &"scout", &"drop", 95.0, &""], [1800, &"scout", &"drop", 265.0, &""],
 		[1980, &"scout", &"drop", 95.0, &""], [1980, &"scout", &"drop", 265.0, &""],
 		[2100, &"turret", &"rail_anchor", 292.0, &""],
-		[2280, &"sentry", &"hover", 180.0, &"twin_sentry"],
+		[2460, &"sentry", &"hover", 180.0, &"twin_sentry"],
 		[2490, &"scout", &"drop", 95.0, &"weaver"], [2490, &"scout", &"drop", 265.0, &"weaver"],
-		[2700, &"asteroid", &"drift", 265.0, &"small"], [2700, &"asteroid", &"drift", 105.0, &"large"],
-		[3120, &"battery", &"hover", 300.0, &""], [3330, &"scout", &"drop", 110.0, &"bulwark"],
+		[2730, &"asteroid", &"drift", 265.0, &"small"], [2730, &"asteroid", &"drift", 105.0, &"large"],
+		[3120, &"scout", &"drop", 180.0, &"bulwark"], [3190, &"battery", &"hover", 180.0, &""],
 		[3450, &"asteroid", &"drift", 295.0, &"small"],
-		[3570, &"scout", &"drop", 120.0, &""], [3660, &"scout", &"drop", 95.0, &"weaver"],
+		[3570, &"scout", &"drop", 120.0, &""], [3660, &"scout", &"drop", 245.0, &"weaver"],
 		[3900, &"turret", &"rail_anchor", 68.0, &""],
 		[3900, &"battery", &"hover", 300.0, &"carriage_battery"],
 		[3990, &"scout", &"drop", 180.0, &""],
 		[4230, &"asteroid", &"drift", 180.0, &"large"],
 		[4320, &"scout", &"cross_right", 340.0, &""],
 		[4440, &"scout", &"drop", 200.0, &"weaver"], [4560, &"scout", &"cross_left", 20.0, &""],
-		[4800, &"sentry", &"hover", 120.0, &"twin_sentry"], [4860, &"skiff", &"skiff_down", 300.0, &"escort"],
-		[5160, &"scout", &"drop", 90.0, &"bulwark"],
+		[4800, &"scout", &"drop", 120.0, &"bulwark"], [4860, &"skiff", &"skiff_down", 300.0, &"escort"],
+		[4890, &"sentry", &"hover", 120.0, &"twin_sentry"],
 		[5310, &"asteroid", &"drift", 185.0, &"small"],
-		[5340, &"scout", &"cross_right", 340.0, &""],
+		[5400, &"scout", &"cross_left", 20.0, &""], [5400, &"scout", &"cross_right", 340.0, &""],
+		[5430, &"sentry", &"hover", 240.0, &"twin_sentry"],
 		[5520, &"asteroid", &"drift", 110.0, &"small"],
 		[5880, &"turret", &"rail_anchor", 136.0, &"siege_tower"],
-		[5940, &"sentry", &"hover", 260.0, &"twin_sentry"],
+		[5904, &"scout", &"drop", 156.0, &"bulwark"],
+		[5965, &"sentry", &"hover", 260.0, &"twin_sentry"],
 		[5970, &"scout", &"cross_left", 20.0, &""],
 		[6090, &"asteroid", &"drift", 205.0, &"large"],
-		[6240, &"scout", &"drop", 180.0, &"bulwark"],
 		[6360, &"scout", &"drop", 265.0, &"weaver"],
 	]
 
 
 func test_full_spawn_list_matches_trd_at_listed_ticks_in_both_fighters_and_ranks() -> void:
 	var expected: Array = expected_full_spawn_list()
-	check(expected.size(), 44, "T9 lists 44 scheduled entries")
+	check(expected.size(), 46, "T9 lists 46 scheduled entries")
 	for fighter: Fighter in [LATCH, SWEEPER]:
 		for mode in [0, 1]:
 			for rank: int in [1, 3]:
@@ -990,14 +992,14 @@ func test_full_spawn_list_matches_trd_at_listed_ticks_in_both_fighters_and_ranks
 							actual.append([encounter.ticks, event.kind, event.move, event.x, event.variant])
 							variants[event.variant] = int(variants.get(event.variant, 0)) + 1
 				var label: String = "%s mode %d rank %d" % [fighter.id, mode, rank]
-				check(actual.size(), 44, label + ": 44 entries before 1:50")
+				check(actual.size(), 46, label + ": 46 entries before 1:50")
 				check(actual, expected, label + ": entries at listed ticks")
 				var kinds := {&"scout": 0, &"sentry": 0, &"battery": 0, &"skiff": 0, &"turret": 0, &"asteroid": 0}
 				for item: Array in actual:
 					kinds[item[1]] += 1
-				check(kinds, {&"scout": 25, &"sentry": 5, &"battery": 2, &"skiff": 2, &"turret": 3, &"asteroid": 7},
-					label + ": 25/5/2/2/3/7 mix")
-				check(variants, {&"": 23, &"weaver": 5, &"bulwark": 3, &"twin_sentry": 3,
+				check(kinds, {&"scout": 26, &"sentry": 6, &"battery": 2, &"skiff": 2, &"turret": 3, &"asteroid": 7},
+					label + ": 26/6/2/2/3/7 mix")
+				check(variants, {&"": 24, &"weaver": 5, &"bulwark": 3, &"twin_sentry": 4,
 					&"carriage_battery": 1, &"escort": 1, &"siege_tower": 1, &"small": 4, &"large": 3},
 					label + ": subtype counts")
 				check(encounter.phase, Encounter.Phase.CALM, label + ": enters CALM at 1:50")
@@ -1014,12 +1016,17 @@ func test_pressure_ceilings_and_warning_spacing_hold_when_nothing_is_destroyed()
 	var turret_ticks: Array[int] = []
 	var stripe_ticks: Array[int] = []
 	var prev_attack_end := -1000
+	var wave_starts: Array = [0, 540, 1200, 1800, 3120, 3900, 4800, 5880]
+	var wave_peaks: Array = [0, 0, 0, 0, 0, 0, 0, 0]
 	for i in 6600:
 		encounter.step(Vector2.ZERO)
 		encounter.hull = 3
 		for enemy in encounter.enemies:
 			enemy.health = enemy.max_health
 		max_enemies = maxi(max_enemies, encounter.enemies.size())
+		if encounter.ticks < 6600:
+			var wave: int = wave_starts.bsearch(encounter.ticks, false) - 1
+			wave_peaks[wave] = maxi(wave_peaks[wave], encounter.enemies.size())
 		var armed := 0
 		for enemy in encounter.enemies:
 			if enemy.kind == &"sentry" or enemy.kind == &"battery" or enemy.kind == &"turret":
@@ -1027,7 +1034,7 @@ func test_pressure_ceilings_and_warning_spacing_hold_when_nothing_is_destroyed()
 		max_armed = maxi(max_armed, armed)
 		var active_warnings := 0
 		for enemy in encounter.enemies:
-			if (enemy.kind == &"sentry" and enemy.flashing) or (enemy.kind == &"turret" and enemy.charging):
+			if (enemy.kind == &"sentry" and enemy.flashing) or (enemy.kind == &"turret" and (enemy.charging or enemy.burst_left > 0)):
 				active_warnings += 1
 		for stripe in encounter.stripes:
 			if stripe.harmful:
@@ -1042,8 +1049,8 @@ func test_pressure_ceilings_and_warning_spacing_hold_when_nothing_is_destroyed()
 				&"sentry_flash":
 					sentry_ticks.append(encounter.ticks)
 					warnings += 1
-					check(encounter.ticks - int(entered_tick[event.enemy_id]) >= 150, true,
-						"sentry flashes >= 2.5 s after entry at tick %d" % encounter.ticks)
+					check(encounter.ticks - int(entered_tick[event.enemy_id]) >= (90 if bool(event.twin) else 150), true,
+						"plain sentry waits 2.5 s and a twin 1.5 s after entry at tick %d" % encounter.ticks)
 					check(encounter.ticks >= prev_attack_end + 15, true, "warning starts >= 0.25 s after last ended (tick %d)" % encounter.ticks)
 					prev_attack_end = encounter.ticks + encounter.stage.sentry_flash_ticks
 				&"turret_charge":
@@ -1052,7 +1059,9 @@ func test_pressure_ceilings_and_warning_spacing_hold_when_nothing_is_destroyed()
 					check(encounter.ticks - int(entered_tick[event.enemy_id]) >= 60, true,
 						"tower settles 1.0 s before its first charge at tick %d" % encounter.ticks)
 					check(encounter.ticks >= prev_attack_end + 15, true, "tower warning starts >= 0.25 s after last ended (tick %d)" % encounter.ticks)
-					prev_attack_end = encounter.ticks + int(event.charge_ticks)
+					prev_attack_end = encounter.ticks + int(event.charge_ticks) + (20 if event.variant == &"" else 0)
+				&"turret_fired":
+					check(encounter.ticks <= prev_attack_end, true, "no round after the sweep's last due tick %d" % encounter.ticks)
 				&"stripe_warning":
 					if bool(event.harmful):
 						stripe_ticks.append(encounter.ticks)
@@ -1063,12 +1072,13 @@ func test_pressure_ceilings_and_warning_spacing_hold_when_nothing_is_destroyed()
 						prev_attack_end = encounter.ticks + encounter.stage.stripe_warning_ticks + encounter.stage.stripe_strike_ticks
 	check(max_enemies <= 6, true, "at most six scheduled enemies on screen (saw %d)" % max_enemies)
 	check(max_armed <= 2, true, "at most two armed enemies on screen (saw %d)" % max_armed)
-	check(max_enemies, 6, "W4 reaches six scheduled enemies on screen")
+	check(max_enemies, 6, "W7 reaches six scheduled enemies on screen")
+	check(wave_peaks, [4, 4, 1, 4, 5, 5, 6, 5], "peak on screen in each wave matches T16")
 	check(max_armed, 2, "W4/W6/W8 reach two armed enemies")
-	check(warnings, 19, "19 warnings: 7 sentry flashes, 6 tower charges, 6 emitter beams")
-	check(sentry_ticks, [300, 720, 2430, 4950, 5190, 6120, 6420], "T9 sentry flash schedule")
-	check(turret_ticks, [2260, 2580, 3990, 4290, 6000, 6300], "T9 tower charge schedule")
-	check(stripe_ticks, [3240, 3420, 3600, 3780, 4110, 4410], "T9 battery warning schedule")
+	check(warnings, 36, "36 warnings: 16 sentry flashes, 10 tower charges, 10 emitter beams")
+	check(sentry_ticks, [300, 720, 2555, 2665, 2775, 4980, 5090, 5200, 5310, 5525, 5625, 5725, 6055, 6205, 6355, 6505], "T9 sentry flash schedule")
+	check(turret_ticks, [2190, 2340, 2475, 3990, 4165, 4340, 5960, 6110, 6260, 6410], "T9 tower charge schedule")
+	check(stripe_ticks, [3265, 3400, 3535, 3670, 3790, 4070, 4245, 4420, 4560, 4690], "T9 battery warning schedule")
 
 
 func test_lone_battery_warns_from_its_own_muzzle_and_never_snaps_to_lanes() -> void:
@@ -1141,6 +1151,7 @@ func test_two_batteries_strike_from_their_own_muzzles() -> void:
 func test_battery_destroyed_mid_warning_never_strikes() -> void:
 	var stage := bare_stage()
 	stage.hover_ticks = 0
+	stage.battery_health = 16
 	stage.spawns = [{"tick": 0, "kind": &"battery", "move": &"hover", "x": 180.0, "y": 220.0,
 		"warnings": PackedInt32Array([60])}]
 	var encounter := Encounter.new(stage, LATCH)
@@ -1169,6 +1180,7 @@ func test_battery_destroyed_mid_warning_never_strikes() -> void:
 func test_battery_destroyed_on_strike_tick_does_not_undo_that_hit() -> void:
 	var stage := bare_stage()
 	stage.hover_ticks = 0
+	stage.battery_health = 16
 	stage.spawns = [{"tick": 0, "kind": &"battery", "move": &"hover", "x": 180.0, "y": 380.0,
 		"warnings": PackedInt32Array([36])}]
 	var encounter := Encounter.new(stage, LATCH)
@@ -1193,6 +1205,7 @@ func test_battery_destroyed_on_strike_tick_does_not_undo_that_hit() -> void:
 func test_lethal_stripe_on_battery_break_holds_lane_through_hold_and_clears_on_retry() -> void:
 	var stage := bare_stage()
 	stage.hover_ticks = 0
+	stage.battery_health = 16
 	stage.start = Vector2(300.0, 520.0)
 	stage.spawns = [{"tick": 0, "kind": &"battery", "move": &"hover", "x": 300.0, "y": 130.0,
 		"warnings": PackedInt32Array([61])}]
@@ -1938,13 +1951,17 @@ func check_fresh_run(main: Node, fighter: Fighter, label: String) -> void:
 func run_scripted_stage(main: Node, collect_cells: bool = true) -> Dictionary:
 	var info: Dictionary = {"collects": [], "hull_hits": 0, "ticks": 0}
 	var guard := 0
+	var pilot := BOUNDED.new()
+	pilot.collects = collect_cells
 	while main.screen == Main.Screen.PLAYING and guard < 12000:
 		var enc: Encounter = main.encounter
 		var drag: Vector2
 		if enc.phase == Encounter.Phase.CLAMPS or enc.phase == Encounter.Phase.TILT or enc.phase == Encounter.Phase.DRIVE:
 			drag = PILOT.boss_drag(enc, 0, false, enc.ship.y)
+		elif enc.phase == Encounter.Phase.CALM:
+			drag = PILOT.approach_drag(enc)
 		else:
-			drag = PILOT.approach_drag(enc, not collect_cells, collect_cells)
+			drag = pilot.drag(enc)
 		main._drag = drag
 		main.advance_tick()
 		guard += 1
@@ -2354,12 +2371,12 @@ func test_pause_mid_warning_resumes_with_the_same_ticks_left() -> void:
 	check(main.encounter.stripes.size(), 1, "a battery warning is active")
 	var stripe: Encounter.LaneStripe = main.encounter.stripes[0]
 	check(stripe.harmful, true, "harmful battery warning")
-	check(stripe.start_tick, 3240, "first W5 warning at 0:54")
+	check(stripe.start_tick, 3265, "first W5 warning at 0:54.4")
 	var warn_ticks: int = main.encounter.stage.stripe_warning_ticks
 	for i in 20:
 		main._drag = PILOT.approach_drag(main.encounter, true)
 		main.advance_tick()
-	check(main.encounter.ticks, 3260, "20 ticks into the warning")
+	check(main.encounter.ticks, 3285, "20 ticks into the warning")
 	var ticks_before: int = main.encounter.ticks
 	var left_before: int = warn_ticks - (ticks_before - stripe.start_tick)
 	check(left_before, 40, "40 warning ticks left at pause")
@@ -2384,7 +2401,7 @@ func test_pause_mid_warning_resumes_with_the_same_ticks_left() -> void:
 		for event in events_of(main.encounter.events, &"stripe_strike"):
 			if bool(event.get("harmful", false)):
 				strike_at = main.encounter.ticks
-	check(strike_at, 3300, "strike starts 40 ticks after resume")
+	check(strike_at, 3325, "strike starts 40 ticks after resume")
 	check(main.encounter.hull, 3, "pilot stepped out of the lane after resume")
 	for i in 15:
 		main._drag = PILOT.approach_drag(main.encounter, true)
@@ -2603,8 +2620,10 @@ func test_flow_choose_sweeper_both_cells_loss_retry_win_replay() -> void:
 	var collects: Array = []
 	var hits := 0
 	var guard := 0
+	var pilot := BOUNDED.new()
+	pilot.collects = true
 	while main.screen == Main.Screen.PLAYING and main.encounter.ticks < 7200 and guard < 7500:
-		main._drag = PILOT.approach_drag(main.encounter, false, true)
+		main._drag = pilot.drag(main.encounter)
 		main.advance_tick()
 		guard += 1
 		for event in main.encounter.events:
@@ -2614,7 +2633,7 @@ func test_flow_choose_sweeper_both_cells_loss_retry_win_replay() -> void:
 				hits += 1
 	check(main.encounter.ticks, 7200, "reached 2:00")
 	check(main.encounter.phase, Encounter.Phase.CLAMPS, "Deadbolt's clamp phase begins")
-	check(collects, [[1416, 2], [5096, 3]], "collected both cells: rank 2, then rank 3")
+	check(collects, [[1428, 2], [5190, 3]], "collected both cells: rank 2, then rank 3")
 	check(main.encounter.rank, 3, "fought the boss at rank 3")
 	check(hits, 0, "approach cleared without a hit")
 	check(main.encounter.hull, 3, "full hull at the boss")
@@ -2659,7 +2678,7 @@ func test_flow_choose_sweeper_both_cells_loss_retry_win_replay() -> void:
 	check(main.encounter.ticks, 1, "retried run ticked once")
 	# 6. Win the retried run: both cells again, then Deadbolt's drive.
 	var win_info: Dictionary = run_scripted_stage(main, true)
-	check(win_info.collects, [[1416, 2], [5096, 3]], "retried run collects both cells again")
+	check(win_info.collects, [[1428, 2], [5190, 3]], "retried run collects both cells again")
 	check(win_info.hull_hits, 0, "retried run takes no hits")
 	check(main.screen, Main.Screen.VICTORY, "winning enters the convoy sequence")
 	check(main.encounter.outcome, Encounter.Outcome.WON, "the retried Sweeper run wins")
@@ -3108,6 +3127,158 @@ func test_rank1_warning_only_pilot_reaches_2_00_in_all_four_modes() -> void:
 			check(encounter.rank, 1, label + ": stays rank 1")
 
 
+# ---- step 6d: Arcade pass --------------------------------------------------
+
+## Flies the approach through step alone. "aimed" counts locks that would hit
+## the ship if it stayed where it was. "released" counts those that then fired.
+func _fly_approach(encounter: Encounter, pilot: RefCounted) -> Dictionary:
+	var info := {"drags": PackedVector2Array(), "aimed": 0, "released": 0, "hull_hits": 0, "fastest": 0.0}
+	var locked_at := {}
+	while encounter.ticks < 7200 and encounter.outcome == Encounter.Outcome.RUNNING:
+		var drag: Vector2 = pilot.drag(encounter)
+		info.drags.append(drag)
+		info.fastest = maxf(info.fastest, drag.length())
+		encounter.step(drag)
+		for event in encounter.events:
+			if event.type == &"hull_hit":
+				info.hull_hits += 1
+			if encounter.ticks < 2040 or encounter.phase != Encounter.Phase.APPROACH:
+				continue
+			var id: int = event.get("enemy_id", event.get("owner_id", -1))
+			match event.type:
+				&"sentry_flash", &"turret_charge", &"stripe_warning":
+					# T7 locks before the drag on this tick.
+					locked_at[id] = encounter.prev_ship
+					info.aimed += int(_covers_position(encounter, event, encounter.prev_ship))
+				&"sentry_fired", &"turret_fired", &"stripe_strike":
+					# A sweep can be cut short. Count it only when a threatening
+					# barrel actually fires, and at most once for this lock.
+					if locked_at.has(id) and _covers_position(encounter, event, locked_at[id]):
+						info.released += 1
+						locked_at.erase(id)
+	return info
+
+
+func _covers_position(encounter: Encounter, event: Dictionary, target: Vector2) -> bool:
+	var stage: LaunchRail = encounter.stage
+	if event.type in [&"stripe_warning", &"stripe_strike"]:
+		return event.harmful and absf(target.x - event.center_x) < event.width / 2.0 + stage.hit_radius
+	var siege: bool = event.variant == &"siege_tower"
+	var speed := stage.sentry_shot_speed
+	if event.type in [&"turret_charge", &"turret_fired"]:
+		speed = stage.siege_shot_speed if siege else stage.rail_turret_shot_speed
+	var reach := stage.hit_radius + (stage.heavy_shell_radius if siege else stage.enemy_shot_radius)
+	for i in event.directions.size():
+		var at: Vector2 = event.muzzles[i]
+		var due: int = event.get("fires_tick", encounter.ticks)
+		if event.type == &"turret_charge":
+			# The tower keeps scrolling between the lock and each release.
+			var order: int = event.directions.size() - 1 - i if at.x > 180.0 else i
+			due += order * stage.rail_turret_burst_gap_ticks
+			at.y += (due - encounter.ticks) * stage.rail_speed / Encounter.TICKS_PER_SECOND
+		var travel := maxi(0, stage.calm_tick - 1 - due) * speed / Encounter.TICKS_PER_SECOND
+		var end: Vector2 = at + event.directions[i] * travel
+		if Encounter._segment_segment_dist_sq(at, end, target, target - Vector2(0, stage.nose_offset)) < reach * reach:
+			return true
+	return false
+
+
+func test_bounded_pilot_dodges_the_approach_and_wins_at_rank_1_from_both_clamps() -> void:
+	for fighter: Fighter in [LATCH, SWEEPER]:
+		for mode in [0, 1]:
+			var label: String = "%s mode %d" % [fighter.id, mode]
+			var drags := PackedVector2Array()
+			for side in 2:
+				var encounter := Encounter.new(null, fighter, mode)
+				var pilot := BOUNDED.new()
+				if side == 0:
+					var info: Dictionary = _fly_approach(encounter, pilot)
+					drags = info.drags
+					check(info.hull_hits, 0, label + ": no hit on the approach")
+					check(info.released >= 8, true, label + ": dodged at least 8 released attacks that were aimed at it (%d)" % info.released)
+					check(info.fastest <= 6.0, true, label + ": never faster than 360 units a second")
+				else:
+					# The same input gives the same approach, so only the boss differs.
+					for drag in drags:
+						encounter.step(drag)
+				check([encounter.ticks, encounter.outcome, encounter.hull, encounter.rank], [7200, Encounter.Outcome.RUNNING, 3, 1],
+					label + ": at 2:00 with full hull and rank 1")
+				while encounter.outcome == Encounter.Outcome.RUNNING and encounter.ticks < 20000:
+					encounter.step(pilot.boss_drag(encounter, side))
+				check([encounter.outcome, encounter.broken_clamp, encounter.rank], [Encounter.Outcome.WON, side, 1],
+					label + ": the same run beats Deadbolt through clamp %d (hull %d, tick %d)" % [side, encounter.hull, encounter.ticks])
+
+
+func test_bounded_pilot_catches_both_cells_unhurt_in_every_mode() -> void:
+	for fighter: Fighter in [LATCH, SWEEPER]:
+		for mode in [0, 1]:
+			var encounter := Encounter.new(null, fighter, mode)
+			var pilot := BOUNDED.new()
+			pilot.collects = true
+			var info: Dictionary = _fly_approach(encounter, pilot)
+			var label: String = "%s mode %d" % [fighter.id, mode]
+			check([encounter.ticks, encounter.hull, encounter.rank], [7200, 3, 3], label + ": both cells and full hull at 2:00")
+			check(info.aimed >= 8, true, label + ": at least 8 locks would have hit it (%d, %d released)" % [info.aimed, info.released])
+
+
+## Follows the guns and never gets out of the way. The live run ends where it
+## ends. The count goes on past that loss by refilling the hull, so it measures
+## what the guns get to do and says nothing about surviving.
+func test_chasing_guns_without_dodging_loses_and_leaves_them_time_to_fire() -> void:
+	for fighter: Fighter in [LATCH, SWEEPER]:
+		for mode in [0, 1]:
+			var label: String = "%s mode %d" % [fighter.id, mode]
+			var live := Encounter.new(null, fighter, mode)
+			var hunter := BOUNDED.new()
+			hunter.dodges = false
+			hunter.collects = true
+			while live.ticks < 6600 and live.outcome == Encounter.Outcome.RUNNING:
+				live.step(hunter.drag(live))
+			check(live.outcome, Encounter.Outcome.LOST, label + ": loses before 1:50 (tick %d)" % live.ticks)
+			check(live.ticks >= 2040, true, label + ": still survives the opening")
+			var counted := Encounter.new(null, fighter, mode)
+			hunter = BOUNDED.new()
+			hunter.dodges = false
+			hunter.collects = true
+			var guns := {}
+			var attacks := 0
+			var silenced := 0
+			while counted.ticks < 6600 and counted.outcome == Encounter.Outcome.RUNNING:
+				counted.step(hunter.drag(counted))
+				counted.hull = 3
+				for event in counted.events:
+					if event.type == &"enemy_entered" and counted.ticks >= 2040 and event.kind in [&"sentry", &"battery", &"turret"]:
+						guns[event.enemy_id] = false
+					elif event.type in [&"sentry_fired", &"turret_fired", &"stripe_strike"]:
+						var id: int = event.get("enemy_id", event.get("owner_id", -1))
+						# A sweep is one attack, however many rounds it gets out.
+						if guns.has(id) and int(event.get("index", 0)) == 0:
+							guns[id] = true
+							attacks += 1
+					elif event.type == &"enemy_destroyed" and guns.get(event.enemy_id, true) == false:
+						silenced += 1
+			check(counted.ticks, 6600, label + ": measured the whole approach")
+			check(guns.size(), 9, label + ": nine armed enemies after 0:34")
+			check(silenced <= 3, true, label + ": at most 3 of 9 guns break before firing (%d)" % silenced)
+			check(attacks >= 6, true, label + ": at least 6 attacks released (%d)" % attacks)
+
+
+func test_no_column_is_safe_to_park_in_after_the_opening() -> void:
+	for collects in [false, true]:
+		for i in 20:
+			var x := 28.0 + 16.0 * i
+			var encounter := Encounter.new(null, LATCH)
+			var pilot := BOUNDED.new()
+			pilot.collects = collects
+			while encounter.ticks < 2040 and encounter.outcome == Encounter.Outcome.RUNNING:
+				encounter.step(pilot.drag(encounter))
+			var label := "x %d from rank %d" % [x, 2 if collects else 1]
+			check([encounter.hull, encounter.rank], [3, 2 if collects else 1], label + ": full hull at 0:34")
+			while encounter.ticks < 6600 and encounter.outcome == Encounter.Outcome.RUNNING:
+				encounter.step(Vector2(clampf(x - encounter.ship.x, -6.0, 6.0), 0))
+			check(encounter.outcome, Encounter.Outcome.LOST, label + ": parked ship loses all three hull before 1:50")
+
+
 func test_all_four_modes_win_boss_from_both_sides_at_ranks_1_and_3() -> void:
 	var modes: Array = [
 		[LATCH, 0, "latch-spear"],
@@ -3174,6 +3345,7 @@ func test_pressure_ceilings_hold_in_every_gun_mode() -> void:
 	var high_health := LaunchRail.new()
 	high_health.scout_health = 100000
 	high_health.sentry_health = 100000
+	high_health.twin_sentry_health = 100000
 	high_health.battery_health = 100000
 	high_health.skiff_health = 100000
 	high_health.bulwark_health = 100000
@@ -3201,7 +3373,7 @@ func test_pressure_ceilings_hold_in_every_gun_mode() -> void:
 				max_armed = maxi(max_armed, armed)
 				var active_warnings := 0
 				for enemy in encounter.enemies:
-					if (enemy.kind == &"sentry" and enemy.flashing) or (enemy.kind == &"turret" and enemy.charging):
+					if (enemy.kind == &"sentry" and enemy.flashing) or (enemy.kind == &"turret" and (enemy.charging or enemy.burst_left > 0)):
 						active_warnings += 1
 				for stripe in encounter.stripes:
 					if stripe.harmful:
@@ -3223,10 +3395,10 @@ func test_pressure_ceilings_hold_in_every_gun_mode() -> void:
 			var label: String = "%s mode %d" % [fighter.id, mode]
 			check(max_enemies, 6, label + ": W1-W8 reaches six scheduled at most")
 			check(max_armed, 2, label + ": W1-W8 reaches two armed at most")
-			check(warnings, 19, label + ": 7 sentry flashes, 6 tower charges and 6 emitter beams")
-			check(sentry_ticks, [300, 720, 2430, 4950, 5190, 6120, 6420], label + ": sentry flash schedule")
-			check(turret_ticks, [2260, 2580, 3990, 4290, 6000, 6300], label + ": tower charge schedule")
-			check(stripe_ticks, [3240, 3420, 3600, 3780, 4110, 4410], label + ": emitter beam schedule")
+			check(warnings, 36, label + ": 16 sentry flashes, 10 tower charges and 10 emitter beams")
+			check(sentry_ticks, [300, 720, 2555, 2665, 2775, 4980, 5090, 5200, 5310, 5525, 5625, 5725, 6055, 6205, 6355, 6505], label + ": sentry flash schedule")
+			check(turret_ticks, [2190, 2340, 2475, 3990, 4165, 4340, 5960, 6110, 6260, 6410], label + ": tower charge schedule")
+			check(stripe_ticks, [3265, 3400, 3535, 3670, 3790, 4070, 4245, 4420, 4560, 4690], label + ": emitter beam schedule")
 			check(encounter.phase, Encounter.Phase.CALM, label + ": enters CALM at 1:50")
 			check([encounter.enemies.size(), encounter.stripes.size(), encounter.enemy_shots.size()], [0, 0, 0], label + ": calm clears the arena")
 
@@ -3238,7 +3410,7 @@ func test_bulwark_health_size_slow_drop_and_solid_body() -> void:
 	stage.spawns = [{"tick": 0, "kind": &"scout", "variant": &"bulwark", "move": &"drop", "x": 180.0, "y": 0.0}]
 	var enc := Encounter.new(stage, LATCH)
 	var b: Encounter.Enemy = enc.enemies[0]
-	check([b.kind, b.variant, b.health, b.max_health, b.size], [&"scout", &"bulwark", 6, 6, Vector2(48, 40)], "bulwark stats")
+	check([b.kind, b.variant, b.health, b.max_health, b.size], [&"scout", &"bulwark", 12, 12, Vector2(48, 40)], "bulwark stats")
 	check(b.position, Vector2(180, 0), "bulwark starts at entry")
 	step_until(enc, 60)
 	check_near(b.position.y, 60.0, 0.001, "bulwark drops at 60 u/s (1 s)")
@@ -3253,15 +3425,15 @@ func test_bulwark_health_size_slow_drop_and_solid_body() -> void:
 	hit_stage.start = Vector2(180, 520)
 	hit_stage.spawns = [{"tick": 0, "kind": &"scout", "variant": &"bulwark", "move": &"hover", "x": 180.0, "y": 520.0}]
 	var hit_enc := Encounter.new(hit_stage, LATCH)
-	check(hit_enc.enemies[0].health, 6, "bulwark fixture health 6")
+	check(hit_enc.enemies[0].health, 12, "bulwark fixture health 12")
 	var destroyed_tick := -1
-	for i in 40:
+	for i in 80:
 		hit_enc.step(Vector2.ZERO)
 		for event in events_of(hit_enc.events, &"enemy_destroyed"):
 			if event.variant == &"bulwark":
 				destroyed_tick = hit_enc.ticks
-	check(destroyed_tick, 25, "three 2-damage Latch volleys break a bulwark on tick 25")
-	check(hit_enc.hull, 2, "ramming a bulwark for 25 ticks costs one hull point")
+	check(destroyed_tick, 61, "six 2-damage Latch volleys break a bulwark on tick 61")
+	check(hit_enc.hull, 2, "ramming a bulwark for 61 ticks costs one hull point")
 	check(hit_enc.enemies.size(), 0, "destroyed bulwark leaves the arena")
 
 
@@ -3311,14 +3483,16 @@ func test_twin_arc_lock_pair_symmetry_and_fire_match() -> void:
 	var stage := bare_stage()
 	stage.hover_ticks = 0
 	stage.start = Vector2(230, 520)
-	stage.spawns = [{"tick": 0, "kind": &"sentry", "variant": &"twin_sentry", "move": &"hover", "x": 180.0, "y": 150.0, "flashes": PackedInt32Array([10])}]
+	stage.spawns = [{"tick": 0, "kind": &"sentry", "variant": &"twin_sentry", "move": &"hover", "x": 180.0, "y": 150.0, "flashes": PackedInt32Array([10, 240])}]
 	var enc := Encounter.new(stage, LATCH)
 	var sentry: Encounter.Enemy = enc.enemies[0]
-	check([sentry.kind, sentry.variant, sentry.health, sentry.size], [&"sentry", &"twin_sentry", 10, Vector2(36, 36)], "twin sentry stats")
-	step_until(enc, 9)
-	check(sentry.flashing, false, "not flashing before tick 10")
+	check([sentry.kind, sentry.variant, sentry.health, sentry.size], [&"sentry", &"twin_sentry", 14, Vector2(36, 36)], "twin sentry stats")
+	# The first volley is the pinch. Its own test covers it; the second is the V.
+	step_until(enc, 239)
+	check(enc.hull, 2, "the pinch hit the ship that stayed put")
+	check(sentry.flashing, false, "not flashing before tick 240")
 	enc.step(Vector2.ZERO)
-	check(sentry.flashing, true, "flash starts at tick 10")
+	check(sentry.flashing, true, "second flash starts at tick 240")
 	var delta := Vector2(230 - 180, 520 - 150)
 	var base_angle := atan2(delta.x, delta.y)
 	var spread := deg_to_rad(14.0)
@@ -3337,14 +3511,14 @@ func test_twin_arc_lock_pair_symmetry_and_fire_match() -> void:
 	var flash_events := events_of(enc.events, &"sentry_flash")
 	check(flash_events.size(), 1, "one twin flash event")
 	check(bool(flash_events[0].twin), true, "flash event marks twin")
-	check(int(flash_events[0].fires_tick), 46, "twin fires 36 ticks after flash")
+	check(int(flash_events[0].fires_tick), 276, "twin fires 36 ticks after flash")
 	check(Array(flash_events[0].directions), Array(sentry.lock_directions), "flash event carries both directions")
-	step_until(enc, 45)
+	step_until(enc, 275)
 	check(sentry.flashing, true, "guns keep glowing until release")
 	check(enc.enemy_shots.size(), 0, "no shot before flash ends")
 	check(Array(enc.sentry_aim_directions(sentry)), Array(sentry.lock_directions), "directions unchanged during flash")
 	enc.step(Vector2.ZERO)
-	check(sentry.flashing, false, "flash ends at tick 46")
+	check(sentry.flashing, false, "flash ends at tick 276")
 	check(enc.enemy_shots.size(), 2, "twin fires two shots at flash end")
 	var fired_events := events_of(enc.events, &"sentry_fired")
 	check(fired_events.size(), 1, "one twin fired event")
@@ -3355,33 +3529,79 @@ func test_twin_arc_lock_pair_symmetry_and_fire_match() -> void:
 		check_near(enc.enemy_shots[0].velocity.y, d0.y * 240.0, 0.01, "left shot vy matches lock")
 		check_near(enc.enemy_shots[1].velocity.x, d1.x * 240.0, 0.01, "right shot vx matches lock")
 		check_near(enc.enemy_shots[1].velocity.y, d1.y * 240.0, 0.01, "right shot vy matches lock")
-	step_until(enc, 200)
-	check(enc.hull, 3, "symmetric V misses a ship on the locked base line")
+	step_until(enc, 420)
+	check(enc.hull, 2, "symmetric V misses a ship on the locked base line")
 	check(enc.sentry_aim_directions(sentry), PackedVector2Array(), "helper empty after flash")
+
+
+func _twin_stage(ship_at: Vector2, flash_ticks: PackedInt32Array, x: float = 180.0) -> LaunchRail:
+	var stage := bare_stage()
+	stage.hover_ticks = 0
+	stage.start = ship_at
+	stage.twin_sentry_health = 1000
+	stage.spawns = [{"tick": 0, "kind": &"sentry", "variant": &"twin_sentry", "move": &"hover",
+		"x": x, "y": 150.0, "flashes": flash_ticks}]
+	return stage
+
+
+func test_twin_arc_pinch_closes_on_a_still_ship_and_one_short_step_escapes() -> void:
+	var still := Encounter.new(_twin_stage(Vector2(180, 520), PackedInt32Array([10, 240])), LATCH)
+	step_until(still, 10)
+	var twin: Encounter.Enemy = still.enemies[0]
+	check(Array(still.enemy_muzzles(twin)), [Vector2(168, 171), Vector2(192, 171)], "pinch starts at both live muzzles")
+	for i in 2:
+		var to_ship: Vector2 = (Vector2(180, 520) - still.enemy_muzzles(twin)[i]).normalized()
+		check(twin.lock_directions[i].is_equal_approx(to_ship), true, "pinch barrel %d aims at the ship from its own muzzle" % i)
+	check(twin.lock_directions[0].x > 0.0 and twin.lock_directions[1].x < 0.0, true, "the pair converges")
+	step_until(still, 46)
+	check(still.enemy_shots.size(), 2, "the pinch fires both rounds at flash end")
+	step_until(still, 200)
+	check(still.hull, 2, "a still ship at y 520 is hit once")
+	# The next flash locks again, and from the new position.
+	still.step(Vector2(60, 0))
+	step_until(still, 240)
+	var base := atan2(240.0 - 180.0, 520.0 - 150.0)
+	check_near(atan2(twin.lock_directions[0].x, twin.lock_directions[0].y), base - deg_to_rad(14.0), 0.0001, "second volley opens 14 degrees left of a fresh aim")
+	check_near(atan2(twin.lock_directions[1].x, twin.lock_directions[1].y), base + deg_to_rad(14.0), 0.0001, "second volley opens 14 degrees right of a fresh aim")
+	for side: float in [-1.0, 1.0]:
+		var mover := Encounter.new(_twin_stage(Vector2(180, 520), PackedInt32Array([10, 240])), LATCH)
+		step_until(mover, 22)
+		while absf(mover.ship.x - 180.0) < 40.0:
+			mover.step(Vector2(side * minf(6.0, 40.0 - absf(mover.ship.x - 180.0)), 0))
+		step_until(mover, 200)
+		check(mover.hull, 3, "one 40-unit step 12 ticks after the flash escapes the pinch, side %d" % side)
+
+
+func test_twin_arc_pinch_clamps_each_barrel_to_seventy_degrees() -> void:
+	for side: float in [-1.0, 1.0]:
+		var enc := Encounter.new(_twin_stage(Vector2(180.0 + side * 152.0, 220), PackedInt32Array([5]), 180.0 - side * 60.0), LATCH)
+		step_until(enc, 5)
+		for direction in enc.enemies[0].lock_directions:
+			check_near(rad_to_deg(atan2(direction.x, direction.y)), side * 70.0, 0.001, "pinch barrel stops at 70 degrees, side %d" % side)
 
 
 func test_twin_arc_clamps_aim_down_at_lane_edges_and_cancels_when_destroyed() -> void:
 	var stage := bare_stage()
 	stage.hover_ticks = 0
 	stage.start = Vector2(332, 220)
-	stage.spawns = [{"tick": 0, "kind": &"sentry", "variant": &"twin_sentry", "move": &"hover", "x": 120.0, "y": 150.0, "flashes": PackedInt32Array([5])}]
+	stage.spawns = [{"tick": 0, "kind": &"sentry", "variant": &"twin_sentry", "move": &"hover", "x": 120.0, "y": 150.0, "flashes": PackedInt32Array([5, 200])}]
 	var enc := Encounter.new(stage, LATCH)
-	step_until(enc, 5)
+	step_until(enc, 200)
 	var sentry: Encounter.Enemy = enc.enemies[0]
-	check(sentry.flashing, true, "corner twin flashes at tick 5")
+	check(sentry.flashing, true, "corner twin flashes again at tick 200")
 	check_near(rad_to_deg(atan2(sentry.lock_direction.x, sentry.lock_direction.y)), 70.0, 0.001, "base aim clamps to 70 deg from down")
 	check(sentry.lock_directions.size(), 2, "clamped pair has two directions")
 	check_near(rad_to_deg(atan2(sentry.lock_directions[0].x, sentry.lock_directions[0].y)), 56.0, 0.001, "low line is 14 deg left of base")
 	check_near(rad_to_deg(atan2(sentry.lock_directions[1].x, sentry.lock_directions[1].y)), 84.0, 0.001, "high line is 14 deg right of base")
 	check(sentry.lock_directions[0].y > 0.0 and sentry.lock_directions[1].y > 0.0, true, "both directions point down at lane edge")
-	step_until(enc, 41)
+	step_until(enc, 236)
 	check(enc.enemy_shots.size(), 2, "clamped twin fires both shots")
 	for shot in enc.enemy_shots:
 		check(shot.velocity.y > 0.0, true, "clamped twin shots travel downward")
 	var cancel_stage := bare_stage()
 	cancel_stage.hover_ticks = 0
 	cancel_stage.start = Vector2(180, 520)
-	cancel_stage.sentry_health = 4
+	cancel_stage.twin_sentry_health = 4
 	cancel_stage.spawns = [{"tick": 0, "kind": &"sentry", "variant": &"twin_sentry", "move": &"hover", "x": 180.0, "y": 150.0, "flashes": PackedInt32Array([40])}]
 	var ce := Encounter.new(cancel_stage, LATCH)
 	var fired_count := 0
@@ -3410,7 +3630,7 @@ func test_carriage_battery_glides_between_warnings_and_locks() -> void:
 	stage.spawns = [{"tick": 0, "kind": &"battery", "variant": &"carriage_battery", "move": &"hover", "x": 300.0, "y": 130.0, "leave_tick": 100000, "warnings": PackedInt32Array([120, 300]), "rail_xs": PackedFloat32Array([240.0, 300.0])}]
 	var enc := Encounter.new(stage, LATCH)
 	var battery: Encounter.Enemy = enc.enemies[0]
-	check([battery.kind, battery.variant, battery.health, battery.size], [&"battery", &"carriage_battery", 16, Vector2(40, 40)], "carriage battery stats")
+	check([battery.kind, battery.variant, battery.health, battery.size], [&"battery", &"carriage_battery", 22, Vector2(40, 40)], "carriage battery stats")
 	var warning_ticks: Array = []
 	var strike_ticks: Array = []
 	while enc.ticks < 400:
@@ -3486,19 +3706,15 @@ func test_real_w6_w8_carriage_glide_and_w7_escort_clears_before_w8() -> void:
 				if enemy.position.x != 300.0:
 					escort_x_ok = false
 			elif enemy.variant == &"carriage_battery" and enemy.entry_tick == 3900:
-				if enc.ticks in [4110, 4184, 4185, 4244, 4410, 4484]:
+				if enc.ticks in [4070, 4144, 4145, 4245, 4420, 4560, 4690, 4764]:
 					carriage_x[enc.ticks] = enemy.position.x
 		if escort_seen and not escort_alive and escort_gone_tick < 0:
 			escort_gone_tick = enc.ticks
-		if enc.ticks == 2430:
+		if enc.ticks == 2555:
 			for event in events_of(enc.events, &"sentry_flash"):
 				if bool(event.twin):
 					w4_twin_flash_muzzles = Array(event.muzzles)
-		if enc.ticks == 4110:
-			for event in events_of(enc.events, &"stripe_warning"):
-				if bool(event.harmful):
-					w6_carriage_muzzles.append([float(event.center_x), float(event.top), float(event.width)])
-		if enc.ticks == 4410:
+		if enc.ticks in [4070, 4245, 4420, 4560, 4690]:
 			for event in events_of(enc.events, &"stripe_warning"):
 				if bool(event.harmful):
 					w6_carriage_muzzles.append([float(event.center_x), float(event.top), float(event.width)])
@@ -3506,14 +3722,10 @@ func test_real_w6_w8_carriage_glide_and_w7_escort_clears_before_w8() -> void:
 			for enemy in enc.enemies:
 				if enemy.entry_tick < 5880:
 					w7_start_ok = false
-	check_near(carriage_x.get(4110, -1.0), 240.0, 0.001, "W6 carriage locked at 240 on first warning")
-	check_near(carriage_x.get(4184, -1.0), 240.0, 0.001, "W6 carriage stays 240 through strike")
-	check_near(carriage_x.get(4185, -1.0), 241.0, 0.001, "W6 carriage resumes glide after lock")
-	check_near(carriage_x.get(4244, -1.0), 300.0, 0.001, "W6 carriage arrives at 300")
-	check_near(carriage_x.get(4410, -1.0), 300.0, 0.001, "W6 carriage locked at 300 on second warning")
-	check_near(carriage_x.get(4484, -1.0), 300.0, 0.001, "W6 carriage stays 300 through second strike")
-	check(w6_carriage_muzzles, [[240.0, 150.0, 40.0], [300.0, 150.0, 40.0]],
-		"W6 carriage warns and fires from its own locked muzzle 240 then 300")
+	check(carriage_x, {4070: 240.0, 4144: 240.0, 4145: 239.0, 4245: 180.0, 4420: 120.0, 4560: 180.0, 4690: 235.0, 4764: 235.0},
+		"W6 carriage reaches each stop, holds through its strike and then glides on")
+	check(w6_carriage_muzzles, [[240.0, 150.0, 40.0], [180.0, 150.0, 40.0], [120.0, 150.0, 40.0], [180.0, 150.0, 40.0], [235.0, 150.0, 40.0]],
+		"W6 carriage warns and fires from its own locked muzzle at every stop")
 	check(escort_seen, true, "W7 escort skiff appeared")
 	check(escort_x_ok, true, "W7 escort keeps x 300")
 	check(escort_gone_tick, 5405, "W7 escort leaves on tick 5405 (1:30.08)")
@@ -4388,6 +4600,9 @@ func test_field_log_roster_uses_live_stats_and_describes_each_counter() -> void:
 	check(copy.contains("CONTACT"), true, "solid hull contact explained")
 	check(copy.contains("GLOWS") and copy.contains("BEAM"), true, "local charge and live beam explained")
 	check(copy.contains("STRIPED"), false, "no hint to look for a predicted lane")
+	for row: Array in [[&"foe_sentry", 10], [&"foe_twin", 14], [&"foe_bulwark", 12], [&"foe_battery", 22],
+			[&"foe_carriage", 22], [&"foe_turret", 18], [&"foe_siege", 32]]:
+		check(FIELD_LOG.threat_stats(stage, row[0]).x, row[1], "%s shows its Stage 1 health" % row[0])
 	stage.siege_health = 19
 	stage.heavy_shell_damage = 1
 	check(FIELD_LOG.threat_stats(stage, &"foe_siege"), Vector2i(19, 1), "Siege HP and shell cost follow stage tuning")
@@ -4431,7 +4646,7 @@ func test_threat_portraits_select_only_inside_the_log_and_reset_on_exit() -> voi
 func test_muzzle_sparks_match_each_projectile_on_release() -> void:
 	for gun in [
 		[&"sentry", &"", 1], [&"sentry", &"twin_sentry", 2],
-		[&"turret", &"", 3], [&"turret", &"siege_tower", 1],
+		[&"turret", &"", 1], [&"turret", &"siege_tower", 1],
 	]:
 		var main: Node = await start_main()
 		var stage := bare_stage()
@@ -4491,11 +4706,11 @@ func test_stage_health_budget_matches_trd_table() -> void:
 		var h := 0
 		var variant: StringName = entry.get("variant", &"")
 		match entry.kind:
-			&"scout": h = 6 if variant == &"bulwark" else 3
-			&"sentry": h = 10
-			&"battery": h = 16
+			&"scout": h = 12 if variant == &"bulwark" else 3
+			&"sentry": h = 14 if variant == &"twin_sentry" else 10
+			&"battery": h = 22
 			&"skiff": h = 8
-			&"turret": h = 22 if variant == &"siege_tower" else 12
+			&"turret": h = 32 if variant == &"siege_tower" else 18
 			&"asteroid": h = 10 if variant == &"large" else 3
 			_:
 				h = 0
@@ -4507,13 +4722,13 @@ func test_stage_health_budget_matches_trd_table() -> void:
 				wave = k - 1
 				break
 		wave_hp[wave] += h
-	check(wave_hp, [22, 19, 8, 53, 31, 50, 33, 54], "wave HP matches the TRD T16 budget table")
-	check(total, 270, "W1-W8 total health is 270")
+	check(wave_hp, [22, 19, 8, 63, 43, 62, 60, 74], "wave HP matches the TRD T16 budget table")
+	check(total, 351, "W1-W8 total health is 351")
 
 
-func test_real_w5_battery_strikes_its_own_x300_muzzle() -> void:
+func test_real_w5_battery_and_an_x300_battery_strike_their_own_muzzles() -> void:
 	var stage := LaunchRail.new()
-	stage.battery_health = 100000  # keep it alive for all four warnings after the parked ship collects rank 2
+	stage.battery_health = 100000  # keep it alive for all five warnings after the parked ship collects rank 2
 	var enc := Encounter.new(stage, LATCH)
 	var warnings: Array = []
 	var strikes: Array = []
@@ -4523,26 +4738,25 @@ func test_real_w5_battery_strikes_its_own_x300_muzzle() -> void:
 		enc.step(Vector2.ZERO)
 		enc.hull = 3
 		for enemy in enc.enemies:
-			if enemy.kind == &"battery" and enemy.entry_tick == 3120:
+			if enemy.kind == &"battery" and enemy.entry_tick == 3190:
 				battery_id = enemy.id
 		for event in enc.events:
 			if event.type == &"stripe_warning" and event.source == &"battery" and int(event.owner_id) == battery_id:
-				if enc.ticks in [3240, 3420, 3600, 3780]:
-					warnings.append([enc.ticks, float(event.center_x), float(event.top), float(event.width)])
+				warnings.append([enc.ticks, float(event.center_x), float(event.top), float(event.width)])
 			elif event.type == &"stripe_strike" and event.source == &"battery" and int(event.owner_id) == battery_id:
 				strikes.append([enc.ticks, float(event.center_x), float(event.top), float(event.width)])
 			elif event.type == &"hull_hit" and event.cause == &"stripe":
 				beam_hits.append(enc.ticks)
 	check(battery_id > 0, true, "W5 fixed battery spawned")
 	check(warnings, [
-		[3240, 300.0, 150.0, 40.0], [3420, 300.0, 150.0, 40.0],
-		[3600, 300.0, 150.0, 40.0], [3780, 300.0, 150.0, 40.0],
-	], "W5 fixed right battery warns from x300 muzzle with 40-wide beam on its original ticks")
+		[3265, 180.0, 150.0, 40.0], [3400, 180.0, 150.0, 40.0], [3535, 180.0, 150.0, 40.0],
+		[3670, 180.0, 150.0, 40.0], [3790, 180.0, 150.0, 40.0],
+	], "W5 battery warns from its own center muzzle with a 40-wide beam")
 	check(strikes, [
-		[3300, 300.0, 150.0, 40.0], [3480, 300.0, 150.0, 40.0],
-		[3660, 300.0, 150.0, 40.0], [3840, 300.0, 150.0, 40.0],
-	], "W5 battery strikes its own x300 column, never the old x180 lane")
-	check(beam_hits, [], "ship at x180 is outside the x300 beam and takes no stripe damage in W5")
+		[3325, 180.0, 150.0, 40.0], [3460, 180.0, 150.0, 40.0], [3595, 180.0, 150.0, 40.0],
+		[3730, 180.0, 150.0, 40.0], [3850, 180.0, 150.0, 40.0],
+	], "W5 battery strikes the column it warned")
+	check(beam_hits, [3325, 3460, 3595, 3730, 3850], "a ship left at x180 is hit by every W5 beam")
 	# A ship under x300 is hit by that exact column at its strike tick.
 	var stage2 := bare_stage()
 	stage2.start = Vector2(300, 520)
@@ -4622,7 +4836,7 @@ func test_sentry_single_and_twin_shots_spawn_at_actual_muzzles() -> void:
 		check(Array(tfired[0].directions), Array(tflash[0].directions), "twin fired directions match flash")
 
 
-func test_rail_turret_motion_aim_snap_charge_fan_and_live_muzzles() -> void:
+func test_rail_turret_motion_aim_snap_charge_sweep_and_live_muzzles() -> void:
 	var stage := bare_stage()
 	stage.start = Vector2(268, 520)
 	stage.spawns = [{"tick": 0, "kind": &"turret", "move": &"rail_anchor", "x": 180.0, "y": 100.0,
@@ -4630,7 +4844,7 @@ func test_rail_turret_motion_aim_snap_charge_fan_and_live_muzzles() -> void:
 	var enc := Encounter.new(stage, LATCH)
 	var turret: Encounter.Enemy = enc.enemies[0]
 	check([turret.kind, turret.variant, turret.health, turret.max_health, turret.size],
-		[&"turret", &"", 12, 12, Vector2(38, 38)], "Rail Turret stats")
+		[&"turret", &"", 18, 18, Vector2(38, 38)], "Rail Turret stats")
 	step_until(enc, 9)
 	check_near(turret.position.x, 180.0, 0.001, "rail turret keeps its x")
 	check_near(turret.position.y, 100.0 + 9.0 * 40.0 / 60.0, 0.001, "rail turret scrolls 40 u/s")
@@ -4660,43 +4874,54 @@ func test_rail_turret_motion_aim_snap_charge_fan_and_live_muzzles() -> void:
 	if not charge.is_empty():
 		check(Array(charge.muzzles), Array(live_muzzles), "charge event muzzles match live rotated points")
 		var dirs: PackedVector2Array = charge.directions
-		check(dirs.size(), 3, "rail turret fan has three directions")
+		check(dirs.size(), 3, "rail turret locks three directions")
 		for i in 3:
 			var expected_dir_deg: float = rad_to_deg(atan2(dirs[i].x, dirs[i].y))
-			check_near(expected_dir_deg, 10.0 + (float(i) - 1.0) * 20.0, 0.001, "fan direction %d" % i)
+			check_near(expected_dir_deg, 10.0 + (float(i) - 1.0) * 15.0, 0.001, "locked direction %d" % i)
 	step_until(enc, 51)
 	check(turret.charging, true, "still charging at tick 51")
 	check_near(turret.aim_angle, expected_angle, 0.0001, "aim stays locked while charging")
 	check_near(turret.position.y, 100.0 + 51.0 * 40.0 / 60.0, 0.001, "turret keeps scrolling while charging")
 	var mid_muzzles: PackedVector2Array = enc.enemy_muzzles(turret)
 	check_near(mid_muzzles[0].y - live_muzzles[0].y, 41.0 * 40.0 / 60.0, 0.01, "charge glow follows the moving muzzle")
-	enc.step(Vector2.ZERO)  # tick 52
-	var fired := events_of(enc.events, &"turret_fired")
-	check(fired.size(), 1, "turret_fired on tick 52")
-	check(turret.charging, false, "charging ends at fire")
-	check(enc.enemy_shots.size(), 3, "fan fires three shots")
-	var fire_muzzles: PackedVector2Array = enc.enemy_muzzles(turret)
-	if fired.size() == 1 and enc.enemy_shots.size() == 3:
+	var locked: Array = Array(turret.lock_directions)
+	# Left of center or on it, the sweep runs from the left barrel to the right.
+	for i in 3:
+		var due: int = 52 + 10 * i
+		step_until(enc, due - 1)
+		check(enc.enemy_shots.size(), i, "round %d waits for tick %d" % [i + 1, due])
+		check(Array(enc.unfired_barrels(turret)), range(i, 3), "barrels still to fire stay lit before round %d" % (i + 1))
+		enc.step(Vector2.ZERO)
+		check(turret.charging, false, "charging ended at the first round")
+		check_near(turret.position.y, 100.0 + due * 40.0 / 60.0, 0.001, "turret scrolls through round %d" % (i + 1))
+		check_near(turret.aim_angle, expected_angle, 0.0001, "the lock holds through round %d" % (i + 1))
+		var fired := events_of(enc.events, &"turret_fired")
+		check(fired.size(), 1, "one turret_fired on tick %d" % due)
+		check(enc.enemy_shots.size(), i + 1, "one more round in the air on tick %d" % due)
+		if fired.size() != 1 or enc.enemy_shots.size() != i + 1:
+			continue
 		var event: Dictionary = fired[0]
-		check(event.kind, &"turret", "fired event kind")
-		check(event.variant, &"", "fired event variant")
-		check(int(event.count), 3, "fired event count")
-		check(int(event.damage), 1, "fired event damage")
-		check(Array(event.muzzles), Array(fire_muzzles), "fired event uses current moving muzzles")
-		check(event.at, fire_muzzles[0], "fired event at is first muzzle")
-		for i in 3:
-			var shot: Encounter.EnemyShot = enc.enemy_shots[i]
-			check(shot.kind, &"turret", "turret shot kind")
-			check(shot.radius, 5.0, "turret shot radius")
-			check(shot.damage, 1, "turret shot damage")
-			check(shot.position, fire_muzzles[i], "turret shot %d spawns at its live muzzle" % i)
-			check(shot.prev_position, shot.position, "turret shot %d has zero origin sweep" % i)
-			check_near(shot.velocity.length(), 210.0, 0.01, "turret shot %d speed 210" % i)
-			var dir: Vector2 = event.directions[i]
-			check_near(shot.velocity.x, dir.x * 210.0, 0.01, "turret shot %d velocity x" % i)
-			check_near(shot.velocity.y, dir.y * 210.0, 0.01, "turret shot %d velocity y" % i)
-	check_near(turret.position.y, 100.0 + 52.0 * 40.0 / 60.0, 0.001, "turret scrolls on fire tick")
-	check_near(turret.aim_angle, expected_angle, 0.0001, "same aim is kept through fire")
+		var muzzle: Vector2 = enc.enemy_muzzles(turret)[i]
+		var shot: Encounter.EnemyShot = enc.enemy_shots[i]
+		check([event.kind, event.variant, event.count, event.damage, event.index, event.barrel],
+			[&"turret", &"", 1, 1, i, i], "round %d event" % (i + 1))
+		check([event.at, Array(event.muzzles), Array(event.directions)], [muzzle, [muzzle], [locked[i]]], "round %d uses its live muzzle and locked line" % (i + 1))
+		check([shot.kind, shot.radius, shot.damage, shot.position, shot.prev_position], [&"turret", 5.0, 1, muzzle, muzzle], "round %d leaves its own barrel" % (i + 1))
+		check(shot.velocity.is_equal_approx(locked[i] * 210.0), true, "round %d flies at 210 along its locked line" % (i + 1))
+	check(enc.unfired_barrels(turret).size(), 0, "every lamp is out after the last round")
+	step_until(enc, 200)
+	check(enc.enemy_shots.size() <= 3, true, "no fourth round")
+	# Right of center the order turns around, so both sides sweep inward.
+	var right_stage := bare_stage()
+	right_stage.spawns = [{"tick": 0, "kind": &"turret", "move": &"rail_anchor", "x": 292.0, "y": 60.0,
+		"warnings": PackedInt32Array([10])}]
+	var right := Encounter.new(right_stage, LATCH)
+	var rounds: Array = []
+	for i in 90:
+		right.step(Vector2.ZERO)
+		for event in events_of(right.events, &"turret_fired"):
+			rounds.append([right.ticks, event.barrel])
+	check(rounds, [[52, 2], [62, 1], [72, 0]], "a right-side turret fires its right barrel first")
 
 
 func test_tower_aim_clamps_and_snaps_to_five_degrees() -> void:
@@ -4740,7 +4965,7 @@ func test_siege_tower_heavy_shell_stats_charge_and_fire() -> void:
 	var enc := Encounter.new(stage, LATCH)
 	var siege: Encounter.Enemy = enc.enemies[0]
 	check([siege.kind, siege.variant, siege.health, siege.max_health, siege.size],
-		[&"turret", &"siege_tower", 22, 22, Vector2(48, 48)], "Siege Tower stats")
+		[&"turret", &"siege_tower", 32, 32, Vector2(48, 48)], "Siege Tower stats")
 	step_until(enc, 10)
 	var charges := events_of(enc.events, &"turret_charge")
 	check(charges.size(), 1, "siege charge event on tick 10")
@@ -4828,6 +5053,110 @@ func test_tower_charge_canceled_when_destroyed() -> void:
 		check(fired, 0, "%s never fires after mid-charge destruction" % str(variant))
 		check(enc.enemy_shots.size(), 0, "%s leaves no shots" % str(variant))
 		check(enc.enemies.size(), 0, "%s removed" % str(variant))
+
+
+func test_turret_destroyed_mid_sweep_cancels_its_remaining_rounds() -> void:
+	# The first volleys land on ticks 6, 18, 30 and so on. Health decides which
+	# one breaks the turret, without touching it.
+	for case: Array in [[54, 1], [66, 2]]:
+		var stage := bare_stage()
+		stage.rail_speed = 0.0
+		stage.start = Vector2(180, 520)
+		stage.rail_turret_health = 1000
+		stage.spawns = [{"tick": 0, "kind": &"turret", "move": &"rail_anchor", "x": 180.0, "y": 450.0,
+			"warnings": PackedInt32Array([10])}]
+		var trial := Encounter.new(stage, LATCH)
+		var damage := 0
+		while trial.ticks < case[0]:
+			trial.step(Vector2.ZERO)
+			for hit in events_of(trial.events, &"shot_hit"):
+				damage += int(hit.damage)
+		stage.rail_turret_health = damage
+		var enc := Encounter.new(stage, LATCH)
+		var fired := 0
+		var destroyed_tick := -1
+		var turret: Encounter.Enemy = enc.enemies[0]
+		for i in 120:
+			enc.step(Vector2.ZERO)
+			fired += events_of(enc.events, &"turret_fired").size()
+			if not events_of(enc.events, &"enemy_destroyed").is_empty():
+				destroyed_tick = enc.ticks
+		check(destroyed_tick > 42 + 10 * int(case[1]) and destroyed_tick < 52 + 10 * int(case[1]), true, "turret breaks between rounds (tick %d)" % destroyed_tick)
+		check(fired, case[1], "a turret broken after round %d fires no more" % case[1])
+		check(enc.unfired_barrels(turret).size(), 0, "its lamps go out")
+
+
+func test_a_round_released_on_the_tick_its_turret_breaks_still_flies() -> void:
+	var stage := bare_stage()
+	stage.rail_speed = 0.0
+	stage.start = Vector2(180, 520)
+	stage.rail_turret_health = 2
+	stage.spawns = [{"tick": 0, "kind": &"turret", "move": &"rail_anchor", "x": 180.0, "y": 200.0,
+		"warnings": PackedInt32Array([1])}]
+	# Find the tick the first shot lands, then make the charge end on it.
+	var trial := Encounter.new(stage, LATCH)
+	while events_of(trial.events, &"enemy_destroyed").is_empty() and trial.ticks < 200:
+		trial.step(Vector2.ZERO)
+	stage.rail_turret_charge_ticks = trial.ticks - 1
+	var enc := Encounter.new(stage, LATCH)
+	step_until(enc, trial.ticks)
+	check(events_of(enc.events, &"turret_fired").size(), 1, "the first round leaves before hits resolve")
+	check(events_of(enc.events, &"enemy_destroyed").size(), 1, "the turret breaks on that same tick")
+	check(enc.enemy_shots.size(), 1, "the released round keeps flying")
+	var later := 0
+	for i in 40:
+		enc.step(Vector2.ZERO)
+		later += events_of(enc.events, &"turret_fired").size()
+	check(later, 0, "no later round from a broken turret")
+
+
+func test_pause_and_retry_mid_sweep_and_mid_pinch() -> void:
+	var stage := bare_stage()
+	stage.hover_ticks = 0
+	stage.twin_sentry_health = 1000
+	stage.spawns = [
+		{"tick": 0, "kind": &"turret", "move": &"rail_anchor", "x": 292.0, "y": 60.0, "warnings": PackedInt32Array([10])},
+		{"tick": 0, "kind": &"sentry", "variant": &"twin_sentry", "move": &"hover", "x": 120.0, "y": 150.0, "flashes": PackedInt32Array([100])},
+	]
+	var main: Node = await start_main()
+	main._start_run(LATCH, stage, 1, false, false, 0)
+	# [pause tick, ticks to run after, rounds expected on these ticks]
+	var fired: Array = []
+	for pause_at: int in [56, 112]:
+		while main.encounter.ticks < pause_at:
+			main._physics_process(1.0 / 60.0)
+			for event in main.encounter.events:
+				if event.type in [&"turret_fired", &"sentry_fired"]:
+					fired.append([main.encounter.ticks, event.count])
+		var turret: Encounter.Enemy = main.encounter.enemies[0]
+		var twin: Encounter.Enemy = main.encounter.enemies[1]
+		var held: Array = [turret.burst_left, turret.burst_tick, twin.flashing, Array(twin.lock_directions), main.encounter.enemy_shots.size()]
+		main._pause()
+		tick_main(main, 90)
+		check(main.encounter.ticks, pause_at, "the attack clock stops at tick %d" % pause_at)
+		check([turret.burst_left, turret.burst_tick, twin.flashing, Array(twin.lock_directions), main.encounter.enemy_shots.size()], held, "nothing about the attack changes while paused")
+		main.paused = false
+	while main.encounter.ticks < 140:
+		main._physics_process(1.0 / 60.0)
+		for event in main.encounter.events:
+			if event.type in [&"turret_fired", &"sentry_fired"]:
+				fired.append([main.encounter.ticks, event.count])
+	check(fired, [[52, 1], [62, 1], [72, 1], [136, 2]], "every round keeps its own due tick across both pauses")
+	# A heavy hit elsewhere ends the run while two barrels are still lit.
+	main._start_run(LATCH, stage, 1, false, false, 0)
+	main.encounter.hull = 1
+	tick_main(main, 55)
+	_add_direct_shot(main.encounter, &"turret", main.encounter.ship)
+	tick_main(main, 1)
+	var lost: Encounter = main.encounter
+	check([main.screen, lost.unfired_barrels(lost.enemies[0]).size()], [Main.Screen.LOST, 2], "lost with two rounds still to fire")
+	tick_main(main, 48)
+	check([lost.ticks, lost.enemies[0].burst_left], [56, 2], "the loss frame holds the sweep still")
+	tap(0, main.hud.menu.hit_rect(&"retry").get_center())
+	check(main.encounter != lost, true, "Retry drops the interrupted sweep")
+	check_fresh_run(main, LATCH, "retry after a loss mid-sweep")
+	check(main.arena.effects.size(), 0, "no muzzle spark carries over")
+	main.free()
 
 
 func test_asteroid_drift_crack_split_and_no_inherited_motion() -> void:
@@ -5088,6 +5417,7 @@ func test_real_stage_threat_origins_clear_of_hud_and_arena_edges() -> void:
 	var stage := LaunchRail.new()
 	stage.scout_health = 100000
 	stage.sentry_health = 100000
+	stage.twin_sentry_health = 100000
 	stage.battery_health = 100000
 	stage.skiff_health = 100000
 	stage.bulwark_health = 100000
@@ -5138,7 +5468,7 @@ func test_real_stage_threat_origins_clear_of_hud_and_arena_edges() -> void:
 				&"turret_fired":
 					tower_fires += 1
 					var muzzles: PackedVector2Array = event.muzzles
-					check(muzzles.size(), 1 if event.variant == &"siege_tower" else 3, "turret fired muzzle count")
+					check(muzzles.size(), 1, "each round names its one muzzle")
 					check(Array(event.directions).size(), muzzles.size(), "turret fired directions match muzzles")
 					check(event.at, muzzles[0], "turret fired at first muzzle")
 					for p: Vector2 in muzzles:
@@ -5157,12 +5487,12 @@ func test_real_stage_threat_origins_clear_of_hud_and_arena_edges() -> void:
 						beam_strikes += 1
 						var origin := Vector2(float(event.center_x), float(event.top))
 						check(_origin_clear_of_hud(origin), true, "beam strike origin %s clear of HUD" % origin)
-	check(flashes, 7, "7 sentry flashes in W1-W8")
-	check(sentry_fires, 7, "7 sentry fired events")
-	check(tower_charges, 6, "6 tower charges in W4/W6/W8")
-	check(tower_fires, 6, "6 tower fired events")
-	check(beam_warnings, 6, "6 harmful beam warnings in W5/W6")
-	check(beam_strikes, 6, "6 harmful beam strikes in W5/W6")
+	check(flashes, 16, "16 sentry flashes in W1-W8")
+	check(sentry_fires, 16, "16 sentry fired events")
+	check(tower_charges, 10, "10 tower charges in W4/W6/W8")
+	check(tower_fires, 22, "6 sweeps of three rounds and 4 heavy shells")
+	check(beam_warnings, 10, "10 harmful beam warnings in W5/W6")
+	check(beam_strikes, 10, "10 harmful beam strikes in W5/W6")
 
 
 func test_real_pilot_play_with_splits_stays_inside_t16() -> void:

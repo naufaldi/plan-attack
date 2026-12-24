@@ -60,7 +60,7 @@ const THREATS := {
 		"hp": &"bulwark_health", "sheet": DRONES, "frame": Vector2i(0, 1),
 		"story": "THE YARD CREW PLATED A TUG TO SHIELD THE CONVOY.",
 		"attack": "DRIFTS DOWN SLOWLY AND SHIELDS THE GUN BEHIND IT.",
-		"counter": "SLIP PAST THE PLOW OR BREAK IT BEFORE CONTACT.",
+		"counter": "BREAK IT, OR SHOOT PAST ITS EDGE AT THE GUN BEHIND.",
 	},
 	&"foe_skiff": {
 		"name": "SUPPLY SKIFF", "source": "RAM", "role": "COURIER",
@@ -85,10 +85,10 @@ const THREATS := {
 	},
 	&"foe_twin": {
 		"name": "TWIN ARC", "source": "SHOT", "role": "PICKET",
-		"hp": &"sentry_health", "sheet": DRONES, "frame": Vector2i(0, 2),
+		"hp": &"twin_sentry_health", "sheet": DRONES, "frame": Vector2i(0, 2),
 		"story": "TWO SALVAGE LASERS SHARE A SINGLE RANGEFINDER.",
-		"attack": "TWO PORTS FLASH. THEIR ROUNDS SPREAD IN A V.",
-		"counter": "STAY BETWEEN THE SHOTS OR GO WIDE OF BOTH.",
+		"attack": "FIRST PAIR CLOSES ON YOU. THE NEXT PAIR OPENS WIDE.",
+		"counter": "TAKE ONE SHORT STEP AFTER EACH FLASH.",
 	},
 	&"foe_battery": {
 		"name": "BATTERY", "source": "BEAM", "role": "BEAM GUN",
@@ -108,8 +108,8 @@ const THREATS := {
 		"name": "RAIL TURRET", "source": "SHOT", "role": "MOUNT",
 		"hp": &"rail_turret_health", "sheet": TOWERS, "frame": Vector2i(16, 0),
 		"story": "A THREE-BORE MINING RIG IS BOLTED TO THE TRACK.",
-		"attack": "TURNS TO FACE YOU, THEN FIRES THREE SHOTS IN A FAN.",
-		"counter": "SLIDE ASIDE ON THE FLASH OR SLIP BETWEEN SHOTS.",
+		"attack": "LOCKS ON, THEN FIRES THREE BARRELS IN A SWEEP.",
+		"counter": "LEAVE THE CENTER LINE. WAIT FOR THE LAST BARREL.",
 	},
 	&"foe_siege": {
 		"name": "SIEGE TOWER", "source": "SHELL", "role": "HEAVY MOUNT",
