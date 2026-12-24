@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="Difficulty" format=3]
+
+[ext_resource type="Script" path="res://difficulty.gd" id="1_difficulty"]
+
+[resource]
+script = ExtResource("1_difficulty")
+id = &"easy"
+title = "EASY"
+hint = "FEWER GUNS, LONGER WARNINGS"
+level = 0
+health_percent = 80
+shot_speed_percent = 85
+sentry_flash_ticks = 48
+rail_turret_charge_ticks = 54
+rail_turret_alternates = false
+siege_charge_ticks = 96
+stripe_warning_ticks = 75
+clamp_rest_ticks = 165
+drive_warning_ticks = 45
+drive_parting_ticks = 30
+drive_open_ticks = 160

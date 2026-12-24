@@ -182,7 +182,7 @@ func _first_hit(encounter: Encounter, x: float) -> int:
 		while t <= beam[3]:
 			if absf(move_toward(from.x, x, MAX_STEP * t) - beam[0]) < beam[1]:
 				return int(t)
-			t += 3.0
+			t += 1.0
 	for enemy in encounter.enemies:
 		if enemy.motion == &"hover":
 			continue

@@ -1,8 +1,8 @@
 # Break Orbit: technical requirements
 
-How the first playable works. It implements the [product requirements](prd.md) in the order set by the [implementation plan](implementation-plan.md). The playable prototype covers steps 1 through 6, the step 6b variety pass, the step 6c mounted guns, asteroids and Threats roster, and the step 6d Arcade pass. Release performance on phones remains unmeasured.
+How the first playable works. It implements the [product requirements](prd.md) in the order set by the [implementation plan](implementation-plan.md). The playable prototype covers steps 1 through 6, the step 6b variety pass, the step 6c mounted guns, asteroids and Threats roster, the step 6d Arcade pass and the step 6e hangar. Release performance on phones remains unmeasured.
 
-Both specs are [the agreement](prd.md#the-agreement). T1 to T24 are fixed, and so are values marked †. Values marked *tentative* are for playtests to tune. Changing anything fixed needs Naufaldi's agreement, plus a matching update to the spec and its issues.
+Both specs are [the agreement](prd.md#the-agreement). T1 to T25 are fixed, and so are values marked †. Values marked *tentative* are for playtests to tune. Changing anything fixed needs Naufaldi's agreement, plus a matching update to the spec and its issues.
 
 ## Stack
 
@@ -36,10 +36,11 @@ Both specs are [the agreement](prd.md#the-agreement). T1 to T24 are fixed, and s
 
 | Part | Owns | Must not |
 | --- | --- | --- |
-| `Main` (`main.gd`) | Current screen, chosen fighter, gun mode per fighter, reveal flag, Field Log overlay state, touch ownership, pause, creating and dropping an `Encounter` | Decide damage, drops or endings |
+| `Main` (`main.gd`) | Current screen, chosen fighter, gun mode per fighter, difficulty, reveal flag, Field Log overlay state, touch ownership, pause, creating and dropping an `Encounter` | Decide damage, drops or endings |
 | `Encounter` (`RefCounted`) | All run state: clock, player ship, gun mode, enemies, shots, cells, Deadbolt, outcome | Touch nodes, input events, sound or wall-clock time |
 | `LaunchRail` (`Resource`) | Spawn list, tuning values, sector boundaries and names | Hold run state |
-| `Fighter` (`Resource`), one per craft | Forward shot offsets and damage at each rank and mode, mode names and forward cadence, its line of text, its art | Change hull, speed, hit area, diagonals or outcomes |
+| `Difficulty` (`Resource`), one per level | Health and shot speed percentages, warning, rest and boss timings, and which schedule to fly. `build_stage()` returns a new `LaunchRail` ([T25](#fighters-difficulty-and-the-hangar)) | Change a shared resource or know the fighter |
+| `Fighter` (`Resource`), one per craft | Hull points, top speed, forward shot offsets, angles and damage at each rank and mode, cadence, piercing, mode names, hangar text and ratings, its art | Change hit area, diagonals, enemies or outcomes |
 | View, HUD, audio | Drawing and playing what the encounter reports | Feed anything back into the rules |
 
 `Encounter` is created with a `LaunchRail`, a `Fighter` and an optional gun mode (0 or 1, default 0), which can't change during a run. It has a small surface:
@@ -52,7 +53,7 @@ Both specs are [the agreement](prd.md#the-agreement). T1 to T24 are fixed, and s
 
 This split makes a clean retry simple. `Main` drops the old `Encounter` and creates a new one, so no timer, shot or touch can survive. It also lets tests play a full stage without a screen. Don't use `SceneTreeTimer`, tweens or animation callbacks for rules, because they would outlive that boundary.
 
-**T17.** A fighter only supplies a firing pattern. `Encounter` never asks which craft it is, so damage, waves, boss, endings and the shared solid hull capsule have no per-fighter branches. The selected gun mode picks a row of the same `Fighter` data. It never changes hull, hit area, spawns, enemy health or attack timing. Its hit events say which shots of a volley landed. The view uses that for the sparks in R44, and debug builds count it.
+**T17.** A fighter only supplies a firing pattern. `Encounter` never asks which craft it is, so damage, waves, boss, endings and the shared solid hull capsule have no per-fighter branches. Hull points and top speed are numbers it reads once from the `Fighter`. The selected gun mode picks a row of the same data. It never changes hull, hit area, spawns, enemy health or attack timing. Its hit events say which shots of a volley landed. The view uses that for the sparks in R44, and debug builds count it.
 
 Overlaps are circle, capsule and rectangle checks inside `step`, not `Area2D` signals. The rules need every hit from one tick resolved together. The fighter, enemy bodies and enemy shots are swept over relative motion from their previous positions, so a fast drag cannot skip a threat. Friendly shots move at most 10 units a tick, less than the smallest target, so they can't skip through one.
 
@@ -64,7 +65,7 @@ Overlaps are circle, capsule and rectangle checks inside `step`, not `Area2D` si
 
 | State | Leaves when | Goes to |
 | --- | --- | --- |
-| `FIGHTER`, where the app opens | Choose / mode toggle | `MAP` / stays, switching that craft's gun mode |
+| `FIGHTER`, the hangar, where the app opens | Continue / any selector | `MAP` / stays, changing the craft, its gun mode or the difficulty |
 | `MAP` | Launch / Back / Log / sector pin | `LAUNCH` / `FIGHTER` / opens Field Log overlay |
 | `LAUNCH` | Drop animation ends (2.0 s, tentative) | `PLAYING`, clock at 0:00 |
 | `PLAYING` | Outcome is won / lost | `VICTORY` / `LOST` |
@@ -83,12 +84,12 @@ Pause is a flag allowed only in `LAUNCH`, `PLAYING` and `VICTORY`. While it is s
 - On `MAP` with the Field Log open, Back closes the log instead of leaving the map. Log actions are ignored on every other screen.
 - Debug-only flags and keys stay gated behind `OS.is_debug_build()`. The debug boss route starts in Clamp Head (sector 3) at 2:00 with the chosen mode.
 
-**T15.** Three values outlive a run, and nothing else does.
+**T15.** Four values outlive a run, and nothing else does.
 
-- `Main` keeps the chosen fighter, starting with Latch, each fighter's selected gun mode, starting with 0, and `scrap_belt_revealed`, starting false. Choosing a fighter loads that craft's mode. The mode toggle changes only the selected craft's mode.
-- All three live in memory and are never written to disk. If Android closes the app, they return to their starting values.
-- A new `Encounter` receives only the fighter and its selected mode. The reveal flag changes what `CLEAR`, `MAP` and the Field Log draw, never the fight.
-- The fighter screen draws both guns from the same `Fighter` data the fight uses, including the selected mode, so the preview can't disagree with the game. It plays no shot sounds. [T10](#art-and-depth) says how it looks.
+- `Main` keeps the chosen fighter, starting with the Rail Sweeper, each fighter's selected gun mode, starting with 0, the difficulty, starting with Normal, and `scrap_belt_revealed`, starting false. Choosing a fighter loads that craft's mode. Choosing a mode changes only the selected craft's mode.
+- All four live in memory and are never written to disk. If Android closes the app, they return to their starting values.
+- A new `Encounter` receives only the fighter, its selected mode and a stage freshly built from the difficulty. Retry and Replay build it again from the run's own difficulty. The reveal flag changes what `CLEAR`, `MAP` and the Field Log draw, never the fight.
+- The hangar draws the selected gun from the same `Fighter` data the fight uses, including the selected mode, so the preview can't disagree with the game. It plays no shot sounds. [T10](#art-and-depth) says how it looks.
 
 ### Fight, owned by `Encounter`
 
@@ -106,13 +107,13 @@ Pause is a flag allowed only in `LAUNCH`, `PLAYING` and `VICTORY`. While it is s
 
 ## One tick, in order
 
-**T7.** Every tick resolves in this order. Both fighters use a vertical capsule. Its two circles each have a radius of 15 units (`hit_radius`). The lower circle sits on the bright core and the upper one sits 14 units above it (`nose_offset`). One hull point is lost at most per tick.
+**T7.** Every tick resolves in this order. All fighters use a vertical capsule. Its two circles each have a radius of 15 units (`hit_radius`). The lower circle sits on the bright core and the upper one sits 14 units above it (`nose_offset`). One hull point is lost at most per tick.
 
 1. Advance the clock, change phase if due and spawn what is due.
-2. Record `prev_ship`, move the fighter by the drag, then clamp it to the flight area. Discard the excess so reversing responds at once. The swept path is `prev_ship` to the clamped `ship`.
+2. Record `prev_ship`, limit the length of the drag to the craft's top speed ([T25](#fighters-difficulty-and-the-hangar)), move the fighter by it, then clamp it to the flight area. Discard the excess so reversing responds at once. The swept path is `prev_ship` to the clamped `ship`.
 3. Fire if due. Forward shots follow the selected mode's table and interval. Diagonal shots fire on the shared 12-tick cycle once rank is at least 2. If both are due, they form one volley and one event. Shots in a volley are separate and can hit different targets. A cell collected on this tick changes the next shot, not this one.
 4. Record `prev_position` on existing enemy shots, enemies and shots; move everything and advance attack timers. Newly spawned enemies, newly fired sentry shots and newly fired tower shots start with `prev_position = position` (never a sweep from the origin); wall shots start at `(x, 150)` and sweep from there. At flash end each sentry fires its locked directions from its actual muzzle points (`(0, +22)` or twin `(-12, +21)` and `(+12, +21)`). A twin-arc sentry fires both shots in one tick. Anchored towers scroll every tick and emit `turret_charge` on their charge-start tick from their current rotated muzzles with locked `aim_angle` and directions. A Siege Tower fires its shell at charge end. A Rail Turret fires its first barrel at charge end and the other two 10 and 20 ticks later. Every round leaves its barrel's current muzzle point at that same locked aim. Batteries and clamps lock their emitter muzzle on warning start; a carriage battery holds x through warning and strike.
-5. Find overlaps over the relative motion from `prev_position` to the final position against the fighter's solid hull capsule: hull segment from `ship` to `ship + (0, -nose_offset)` with radius `hit_radius`. Friendly hits use each target's full rectangle, front-most first by target y. Beams use the stripe's `width` (40 battery, 48 clamp) from its emitter muzzle to the arena bottom; enemy shots use their own radius; bodies use each enemy rectangle; asteroids and towers share the same body sweep. This is a swept check, so a fast drag cannot tunnel through a shot, body, active beam or wall row; clamp the fighter before sweeping.
+5. Find overlaps over the relative motion from `prev_position` to the final position against the fighter's solid hull capsule: hull segment from `ship` to `ship + (0, -nose_offset)` with radius `hit_radius`. Friendly hits use each target's full rectangle, front-most first by target y. A Slug skips a target it already hit. Beams use the stripe's `width` (40 battery, 48 clamp) from its emitter muzzle to the arena bottom; enemy shots use their own radius; bodies use each enemy rectangle; asteroids and towers share the same body sweep. This is a swept check, so a fast drag cannot tunnel through a shot, body, active beam or wall row; clamp the fighter before sweeping.
 6. Apply damage to targets, then at most one hull hit to the fighter if it isn't immune. Every hazard on the tick is considered: shots, continuous body contacts, and striking harmful beams. Their damages are 1 except the Siege Tower's `heavy_shell` shot, which is 2. On a non-immune tick apply only the single highest damage (clamp 1..2, never a sum) to hull, clamped at zero, and set 60 ticks of immunity. Ties keep the earlier hazard in shot, body, beam order. All non-passing shots that overlapped are removed. `hull_hit` carries `hull`, `cause` (the shot `kind`, `body`, or `stripe`), `at`, `damage`, optional `enemy_id` for body contact, and on a lethal hit `lethal_stripe` or `lethal_shot` so the loss frame cleanly identifies its cause. During immunity overlapping shots pass (`passing = true`), bodies stay in contact and beams are ignored, each with a small local immune reaction; no hull is lost, and a beam that hit this strike is marked so the following immune tick shows no block. Enemy body contact counts once per continuous ram until separation, including a contact that began under immunity; a fresh contact outside immunity hurts again. Contact with a destroyed enemy never hurts.
 7. Destroyed skiffs drop their cell, moved inside x 28 to 332 if needed. Destroyed batteries cancel their emitter beam, and destroyed sentries cancel any shots they haven't fired, including both twin-arc shots. Destroyed towers cancel their charge and every round they haven't fired. A round released on the same tick still flies. A destroyed Large Asteroid splits into two Small Asteroids at `position + (-14, 0)` and `position + (+14, 0)` with x clamped to 20..340, `prev_position = position` (no origin sweep) and drift `(parent.vx - 38, max(parent.vy + 45, 110))` and `(parent.vx + 38, max(parent.vy + 45, 110))`. It emits `asteroid_split`; fragments are live from the next tick's step 4 movement. A Large Asteroid removed by CALM at 1:50 never splits.
 8. Collected cells are removed and raise rank. The new pattern starts with the next shot.
@@ -129,20 +130,21 @@ A battery destroyed on the tick its strike lands doesn't undo that hit. The stri
 - Lift, pause and any new encounter forget the finger and the unused drag. If a second finger is still down, it doesn't take over. The player touches again.
 - A thumb that lands during the launch drop steers from 0:00 without lifting, because its encounter already exists. Drag made before 0:00 is discarded. The touch that pressed Launch, Retry or Replay never steers.
 - A touch that starts on Pause never steers. Check this by position, because the button consumes an emulated mouse event and not the touch itself.
-- Drag gain is 1.0†, because R1 moves the fighter by the distance dragged. Start with no smoothing (tentative) and add some only if a thumb on a real phone shows a problem.
+- Drag gain is 1.0†, because R1 moves the fighter by the distance dragged. Only the top speed limits it. The part of a swipe past the limit is dropped in the same tick and never replayed later. Start with no smoothing (tentative) and add some only if a thumb on a real phone shows a problem.
 - Turn on `agile_event_flushing` (Android). Leave physics interpolation off for the fighter, since it delays movement. Use it for other objects only if a 120 Hz phone shows shaking.
 
 ## Starting values
 
-**T9.** Tuning values live in the `LaunchRail` resource and match this section. Every number here is **tentative** unless marked †. Earlier research notes disagree on some of them. This section replaces those notes.
+**T9.** Tuning values live in the `LaunchRail` resource and match this section, which describes Normal. [T25](#fighters-difficulty-and-the-hangar) lists what Easy and Hard change. Every number here is **tentative** unless marked †. Earlier research notes disagree on some of them. This section replaces those notes.
 
 The order of the waves, the enemy roles in each, the number of sentries (six), batteries (two) and skiffs (two), the subtype variants, and the 1:50 and 2:00 marks are fixed. Scout counts, subtype placement, entry times, attack times and positions are tentative, within [T16](#enemy-behavior).
 
 | Player | Value |
 | --- | --- |
 | Start position; flight area | (180, 520); x 28 to 332, y 220 to 570 |
-| Hit radius; nose offset; hull; immunity | 15 units solid hull; 14 units nose extension above the core; 3†; 60 ticks† |
-| Forward fire interval | 12 ticks for Spear and Twin, 18 for Slug, 6 for Rapid |
+| Hit radius; nose offset; hull; immunity | 15 units solid hull; 14 units nose extension above the core; Latch 5, Rail Sweeper 4, Viper 3; 60 ticks† |
+| Top speed, 100% | 600 units/s, 10 a tick. Latch 510, Rail Sweeper 600, Viper 720 |
+| Forward fire interval | 12 ticks for Spear and Twin, 18 for Slug, 6 for Rapid, 15 for Spread. Burst fires on ticks 0, 3, 6 and 9 of every 24 |
 | Diagonal side cycle, shot speed | 12 ticks, 600 units/s |
 | Diagonals, all modes, rank 2+ | 16° from straight up, starting 20 units left and right of center, 1 damage each |
 | Cell fall speed; collect radius | 150 units/s; 26 units, starting 0.5 s after the drop |
@@ -154,8 +156,10 @@ The order of the waves, the enemy roles in each, the number of sentries (six), b
 | Latch, Slug | One at x 0, 3 damage | Two at x −5 and +5, 3 damage each | 0, then 0 and 1 |
 | Rail Sweeper, Twin | Two at x −12 and +12, 1 damage each | Four at x −15, −9, +9 and +15, 1 damage each | 0 left bank, 1 right bank |
 | Rail Sweeper, Rapid | One at x −10 or +10, alternating each volley, 1 damage | Two on one side, alternating each volley: x −14 and −8, then +8 and +14, 1 damage each | 0 left bank, 1 right bank |
+| Viper, Burst | One at x 0, 1 damage, four times a burst | Two at x −5 and +5, 1 damage each, four times a burst | 0, then 0 and 1 |
+| Viper, Spread | x 0, 2 damage straight up; x −6 and +6, 1 damage each, 9° outward | The center becomes two at x −4 and +4, 2 damage each | 0 center, 1 left, 2 right |
 
-Forward damage per volley is 2 at ranks 1 and 2 and 4 at rank 3 for Spear and Twin. It is 3 then 6 for Slug, and 1 then 2 for Rapid. Every mode lands 10 damage a second at ranks 1 and 2 and 20 at rank 3. Spear and Twin keep the original tables. Rapid alternates side each forward volley. Its first volley uses the left side, and parity resets on every new encounter. x is measured from the fighter's center. The offsets are tentative.
+Forward damage per volley is 2 at ranks 1 and 2 and 4 at rank 3 for Spear and Twin. It is 3 then 6 for Slug, 1 then 2 for Rapid, and 4 then 8 for a whole Burst. Those five modes land 10 damage a second at ranks 1 and 2 and 20 at rank 3. Spread lands 8 then 16 with its center alone, and 16 then 24 with the sides on target too. The sides reach a clamp from about 170 units below it and spread past it from farther away. Spear and Twin keep the original tables. Rapid alternates side each forward volley. Its first volley uses the left side, and parity resets on every new encounter. x is measured from the fighter's center. The offsets are tentative.
 
 | Target | Hit box | Health | Spear | Slug | Twin, both | Twin, one | Rapid, both sides |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -246,16 +250,16 @@ Total: 46 scheduled enemies. By base kind: 26 scout-role, 6 sentry-role, 2 batte
 
 ## Enemy behavior
 
-**T16.** Every wave stays inside these limits, whatever playtests change.
+**T16.** Every wave on every difficulty stays inside these limits, whatever playtests change.
 
 - At most six scheduled enemies on screen, two of them armed (`sentry`, `battery` or `turret`). A Large Asteroid split replaces one body with two Small fragments; even then active bodies stay within eight, and the real Stage 1 schedule peaks at six total (W7, tick 5400).
 - One warning at a time. A warning is a sentry flash, a harmful battery/clamp stripe, or a tower charge. The next warning starts at least 0.25 s (15 ticks) after the previous warning, the strike that follows it or the last round of its sweep.
 - A plain sentry flashes no sooner than 2.5 s (150 ticks) after it enters, and a twin-arc no sooner than 1.5 s (90 ticks). Both settle in 1.0 s. A battery settles in 1.0 s and doesn't warn before that. A tower settles at least 1.0 s before its first charge (90 ticks in W4 and W6, 80 in W8), and its charge-start muzzle points are on screen, inside the arena and clear of the HUD band and Pause button. No attack originates offscreen or under the HUD.
 - An enemy enters from an edge and can be hit once its center is inside the arena.
 - Scouts, skiffs, asteroids and their variants never attack. A twin-arc flash counts as one warning; a tower charge and its sweep count as one attack window; a battery warning and its strike count as one attack window.
-- Neither rank, fighter nor gun mode changes a spawn, a health value or an attack.
+- Neither rank, fighter nor gun mode changes a spawn, a health value or an attack. Only the difficulty does.
 
-This budget is worked out from the spawn list and health table. Update it when they change.
+This budget is for Normal and is worked out from the spawn list and health table. Update it when they change.
 
 | Wave | Length | Scouts, sentries, batteries, skiffs, turrets, asteroids | Total health | Share of rank 1 fire needed | Most scheduled on screen | Warned attacks |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -280,11 +284,11 @@ This budget is worked out from the spawn list and health table. Update it when t
 - Back to front: stars, distant structures, rail and parked transports, ship shadows and grounded tower shadows, active beams, enemies, explosions, friendly shots, the fighter, cells, enemy shots, HUD.
 - Background layers scroll at 0.1, 0.4 and 1.0 of rail speed (tentative) and never affect the rules.
 - Each fighter has five banking frames chosen from sideways speed, with separate lit-barrel art for each rank. Its shadow is the same silhouette at a fixed offset.
-- Tell the fighters apart by outline, not color. Latch is short with a forked nose. The Sweeper is blunt with two barrels set apart. Both share the same bright center and solid-hull capsule.
+- Tell the fighters apart by outline, not color. Latch is short with a forked nose. The Sweeper is blunt with two barrels set apart. Viper is a narrow dart with a needle nose and forward-swept wings. All share the same bright center and solid-hull capsule.
 - Approximate sizes in units: each fighter 56, scout 28, weave scout 28, bulwark 48×40, sentry 36, twin-arc sentry 36, battery 40, carriage battery 40, skiff 48, escort skiff 48, cell 24, enemy shot 10, heavy siege shell 18 (radius 9), clamp 64×80, drive 72×56, Rail Turret 38, Siege Tower 48, Small Asteroid 24, Large Asteroid 48×44 (tentative).
 - `towers.png` has two rows of 25 five-degree angles. A Rail Turret sits on a steel outrigger and a Siege Tower sits on the track. Each casts a tight two-pixel contact shadow. `pylons.png` supplies the outriggers and burnt sockets that scroll away after a kill. `siege.png` holds the pulsing shell, overcharge rings and launch ports under the drive.
 - Each asteroid size has 16 tumble frames and a second, cracked row for half health or less in `asteroids.png`. `shards.png` supplies the shatter bursts. `boss_marks.png` gives each boss target its own portrait in the Field Log. Record original sheets and sound cues in `game/CREDITS.md`.
-- Each gun mode has its own ordnance row. Slug uses a heavy core, Rapid uses alternating pulse bolts, Spear and Twin keep the original thin shots. Muzzles use the offsets and flags in the `volley_fired` event.
+- Each gun mode has its own ordnance row. Slug uses a heavy core, Rapid uses alternating pulse bolts, Burst uses short violet darts, Spread uses angled violet blades, and Spear and Twin keep the original thin shots. Muzzles use the offsets and flags in the `volley_fired` event.
 - Keep one shared palette of about 32 colors. Record every image, sound and font in `game/CREDITS.md` with its creator, source and license.
 
 Depth comes from four drawn cues, the same on every object:
@@ -298,7 +302,7 @@ Depth comes from four drawn cues, the same on every object:
 
 - Dither only large, dark scenery. Never dither ships, shots, cells or warnings. If it shimmers while scrolling on the phone, use flat tones.
 - Scenery stays darker and lower in contrast than anything the player has to read. Lit windows and rail coils are the exceptions, and they stay small.
-- **Fighter screen.** Show both craft at game size, using the level frame, rank 1 barrels, light and shadow from the fight, over a plain dark background. Each has its one line from R37 and no stat table. The selected craft has a lit gun core and a frame around it. The other one's lamps are out, but its outline still reads and its gun still fires in the preview. **Choose** is the one strong button.
+- **Hangar.** [T25](#fighters-difficulty-and-the-hangar) says how it looks. Its large craft is drawn frames at one art pixel per unit, like everything else.
 
 ### Emitter warnings and beams
 
@@ -374,27 +378,31 @@ Depth comes from four drawn cues, the same on every object:
 
 ### Gun modes
 
-**T22.** `Fighter` owns both gun modes. Mode 0 is default and keeps the original `rank1`, `rank2` and `rank3` fields and `forward_shots(gun_rank)` behavior. Mode 1 adds `alt_rank1`, `alt_rank2`, `alt_rank3` for its first forward volley and `alt_rank1_b`, `alt_rank2_b`, `alt_rank3_b` for its next volley when the mode alternates. Empty `_b` tables mean the mode repeats the first table. `mode_ids`, `mode_titles`, `forward_intervals` (one value per mode) complete the data.
+**T22.** `Fighter` owns both gun modes of its craft. Mode 0 is default and keeps the original `rank1`, `rank2` and `rank3` fields and `forward_shots(gun_rank)` behavior. Mode 1 adds `alt_rank1`, `alt_rank2`, `alt_rank3` for its first forward volley and `alt_rank1_b`, `alt_rank2_b`, `alt_rank3_b` for its next volley when the mode alternates. Empty `_b` tables mean the mode repeats the first table. `mode_ids`, `mode_titles`, `forward_intervals` (one value per mode) complete the data.
 
 | Field or method | Meaning |
 | --- | --- |
-| `mode_count()` | 2 for both craft |
-| `mode_title(mode)` | SPEAR / SLUG for Latch, TWIN / RAPID for Rail Sweeper |
-| `mode_id(mode)` | `spear`, `slug`, `twin`, `rapid` |
-| `forward_interval(mode)` | 12 for Spear and Twin, 18 for Slug, 6 for Rapid |
+| `mode_count()` | 2 for every craft |
+| `mode_title(mode)` | SPEAR / SLUG for Latch, TWIN / RAPID for Rail Sweeper, BURST / SPREAD for Viper |
+| `mode_id(mode)` | `spear`, `slug`, `twin`, `rapid`, `burst`, `spread` |
+| `forward_interval(mode)` | 12 for Spear and Twin, 18 for Slug, 6 for Rapid, 24 for Burst, 15 for Spread |
+| `burst_round(mode, age)` | Which round of a trigger pull is due `age` ticks into the run, or −1. Burst has four, 3 ticks apart. Every other mode has one |
+| `forward_angles(rank, mode)` | Degrees from straight up for each forward shot. Empty means straight up. Spread uses 0, −9 and +9 |
+| `pierce_count(mode)` | How many more light targets a round can hit. 1 for Slug, 0 for the rest |
 | `forward_shots(rank, mode = 0, parity = 0)` | PackedVector3Array of (x offset, damage, group) |
 | `alternates_forward(mode)` | true for Rapid, false for the others |
 | `aim_width(mode)` | Maximum horizontal correction at launch, 36 units for Slug, zero for all other modes |
 
 - `Encounter.new(stage, fighter, gun_mode = 0)` clamps `gun_mode` to 0 or 1 and stores it on `encounter.gun_mode`. It never changes during a run.
-- Forward fire is due when `(ticks - 1) % fighter.forward_interval(gun_mode) == 0`. Diagonal fire is due when rank is at least 2 and `(ticks - 1) % stage.fire_interval == 0`. `stage.fire_interval` stays 12 for every mode.
-- If either is due, `Encounter` opens one volley id and one `volley_fired` event. The event carries `volley`, `rank`, `count`, `mode`, `style` (the mode id), `forward`, `diagonal`, `forward_offsets`, `diagonal_offsets` and `offsets`. `offsets` holds every shot fired on that tick in slot order. A tick where both are due has both flags true and still one event.
+- Forward fire is due when `fighter.burst_round(gun_mode, ticks - 1) >= 0`. It depends only on the clock, so nothing is left pending after a pause or a new run. Diagonal fire is due when rank is at least 2 and `(ticks - 1) % stage.fire_interval == 0`. `stage.fire_interval` stays 12 for every mode.
+- If either is due, `Encounter` opens one volley id and one `volley_fired` event. The event carries `volley`, `rank`, `count`, `mode`, `style` (the mode id), `forward`, `diagonal`, `forward_offsets`, `diagonal_offsets` and `offsets`. `burst_index` is the round within the trigger pull. `offsets` holds every shot fired on that tick in slot order. A tick where both are due has both flags true and still one event.
 - On release, Slug checks visible approach enemies in front of the fighter. Pick the nearest reachable one within 36 horizontal units of the firing axis. Lead straight crossings by their travel during flight. Angle the whole forward volley at most 8° from vertical, preserving speed and barrel spacing. Keep the vector fixed until impact. Use normal point collisions. No correction for Deadbolt, other modes or diagonals.
+- A Slug round stays in flight after its first light target and remembers it by id, so it can't hit it twice. Its second target, or any bulwark, turret, tower or Deadbolt part, stops it. Each hit does the full 3 damage. A round overlapping two targets on one tick hits the front one first and the other on the next tick.
 - A hit briefly lights the damaged hull alongside the existing spark. Empty space never produces an impact.
 - Diagonals are unchanged for every mode: 1 damage, 16° from straight up, starting at x −20 and +20, velocity 600 units/s, groups −1 and −2. A diagonal-only tick opens a new volley id without forward shots.
 - When the mode alternates, `Encounter` toggles its forward parity after each forward volley, starting at parity 0. Collecting a cell does not reset parity. A new encounter starts at parity 0.
 - `Main.gun_mode` holds the selected craft's mode (0 or 1). `Main` keeps one remembered mode per fighter, starting at 0. Selecting a card loads that craft's mode. The `mode` action on `FIGHTER` toggles it. Launch, Retry and Replay pass the kept mode to the new `Encounter`.
-- Rule tests assert equal forward damage over time at every rank, the 12-tick diagonal cycle in every mode, parity after a cell pickup and on a new encounter, and all four modes at rank 1 and 3 from both boss sides.
+- Rule tests assert equal forward damage over time at every rank, the 12-tick diagonal cycle in every mode, parity after a cell pickup and on a new encounter, and all six modes at rank 1 and 3 from both boss sides.
 
 ### Field Log and map actions
 
@@ -402,8 +410,10 @@ Depth comes from four drawn cues, the same on every object:
 
 | Screen and state | Action | Result |
 | --- | --- | --- |
-| `FIGHTER` | `card_0`, `card_1` | Select craft and load its remembered `gun_mode` |
-| `FIGHTER` | `mode` | Toggle selected craft's `gun_mode` between 0 and 1 and remember it |
+| `FIGHTER` | `prev`, `next` | Step to the craft on either side, wrapping around, and load its remembered `gun_mode` |
+| `FIGHTER` | `mode_0`, `mode_1` | Set and remember the selected craft's `gun_mode`. Tapping the lit one changes nothing |
+| `FIGHTER` | `easy`, `normal`, `hard` | Set the difficulty |
+| `FIGHTER` | `choose` | Go to `MAP` |
 | `MAP`, log closed | `log` | Open log on tab 0, sector 0, Scout selected |
 | `MAP`, log closed | `sector_0` to `sector_3` | Open log on tab 0 with that sector selected, Scout selected |
 | `MAP`, log closed | `launch`, `back` | Unchanged |
@@ -415,11 +425,46 @@ Depth comes from four drawn cues, the same on every object:
 
 - Entering `MAP`, `FIGHTER` or a new run clears `log_open`, `log_tab`, `log_sector` and resets `log_threat` to `&"foe_scout"`. Close and Back do the same.
 - All 15 portraits fit in one 5×3 grid at the supported sizes. The top row holds Scout, Weaver, Bulwark, Supply Skiff and Escort Skiff. The middle row holds Sentry, Twin Arc, Battery, Carriage and Rail Turret. The bottom row holds Siege Tower, Small Asteroid, Large Asteroid, Deadbolt Clamp and Deadbolt Drive.
-- Select a portrait to read its name, role, health, damage per hit, pattern, dodge tip and story below the grid. `threat_stats` reads HP from `LaunchRail` and damage from `STANDARD_DAMAGE` or `heavy_shell_damage`.
+- Select a portrait to read its name, role, health, damage per hit, pattern, dodge tip and story below the grid. `threat_stats` reads HP from the selected difficulty's `LaunchRail` and damage from `STANDARD_DAMAGE` or `heavy_shell_damage`.
 - Each tile hit rect is at least 48 dp at 360×640 and 360×800, including 1.25 display scale and a cutout safe area, with no overlap against neighbors, tab buttons, Close or map controls behind the overlay. Detail copy fits 360 px width at ≥4.5:1 contrast.
 - `launch` does nothing while the log is open, even if called directly.
 - `Menu` layout owns hit rects and overlay drawing. While the log is open it returns only log actions, so map controls behind it get no touch. Buttons meet 48 dp, text meets 4.5:1, and all log copy fits 360 px width.
 - The log has no state on disk, no persistence, and never opens outside `MAP`.
+
+### Fighters, difficulty and the hangar
+
+**T25.** Hull, speed and difficulty are data. `Encounter` reads them once and has no branch for a craft or a level.
+
+- `Fighter.max_hull` sets the starting hull. `Fighter.speed_percent` scales `LaunchRail.top_speed` (600 units/s at 100%). `Encounter.speed_limit()` returns the result in units a tick: 8.5, 10 and 12. Step 2 shortens a longer drag to that length and keeps its direction, so a diagonal is no faster than a straight line. The slowest craft is still faster than the 360 units/s test pilot.
+- `game/difficulties/` holds `easy.tres`, `normal.tres` and `hard.tres`. `Difficulty.build_stage()` creates a new `LaunchRail` and changes only that copy. `launch_rail.tres` is never written to.
+- Health is `max(1, round(base × percent / 100))` for scouts, sentries, batteries, bulwarks, towers and Deadbolt. Skiffs and asteroids don't change. Shot speeds use their own percentage.
+
+| Tuning, in ticks unless noted | Easy | Normal | Hard |
+| --- | --- | --- | --- |
+| Health; shot speed | 80%; 85% | 100%; 100% | 115%; 115% |
+| Sentry flash | 48 | 36 | 30 |
+| Rail Turret charge; Siege Tower charge | 54; 96 | 42; 78 | 36; 66 |
+| Beam warning, batteries and clamps | 75 | 60 | 50 |
+| Clamp rest | 165 | 120 | 84 |
+| Drive warning; parting; open | 45; 30; 160 | 30; 24; 120 | 26; 20; 100 |
+| Rail Turret sweep | Side to center, once per turret | Side to center | Side to center, then center to side |
+
+- `LaunchRail.stage_spawns(level)` holds the three schedules (tentative). They share sector times, both skiffs, the 1:50 calm and the 2:00 fight. Easy flies plain drops and single sentries, and most guns work alone. Normal is the list in T9. Hard adds weavers, a second round of flashes from the early sentries and a fourth turn for the first turret and twin-arc, and pairs W5's battery with a twin-arc.
+- All three stay inside T16. The first attack comes at 0:05 or later on every level.
+- `Main` builds the stage when a run starts and keeps the level the run used, so changing the hangar later can't touch a run or its Retry.
+
+The hangar is a tall bay over a control panel:
+
+| Part | What it shows |
+| --- | --- |
+| Bay | The selected craft at double size in its own drawn frames, engines lit, tilting through its five bank frames. Its real rank 1 volley flies up from it at a crossing scout. The other two craft hang dark at game size behind it |
+| Name row | **<**, the craft's name and role, **>**. Three small marks show which of the three it is |
+| Bars | HULL, SPEED, FIREPOWER and COVERAGE, five steps each, with the value beside them |
+| Selectors | Two gun buttons with icons, then EASY, NORMAL and HARD. The chosen one has a filled plate, a bright edge and a tab, so it reads without color |
+| **CONTINUE** | The one strong button |
+
+- Every control reaches 48 dp at 360×640 and 360×800, including 1.25 display scale and cutouts. Nothing overlaps.
+- The map repeats the craft, gun and difficulty before Launch.
 
 ### Clear epilogue and audio cues
 
@@ -434,6 +479,8 @@ Sound cues added to the procedural `sfx.gd` placeholders keep the same event-dri
 | `volley_fired` with `forward` false | `shot_side` | Only the diagonal pair fired, so skip the forward cue |
 | `volley_fired` with style `slug` | `shot_slug1`, `shot_slug2`, `shot_slug3` | By rank |
 | `volley_fired` with style `rapid` | `shot_rapid1`, `shot_rapid2`, `shot_rapid3` | By rank |
+| `volley_fired` with style `burst` | `shot_burst1`, `shot_burst2`, `shot_burst3` | By rank, once at `burst_index` 0. The cue has four beats |
+| `volley_fired` with style `spread` | `shot_spread1`, `shot_spread2`, `shot_spread3` | By rank |
 | `sector_entered` | `sector_chime` | Only at ticks 1200, 3900, 6600 |
 | `sentry_flash` | `warn` (existing) | Per flash, one for twin-arc |
 | `turret_charge` | `warn_low` (rail turret), `warn_heavy` (Siege Tower) | On charge start tick; `warn_heavy` is a low-pitched two-step heavy bore charge |
@@ -474,6 +521,12 @@ New shot cues stay below the warning level in amplitude; `warn_heavy` stays audi
 | Changing fighter from the map after a run | The next launch uses the new fighter at rank 1. Scrap Belt stays as it was | 6 |
 | Two standard hits on one tick, or within a second | One hull point lost; both hitting shots are removed | 2 |
 | Same-tick heavy shell + standard hit/body/beam | One hull hit with the single highest damage (2), never 3; all hitting shots removed | 2 |
+| Swipe faster than the top speed, then stop | The fighter covers the limit each tick, drops the rest and stops with the finger | 6e |
+| Slug overlaps two light targets, or one target for several ticks | Two hits on two targets at most, one each | 6e |
+| Slug hits a bulwark, tower or Deadbolt | It stops there | 6e |
+| Pause or Retry in the middle of a burst | Resumes at the same round. A new run starts with a full burst | 6e |
+| Easy, Normal or Hard after any other in one session | Each run reads its own values. The shared resources never change | 6e |
+| Hangar arrow tapped quickly many times | One step per tap, wrapping around | 6e |
 | Heavy shell from 3 hull / 2 hull / 1 hull | 3→1 hull with 60 ticks immunity / 0 hull LOST / 0 hull LOST; loss frame cause is `heavy_shell` with the lethal shot held | 2, 5 |
 | Heavy shell while immune | No hull loss; shell is marked passing and shows one local immune glint | 2 |
 | Battery at x300 fires | Warning, charge light, active beam and collision all use `center_x = 300`, `top = 150`, `width = 40`; no lane snapping | 4 |
@@ -528,7 +581,7 @@ New shot cues stay below the warning level in amplitude; `warn_heavy` stays audi
 | Drive and last hull point on one tick | Win | 5, 6 |
 | Retry or Replay tapped twice | One new run | 6 |
 | Pause or Back during the victory sequence | Freezes, then finishes on Resume | 6 |
-| App closed by Android | Opens at the fighter screen, Latch selected, Scrap Belt hidden | 6 |
+| App closed by Android | Opens in the hangar with the Rail Sweeper, Twin and Normal, Scrap Belt hidden | 6, 6e |
 
 Accounts, permissions, network failure and hostile input don't apply. The game takes only touches and reads only files it ships with.
 
@@ -542,7 +595,7 @@ godot --headless --path game --script res://test/run_tests.gd
 
 - **Rule tests** drive `Encounter` through `step` and read its public state. Expected values are literals from the PRD or this page, not read from the tuning resource. A test about a tentative value passes its own small stage data, so tuning doesn't break it.
 - **One flow test** loads the real `Main` scene and sends touch events and lifecycle notifications: choose, mode toggle, log open, tabs, close and Back, launch, lose, retry, clear, replay, map.
-- **Both fighters and modes.** Tests about damage, aim, or beating a wave or boss run once per fighter and gun mode. Tests about hull, pause and endings run with one, because those rules are shared.
+- **Every fighter and mode.** Tests about damage, aim, or beating a wave or boss run once per fighter and gun mode. Tests about hull, pause and endings run with one, because those rules are shared.
 - **Screens** are inspected in the running game at 360×640 and 360×800.
 - **Readability captures** come from the running game at both sizes, in color and in grayscale. Look at them at phone size, not zoomed in. They pass when every row does.
 - **Phone checks** cover what tests can't: thumb feel, readability, sound, heat and frame rate.
@@ -558,7 +611,7 @@ godot --headless --path game --script res://test/run_tests.gd
 | Enemy shot and cell over the rail, an active beam and an explosion | The shot reads first and the cell looks hollow | 9 |
 | Drive wall with its natural gap | The gap reads as safe from the red pellets themselves, not as another warning | 5 |
 | Each fighter, level and fully banked both ways, over the lightest and darkest scenery | Its outline and bright center stand out, and light and shadow keep their direction | 8, 9 |
-| Fighter screen with each craft selected and each mode shown | The outlines differ, the mode switch is clear and the selected one is obvious | 6, again in 9 |
+| Hangar with each craft, each mode and each difficulty | The outlines differ, and the selected mode and difficulty are obvious without color | 6e, again in 9 |
 | HUD over the lightest scenery, and with Deadbolt on screen | Text is sharp, meets 4.5:1, covers no clamp or drive, and the progress strip reads across all four sectors | 5, again in 9 |
 | Four sector backdrops with the new subtypes and twin-arc muzzle flashes | Threats, lit barrels, shots and cells read first over every sector | 6, again in 9 |
 | Field Log tabs and selected sector pin | Active tab, selected sector and Close stay clear, with text at 4.5:1 | 6, again in 9 |

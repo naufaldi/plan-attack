@@ -20,7 +20,9 @@ var _pip_empty: AtlasTexture
 @onready var safe: Control = $Safe
 @onready var status: Control = $Safe/Status
 @onready var band: ColorRect = $Safe/Status/Band
-@onready var pips: Array[TextureRect] = [$Safe/Status/Pip1, $Safe/Status/Pip2, $Safe/Status/Pip3]
+@onready var pips: Array[TextureRect] = [
+	$Safe/Status/Pip1, $Safe/Status/Pip2, $Safe/Status/Pip3, $Safe/Status/Pip4, $Safe/Status/Pip5,
+]
 @onready var pause_button: Button = $Safe/Pause
 @onready var gun_label: Label = $Safe/Status/Gun
 @onready var stage_label: Label = $Safe/Status/Stage
@@ -52,6 +54,7 @@ func refresh(main: Node) -> void:
 	if encounter != null:
 		band.queue_redraw()
 		for i in pips.size():
+			pips[i].visible = i < encounter.max_hull
 			pips[i].texture = _pip_full if i < encounter.hull else _pip_empty
 		gun_label.text = "GUN %d" % encounter.rank
 	pause_button.visible = hud_active and not paused
@@ -68,7 +71,8 @@ func _sync_menu() -> void:
 		"screen": _main.screen,
 		"fighter_index": _main.fighter_index,
 		"gun_mode": _main.gun_mode,
-		"other_mode": _main.mode_for(1 - _main.fighter_index),
+		"difficulty_index": _main.difficulty_index,
+		"stage": _main.briefing(),
 		"scrap_belt_revealed": _main.scrap_belt_revealed,
 		"log_open": _main.log_open,
 		"log_tab": _main.log_tab,

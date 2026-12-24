@@ -1,15 +1,23 @@
 class_name Main
 extends Node2D
-## Owns the screen state, the chosen fighter, the reveal flag, touch ownership,
+## Owns the screen state, the chosen fighter and difficulty, the reveal flag, touch ownership,
 ## pause, and creating and dropping each Encounter.
 
 enum Screen { FIGHTER, MAP, LAUNCH, PLAYING, VICTORY, LOST, CLEAR }
 
 const NO_FINGER := -1
 const LogBook := preload("res://field_log.gd")
-const LATCH: Fighter = preload("res://fighters/latch.tres")
 const SWEEPER: Fighter = preload("res://fighters/rail_sweeper.tres")
-const STAGE: LaunchRail = preload("res://launch_rail.tres")
+## Hangar order, left to right.
+const FIGHTERS: Array[Fighter] = [
+	preload("res://fighters/latch.tres"), SWEEPER, preload("res://fighters/viper.tres"),
+]
+const DIFFICULTIES: Array[Difficulty] = [
+	preload("res://difficulties/easy.tres"), preload("res://difficulties/normal.tres"),
+	preload("res://difficulties/hard.tres"),
+]
+const DEFAULT_FIGHTER := 1
+const NORMAL := 1
 const LAUNCH_TICKS := 120
 const VICTORY_TICKS := 420
 const LOST_HOLD_TICKS := 48
@@ -17,8 +25,11 @@ const LOST_HOLD_TICKS := 48
 const OPENING_END_TICK := 2040
 
 var screen: Screen = Screen.FIGHTER
-var fighter_index := 0
+var fighter_index := DEFAULT_FIGHTER
 var gun_mode := 0
+var difficulty_index := NORMAL
+## The difficulty the current run was launched with. Retry and Replay reuse it.
+var run_difficulty: Difficulty = DIFFICULTIES[NORMAL]
 var scrap_belt_revealed := false
 var encounter: Encounter = null
 var paused := false
@@ -29,17 +40,20 @@ var log_sector := 0
 var log_threat: StringName = LogBook.FIRST_THREAT
 ## Ticks in the current LAUNCH, VICTORY or LOST hold.
 var state_ticks := 0
-## Animation clock for the fighter screen previews.
+## Animation clock for the hangar bay. Restarts when another craft rolls in.
 var preview_ticks := 0
 var scroll_ticks := 0
 
 ## Debug-only state: opening practice and boss shortcut (T18, step 5).
 ## Shortcuts and diagnostic output are enabled only in debug builds.
 var opening_mode := false
-var _debug_fighter := 0
+var _debug_fighter := DEFAULT_FIGHTER
 var _debug_rank := 1
 var _debug_mode := 0
-var _fighter_modes := PackedInt32Array([0, 0])
+var _debug_difficulty := NORMAL
+var _fighter_modes := PackedInt32Array([0, 0, 0])
+## One stage per difficulty for the map and Field Log to read. Runs build their own.
+var _briefings: Array[LaunchRail] = []
 var _debug_start_opening := false
 var _debug_start_boss := false
 var _debug_at_boss := false
@@ -79,11 +93,19 @@ func hud_active() -> bool:
 
 
 func _chosen_fighter() -> Fighter:
-	return LATCH if fighter_index == 0 else SWEEPER
+	return FIGHTERS[fighter_index]
+
+
+## Tuning the Field Log quotes for the selected difficulty. Read-only.
+func briefing() -> LaunchRail:
+	if _briefings.is_empty():
+		for difficulty in DIFFICULTIES:
+			_briefings.append(difficulty.build_stage())
+	return _briefings[difficulty_index]
 
 
 func _debug_fighter_resource() -> Fighter:
-	return LATCH if _debug_fighter == 0 else SWEEPER
+	return FIGHTERS[_debug_fighter]
 
 
 func _refresh_view() -> void:
@@ -126,21 +148,26 @@ func _choose() -> void:
 func _select_fighter(index: int) -> void:
 	if screen != Screen.FIGHTER:
 		return
-	fighter_index = clampi(index, 0, 1)
+	fighter_index = posmod(index, FIGHTERS.size())
 	gun_mode = _fighter_modes[fighter_index]
+	preview_ticks = 0
 	sfx.play(&"button")
 	_refresh_view()
 
 
-func mode_for(index: int) -> int:
-	return gun_mode if index == fighter_index else _fighter_modes[index]
-
-
-func _toggle_gun_mode() -> void:
-	if screen != Screen.FIGHTER:
+func _select_mode(mode: int) -> void:
+	if screen != Screen.FIGHTER or mode == gun_mode:
 		return
-	gun_mode = 1 - clampi(gun_mode, 0, 1)
+	gun_mode = clampi(mode, 0, 1)
 	_fighter_modes[fighter_index] = gun_mode
+	sfx.play(&"button")
+	_refresh_view()
+
+
+func _select_difficulty(index: int) -> void:
+	if screen != Screen.FIGHTER or index == difficulty_index:
+		return
+	difficulty_index = clampi(index, 0, DIFFICULTIES.size() - 1)
 	sfx.play(&"button")
 	_refresh_view()
 
@@ -149,7 +176,8 @@ func _launch() -> void:
 	if screen != Screen.MAP or log_open:
 		return
 	var rank: int = _debug_rank if OS.is_debug_build() else 1
-	_start_run(_chosen_fighter(), STAGE, rank, true, false, gun_mode)
+	run_difficulty = DIFFICULTIES[difficulty_index]
+	_start_run(_chosen_fighter(), run_difficulty.build_stage(), rank, true, false, gun_mode)
 
 
 ## Creates a fresh encounter and drops the previous one. from_launch starts in
@@ -206,14 +234,14 @@ func _retry() -> void:
 	if opening_mode and OS.is_debug_build():
 		print("[opening] tick=%d retry fighter=%s" % [chosen.ticks, chosen.fighter.id])
 	_debug_at_boss = false
-	_start_run(chosen.fighter, STAGE, 1, false, opening_mode, chosen.gun_mode)
+	_start_run(chosen.fighter, run_difficulty.build_stage(), 1, false, opening_mode, chosen.gun_mode)
 
 
 func _replay() -> void:
 	if screen != Screen.CLEAR:
 		return
 	_debug_at_boss = false
-	_start_run(encounter.fighter, STAGE, 1, false, false, encounter.gun_mode)
+	_start_run(encounter.fighter, run_difficulty.build_stage(), 1, false, false, encounter.gun_mode)
 
 
 # ---- tick ------------------------------------------------------------------
@@ -389,12 +417,20 @@ func _fighter_action(action: StringName) -> void:
 	if screen != Screen.FIGHTER:
 		return
 	match action:
-		&"card_0":
-			_select_fighter(0)
-		&"card_1":
-			_select_fighter(1)
-		&"mode":
-			_toggle_gun_mode()
+		&"prev":
+			_select_fighter(fighter_index - 1)
+		&"next":
+			_select_fighter(fighter_index + 1)
+		&"mode_0":
+			_select_mode(0)
+		&"mode_1":
+			_select_mode(1)
+		&"easy":
+			_select_difficulty(0)
+		&"normal":
+			_select_difficulty(1)
+		&"hard":
+			_select_difficulty(2)
 		&"choose":
 			sfx.play(&"button")
 			_choose()
@@ -521,12 +557,16 @@ func _apply_debug_args() -> void:
 		return
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--fighter="):
-			_debug_fighter = 1 if arg.get_slice("=", 1) == "sweeper" else 0
+			var craft := ["latch", "sweeper", "viper"].find(arg.get_slice("=", 1))
+			_debug_fighter = craft if craft >= 0 else DEFAULT_FIGHTER
 		elif arg.begins_with("--rank="):
 			_debug_rank = clampi(int(arg.get_slice("=", 1)), 1, 3)
 		elif arg.begins_with("--mode="):
 			var value: String = arg.get_slice("=", 1)
-			_debug_mode = 1 if value in ["alt", "1", "slug", "rapid"] else 0
+			_debug_mode = 1 if value in ["alt", "1", "slug", "rapid", "spread"] else 0
+		elif arg.begins_with("--difficulty="):
+			var level := ["easy", "normal", "hard"].find(arg.get_slice("=", 1))
+			_debug_difficulty = level if level >= 0 else NORMAL
 		elif arg == "--opening":
 			_debug_start_opening = true
 		elif arg == "--boss":
@@ -540,7 +580,8 @@ func start_opening() -> void:
 		return
 	_debug_at_boss = false
 	print("[opening] start fighter=%s" % _debug_fighter_resource().id)
-	_start_run(_debug_fighter_resource(), STAGE, 1, false, true, _debug_mode)
+	run_difficulty = DIFFICULTIES[_debug_difficulty]
+	_start_run(_debug_fighter_resource(), run_difficulty.build_stage(), 1, false, true, _debug_mode)
 
 
 ## Debug shortcut: start directly at Deadbolt at the debug fighter and rank.
@@ -548,7 +589,8 @@ func start_boss_debug() -> void:
 	if not OS.is_debug_build():
 		return
 	_debug_at_boss = true
-	var boss_stage := LaunchRail.new()
+	run_difficulty = DIFFICULTIES[_debug_difficulty]
+	var boss_stage := run_difficulty.build_stage()
 	boss_stage.spawns = []
 	boss_stage.calm_tick = 0
 	boss_stage.clamps_tick = 0
@@ -561,7 +603,7 @@ func _debug_key(keycode: int) -> void:
 		return
 	match keycode:
 		KEY_F1:
-			_debug_fighter = 1 - _debug_fighter
+			_debug_fighter = (_debug_fighter + 1) % FIGHTERS.size()
 			if _debug_at_boss:
 				start_boss_debug()
 			elif opening_mode:
@@ -574,5 +616,11 @@ func _debug_key(keycode: int) -> void:
 			start_boss_debug()
 		KEY_F4:
 			start_opening()
+		KEY_F5:
+			_debug_difficulty = (_debug_difficulty + 1) % DIFFICULTIES.size()
+			if _debug_at_boss:
+				start_boss_debug()
+			elif opening_mode:
+				start_opening()
 		_:
 			pass

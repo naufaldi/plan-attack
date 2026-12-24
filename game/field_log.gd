@@ -5,6 +5,7 @@ const Art := preload("res://pixel_art.gd")
 const FONT: Font = preload("res://art/orbit_relay.ttf")
 const PORTRAITS: Texture2D = preload("res://art/logbook.png")
 const FIGHTERS: Texture2D = preload("res://art/fighters.png")
+const VIPER: Texture2D = preload("res://art/viper.png")
 const DRONES: Texture2D = preload("res://art/variants.png")
 const IVORY := Color("ffeed0")
 const TEXT := Color("cedde6")
@@ -21,9 +22,10 @@ const ROUTE := [
 ]
 const CREW := [
 	["IRI VALE", "IRI AND HER SISTER NELL FIXED THE BERTH LIGHTS. TWO BLINKS WERE THEIR CODE FOR SAFE."],
-	["MK-IV GUN CORE", "ONE CORE STILL WORKS. IRI BOLTS IT INTO YOUR SHIP. THE OTHER RIDES DARK UNDER SABLE-4."],
-	["LATCH", "SPEAR FIRES STRAIGHT. SLUG AIMS A LITTLE TO EITHER SIDE AND DROPS A SCOUT IN ONE HIT. LINE UP FOR DEADBOLT."],
-	["RAIL SWEEPER", "BUILT TO CLEAR THE TWIN TRACKS OF DEBRIS. TWIN FIRES BOTH BARRELS TOGETHER. RAPID ALTERNATES THEM."],
+	["MK-IV GUN CORE", "ONE CORE STILL WORKS. IRI BOLTS IT INTO YOUR SHIP. THE OTHER TWO RIDE DARK UNDER SABLE-4."],
+	["LATCH", "FIVE HULL, SLOW TO DODGE. SPEAR FIRES STRAIGHT. SLUG LEANS TOWARD A TARGET AND PUNCHES ON INTO THE NEXT."],
+	["RAIL SWEEPER", "FOUR HULL. BUILT TO CLEAR DEBRIS OFF THE TRACKS. TWIN FIRES BOTH BARRELS TOGETHER. RAPID ALTERNATES THEM."],
+	["VIPER", "THREE HULL, FASTEST OF ALL. IT RACED MEDICINE BETWEEN SHIPS. BURST FIRES FOUR AND RESTS. SPREAD FANS THREE."],
 ]
 
 const FIRST_THREAT := &"foe_scout"
@@ -94,7 +96,7 @@ const THREATS := {
 		"name": "BATTERY", "source": "BEAM", "role": "BEAM GUN",
 		"hp": &"battery_health", "sheet": SHIPS, "frame": Vector2i(0, 2),
 		"story": "DEADBOLT FEEDS THIS GUN FROM THE RAIL CAPACITORS.",
-		"attack": "CHARGES FOR ONE SECOND, THEN FIRES STRAIGHT DOWN.",
+		"attack": "ITS BARREL CHARGES, THEN FIRES STRAIGHT DOWN.",
 		"counter": "LEAVE THE BARREL LINE. RETURN AFTER THE BEAM FADES.",
 	},
 	&"foe_carriage": {
@@ -152,7 +154,7 @@ const THREATS := {
 static func draw_page(canvas: Control, bounds: Rect2, stage: LaunchRail,
 		tab: int, selected: int, cleared: bool) -> void:
 	# Draw at the original pixel size. Leave room for the extra recorder after rescue.
-	var count := 4 if tab == 1 or (tab == 0 and not cleared) else 5
+	var count := CREW.size() if tab == 1 else (5 if cleared else 4)
 	var step := floorf(bounds.size.y / count)
 	for i in count:
 		var row := Rect2(bounds.position + Vector2(0, i * step), Vector2(bounds.size.x, step))
@@ -185,7 +187,7 @@ static func draw_page(canvas: Control, bounds: Rect2, stage: LaunchRail,
 						stamp = "PILOT"
 						ink = MINT
 				else:
-					Art.frame_clipped(canvas, FIGHTERS, Vector2i(112, 96), 2, 1 if i == 2 else 5,
+					Art.frame_clipped(canvas, VIPER if i == 4 else FIGHTERS, Vector2i(112, 96), 2, 5 if i == 3 else 1,
 						Vector2(56, 44), image_center, row)
 		var copy := Rect2(text_x, row.position.y + 4, row.end.x - text_x - 6, step - 8)
 		_draw_entry(canvas, copy, label, body, stamp, ink)
@@ -247,6 +249,13 @@ static func threat_rects(bounds: Rect2, min_touch: float) -> Dictionary:
 static func threat_stats(stage: LaunchRail, action: StringName) -> Vector2i:
 	var damage := stage.heavy_shell_damage if action == &"foe_siege" else LaunchRail.STANDARD_DAMAGE
 	return Vector2i(int(stage.get(THREATS[action].hp)), damage)
+
+
+## A turret that turns its sweep around needs a different answer.
+static func threat_counter(stage: LaunchRail, action: StringName) -> String:
+	if action == &"foe_turret" and stage.rail_turret_alternates:
+		return "SEE WHICH SIDE FIRES FIRST. THE NEXT SWEEP TURNS BACK."
+	return THREATS[action].counter
 
 
 static func _portrait(canvas: Control, action: StringName, box: Rect2, detailed: bool) -> void:
@@ -325,7 +334,7 @@ static func _draw_profile(canvas: Control, box: Rect2, stage: LaunchRail, action
 		canvas.draw_rect(Rect2(x, y, width, 1), LINE)
 		Art.text_in(canvas, FONT, cue, Rect2(x, y, 76, tactic_h), 11, damage_color if is_attack else MINT, false)
 		_draw_copy(canvas, Rect2(x + 77, y, width - 78, tactic_h),
-			entry.attack if is_attack else entry.counter, IVORY)
+			entry.attack if is_attack else threat_counter(stage, action), IVORY)
 		y += tactic_h
 
 

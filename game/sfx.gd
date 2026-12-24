@@ -3,7 +3,7 @@ extends Node
 ## music yet: step 10 replaces these. Sounds never feed back into the rules.
 
 const MIX_RATE := 22050
-const VOICES := 8
+const VOICES := 12
 
 var _streams: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
@@ -40,11 +40,26 @@ func _ready() -> void:
 	_build_stream(&"shot_rapid1", [[880.0, 0.025, 0.10]])
 	_build_stream(&"shot_rapid2", [[980.0, 0.025, 0.11], [1180.0, 0.02, 0.07]])
 	_build_stream(&"shot_rapid3", [[1060.0, 0.03, 0.12], [1320.0, 0.025, 0.08]])
+	_build_stream(&"shot_burst1", _beats(700.0, 0.10))
+	_build_stream(&"shot_burst2", _beats(780.0, 0.11))
+	_build_stream(&"shot_burst3", _beats(880.0, 0.12))
+	_build_stream(&"shot_spread1", [[340.0, 0.03, 0.13], [510.0, 0.03, 0.12], [680.0, 0.04, 0.10]])
+	_build_stream(&"shot_spread2", [[380.0, 0.03, 0.14], [570.0, 0.03, 0.12], [760.0, 0.045, 0.11]])
+	_build_stream(&"shot_spread3", [[290.0, 0.035, 0.15], [580.0, 0.035, 0.13], [870.0, 0.05, 0.12]])
 	_build_stream(&"warn_heavy", [[196.0, 0.25, 0.29], [294.0, 0.33, 0.27]])
 	_build_stream(&"fan_fire", [[430.0, 0.05, 0.16], [234.0, 0.07, 0.13]])
 	_build_stream(&"heavy_fire", [[174.0, 0.06, 0.28], [92.0, 0.27, 0.26], [61.0, 0.17, 0.14]])
 	_build_stream(&"rock_break", [[346.0, 0.03, 0.17], [109.0, 0.05, 0.21], [235.0, 0.04, 0.13], [83.0, 0.12, 0.16]])
 	_build_stream(&"sector_chime", [[392.0, 0.07, 0.12], [587.33, 0.14, 0.14]])
+
+
+## Four short pulses, one for each round of a burst, 3 ticks (0.05 s) apart.
+func _beats(pitch: float, loudness: float) -> Array:
+	var notes := []
+	for i in 4:
+		notes.append([pitch + 45.0 * i, 0.03, loudness])
+		notes.append([0.0, 0.02, 0.0])
+	return notes
 
 
 func _build_stream(id: StringName, notes: Array) -> void:
@@ -91,6 +106,12 @@ func play_events(events: Array[Dictionary]) -> void:
 					play(StringName("shot_twin%d" % int(event.rank)))
 				elif style == &"slug":
 					play(StringName("shot_slug%d" % int(event.rank)))
+				elif style == &"burst":
+					# One cue holds all four beats, so it starts with the first round.
+					if int(event.get("burst_index", 0)) == 0:
+						play(StringName("shot_burst%d" % int(event.rank)))
+				elif style == &"spread":
+					play(StringName("shot_spread%d" % int(event.rank)))
 				elif style == &"rapid":
 					play(StringName("shot_rapid%d" % int(event.rank)))
 				else:

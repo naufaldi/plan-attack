@@ -9,7 +9,6 @@ enum DriveStep { NONE, WARNING, WALL, PARTING, OPEN }
 
 const ARENA := Vector2(360, 640)
 const TICKS_PER_SECOND := 60
-const FULL_HULL := 3
 const IMMUNITY_TICKS := 60
 const MAX_LAUNCH_ANGLE := deg_to_rad(8.0)
 
@@ -50,6 +49,8 @@ class Enemy:
 	var charging: bool = false
 	var charge_start_tick: int = 0
 	var charge_total: int = 0
+	## True while this sweep runs from the center out to the arena's side.
+	var sweep_reversed: bool = false
 	## Rounds a tower still has to fire, and the tick its next one is due.
 	var burst_left: int = 0
 	var burst_tick: int = 0
@@ -66,6 +67,9 @@ class FriendlyShot:
 	var group: int = 0
 	var offset_x: float = 0.0
 	var diagonal: bool = false
+	## Light targets this round can still pass through, and the ones it already hit.
+	var pierce_left: int = 0
+	var struck := PackedInt32Array()
 
 
 class EnemyShot:
@@ -102,7 +106,8 @@ var outcome: Outcome = Outcome.RUNNING
 var phase: Phase = Phase.APPROACH
 var ship: Vector2
 var prev_ship: Vector2
-var hull: int = FULL_HULL
+var hull: int = 0
+var max_hull: int = 0
 var immune_ticks: int = 0
 var rank: int = 1
 var forward_parity: int = 0
@@ -137,8 +142,10 @@ var _spawn_queue: Array[Dictionary] = []
 
 func _init(launch_rail: LaunchRail = null, chosen_fighter: Fighter = null, chosen_mode: int = 0) -> void:
 	stage = launch_rail if launch_rail != null else LaunchRail.new()
-	fighter = chosen_fighter if chosen_fighter != null else load("res://fighters/latch.tres") as Fighter
+	fighter = chosen_fighter if chosen_fighter != null else load("res://fighters/rail_sweeper.tres") as Fighter
 	gun_mode = clampi(chosen_mode, 0, 1)
+	max_hull = maxi(fighter.max_hull, 1)
+	hull = max_hull
 	ship = stage.start
 	prev_ship = ship
 	clamp_health = PackedInt32Array([stage.clamp_health, stage.clamp_health])
@@ -163,6 +170,11 @@ static func _spawn_before(a: Dictionary, b: Dictionary) -> bool:
 	return int(a.get("_order", 0)) < int(b.get("_order", 0))
 
 
+## Top speed in units a tick. It only limits a fast swipe (T25).
+func speed_limit() -> float:
+	return stage.top_speed * fighter.speed_percent / 100.0 / TICKS_PER_SECOND
+
+
 ## Advances one tick in TRD T7 order. Drag is in arena units for this tick.
 func step(drag: Vector2) -> void:
 	if outcome != Outcome.RUNNING:
@@ -175,19 +187,22 @@ func step(drag: Vector2) -> void:
 	_advance_phase_and_spawns()
 	_schedule_attacks()
 
-	# 2. Record the start point, move the fighter by the drag and clamp it to the flight area.
+	# 2. Record the start point, move the fighter by the drag and clamp it to the flight
+	# area. Movement past the craft's top speed is dropped, never saved for later.
 	prev_ship = ship
+	var move := drag.limit_length(speed_limit())
 	ship = Vector2(
-		clampf(ship.x + drag.x, stage.flight_area.position.x, stage.flight_area.end.x),
-		clampf(ship.y + drag.y, stage.flight_area.position.y, stage.flight_area.end.y))
+		clampf(ship.x + move.x, stage.flight_area.position.x, stage.flight_area.end.x),
+		clampf(ship.y + move.y, stage.flight_area.position.y, stage.flight_area.end.y))
 
-	# 3. Fire if due. Forward fire uses the mode's interval. Diagonals keep the
+	# 3. Fire if due. Forward fire uses the mode's interval and burst. Diagonals keep the
 	# shared 12-tick cycle from rank 2, independent of the forward cadence.
-	var forward_due: bool = (ticks - 1) % fighter.forward_interval(gun_mode) == 0
+	var burst_index := fighter.burst_round(gun_mode, ticks - 1)
+	var forward_due: bool = burst_index >= 0
 	var diagonal_due: bool = rank >= 2 and stage.fire_interval > 0 \
 		and (ticks - 1) % stage.fire_interval == 0
 	if forward_due or diagonal_due:
-		_fire_volley(forward_due, diagonal_due)
+		_fire_volley(burst_index, diagonal_due)
 
 	# 4. Record start points, move everything and advance attack timers.
 	_move_shots()
@@ -274,7 +289,6 @@ func _spawn(entry: Dictionary) -> void:
 				enemy.variant = &"small"
 				enemy.size = stage.small_asteroid_size
 				enemy.health = stage.small_asteroid_health
-			enemy.drift = Vector2(float(entry.get("vx", 0.0)), float(entry.get("vy", 0.0)))
 		_:
 			enemy.size = Vector2(28, 28)
 			enemy.health = 1
@@ -321,6 +335,7 @@ func _spawn(entry: Dictionary) -> void:
 			enemy.move_start = Vector2(x, y)
 			enemy.position = enemy.move_start
 		&"drift":
+			enemy.drift = Vector2(float(entry.get("vx", 0.0)), float(entry.get("vy", 0.0)))
 			enemy.move_start = Vector2(x, y)
 			enemy.position = enemy.move_start
 		_:
@@ -494,13 +509,15 @@ func enemy_muzzles(enemy: Enemy) -> PackedVector2Array:
 
 
 ## Barrels of a tower that are lit and still have to fire, next one first.
-## A sweep runs from the arena's side toward its center.
+## A sweep runs from the arena's side toward its center, or back out when the
+## difficulty alternates its turrets.
 func unfired_barrels(enemy: Enemy) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	var count: int = enemy.lock_directions.size()
 	var left: int = count if enemy.charging else enemy.burst_left
+	var from_right: bool = (enemy.position.x > ARENA.x / 2.0) != enemy.sweep_reversed
 	for index in range(count - left, count):
-		out.append(count - 1 - index if enemy.position.x > ARENA.x / 2.0 else index)
+		out.append(count - 1 - index if from_right else index)
 	return out
 
 
@@ -608,6 +625,7 @@ func _schedule_attacks() -> void:
 			enemy.aim_angle = _turret_bearing(enemy)
 			enemy.lock_direction = Vector2(sin(enemy.aim_angle), cos(enemy.aim_angle))
 			enemy.lock_directions = _turret_directions(enemy)
+			enemy.sweep_reversed = stage.rail_turret_alternates and enemy.next_warning % 2 == 1
 			enemy.charging = true
 			enemy.charge_start_tick = ticks
 			enemy.charge_total = _turret_charge_ticks(enemy)
@@ -690,7 +708,8 @@ func _forward_velocity() -> Vector2:
 	return direction * speed
 
 
-func _fire_volley(forward_due: bool, diagonal_due: bool) -> void:
+func _fire_volley(burst_index: int, diagonal_due: bool) -> void:
+	var forward_due := burst_index >= 0
 	var volley: int = next_volley
 	next_volley += 1
 	var slot: int = 0
@@ -698,10 +717,12 @@ func _fire_volley(forward_due: bool, diagonal_due: bool) -> void:
 	var diagonal_offsets := PackedFloat32Array()
 	if forward_due:
 		var velocity := _forward_velocity()
+		var angles := fighter.forward_angles(rank, gun_mode)
 		for v: Vector3 in fighter.forward_shots(rank, gun_mode, forward_parity):
 			var shot := FriendlyShot.new()
 			shot.position = ship + Vector2(v.x, 0.0)
-			shot.velocity = velocity
+			shot.velocity = velocity if angles.is_empty() else velocity.rotated(deg_to_rad(angles[slot]))
+			shot.pierce_left = fighter.pierce_count(gun_mode)
 			shot.damage = int(roundf(v.y))
 			shot.group = int(roundf(v.z))
 			shot.volley = volley
@@ -736,7 +757,7 @@ func _fire_volley(forward_due: bool, diagonal_due: bool) -> void:
 	events.append({
 		"type": &"volley_fired", "volley": volley, "rank": rank, "count": slot,
 		"mode": gun_mode, "style": fighter.mode_id(gun_mode),
-		"forward": forward_due, "diagonal": diagonal_due,
+		"forward": forward_due, "diagonal": diagonal_due, "burst_index": maxi(burst_index, 0),
 		"forward_offsets": forward_offsets, "diagonal_offsets": diagonal_offsets,
 		"offsets": all_offsets,
 	})
@@ -906,6 +927,11 @@ func _enemy_hittable(enemy: Enemy) -> bool:
 		and enemy.position.y > 0.0 and enemy.position.y < ARENA.y)
 
 
+## Plated hulls stop a piercing round. Deadbolt's parts always do.
+func _is_armored(enemy: Enemy) -> bool:
+	return enemy.kind == &"turret" or enemy.variant == &"bulwark"
+
+
 func _resolve_friendly_hits() -> void:
 	if friendly_shots.is_empty():
 		return
@@ -922,6 +948,8 @@ func _resolve_friendly_hits() -> void:
 	for shot in friendly_shots:
 		var best: Dictionary = {}
 		for candidate in candidates:
+			if shot.struck.has(candidate.id):
+				continue
 			var half: Vector2 = Vector2(candidate.size) / 2.0
 			var pos: Vector2 = candidate.pos
 			if absf(shot.position.x - pos.x) <= half.x and absf(shot.position.y - pos.y) <= half.y:
@@ -931,6 +959,10 @@ func _resolve_friendly_hits() -> void:
 			remaining.append(shot)
 		else:
 			hits.append({"shot": shot, "candidate": best})
+			if shot.pierce_left > 0 and best.target == &"enemy" and not _is_armored(best.enemy):
+				shot.pierce_left -= 1
+				shot.struck.append(best.id)
+				remaining.append(shot)
 	if hits.is_empty():
 		return
 	var totals: Dictionary = {}

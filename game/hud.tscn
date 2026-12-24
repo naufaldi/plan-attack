@@ -89,16 +89,30 @@ offset_bottom = 19.0
 mouse_filter = 2
 
 [node name="Pip2" type="TextureRect" parent="Safe/Status"]
-offset_left = 74.0
+offset_left = 73.0
 offset_top = 9.0
-offset_right = 90.0
+offset_right = 89.0
 offset_bottom = 19.0
 mouse_filter = 2
 
 [node name="Pip3" type="TextureRect" parent="Safe/Status"]
-offset_left = 92.0
+offset_left = 90.0
 offset_top = 9.0
-offset_right = 108.0
+offset_right = 106.0
+offset_bottom = 19.0
+mouse_filter = 2
+
+[node name="Pip4" type="TextureRect" parent="Safe/Status"]
+offset_left = 107.0
+offset_top = 9.0
+offset_right = 123.0
+offset_bottom = 19.0
+mouse_filter = 2
+
+[node name="Pip5" type="TextureRect" parent="Safe/Status"]
+offset_left = 124.0
+offset_top = 9.0
+offset_right = 140.0
 offset_bottom = 19.0
 mouse_filter = 2
 

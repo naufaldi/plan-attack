@@ -35,7 +35,7 @@ no third-party or external redistribution licence applies.
 | `fire_modes.png` | 192x448 | Slug projectiles and alternating Rapid bolts at all ranks |
 | `gantries.png` | 720x1408 | One continuous middle layer of piers, relay coils, dishes and clamp pylons |
 | `gun_select.png` | 96x24 | Spear, Slug, Twin and Rapid control icons |
-| `hangar.png` | 320x40 | Fighter-screen hangar window bay, selected and dim frames |
+| `hangar.png` | 320x40 | Window strip above the hangar bay |
 | `horizons.png` | 1440x1120 | Berth city, ringed planet, debris field and eclipse behind the four sectors |
 | `hull.png` | 32x10 | HUD slanted hull pips, empty and full frames |
 | `immune.png` | 560x192 | Hollow Latch and Rail Sweeper outlines while immune |
@@ -55,6 +55,29 @@ no third-party or external redistribution licence applies.
 | `towers.png` | 1600×128 | Three-barrel turret and heavy bore at 25 aiming angles |
 | `trusses.png` | 360x1080 | Transparent distant truss layer |
 | `variants.png` | 320x320 | Weaver, Bulwark, twin-arc sentry, carriage battery and escort skiff frames |
+
+### Viper and hangar sheets
+
+Creator: Claude Code, with an off-project brush written for this task, at
+Naufaldi's request. Every pixel is drawn from shapes and palettes in that
+brush. The two older craft and the scout were redrawn at double size to match
+their own flight sheets. No image is traced, downloaded or taken from another
+game. Licence: project-original work; no outside licence applies.
+
+| File | Size (px) | Used for |
+| --- | --- | --- |
+| `hero_craft.png` | 1120x576 | The three craft at hangar size, five bank frames each |
+| `hero_flame.png` | 320x96 | Hangar engine exhaust |
+| `hero_mounts.png` | 384x288 | Slug, Rapid and Spread barrels at hangar size |
+| `hero_scout.png` | 128x128 | The hangar demonstration target |
+| `hero_shots.png` | 384x2240 | Rounds from all six guns at hangar size |
+| `viper.png` | 560x384 | Viper: five bank frames, dark and three ranks |
+| `viper_charge.png` | 352x64 | Viper rank 2+ side launcher charge |
+| `viper_flare.png` | 288x96 | Viper impacts and muzzle flashes |
+| `viper_guns.png` | 48x24 | Burst and Spread control icons |
+| `viper_immune.png` | 560x96 | Hollow Viper outline while immune |
+| `viper_mounts.png` | 192x144 | Spread barrels and their reload lights |
+| `viper_shots.png` | 192x560 | Burst and Spread rounds, straight and angled |
 
 ## Font (`game/art/`)
 
@@ -80,6 +103,8 @@ placeholders; no external recordings or licences apply.
 | `shot_side` | Diagonals on a tick without a forward shot |
 | `shot_slug1` to `shot_slug3` | Heavy breech by rank |
 | `shot_rapid1` to `shot_rapid3` | Alternating pulse by rank |
+| `shot_burst1` to `shot_burst3` | Four quick ticks, once for each Burst, by rank |
+| `shot_spread1` to `shot_spread3` | Spread fan by rank |
 | `sector_chime` | Flight crosses into the next sector |
 | `hit` | Friendly shot lands |
 | `break` | Enemy destroyed |

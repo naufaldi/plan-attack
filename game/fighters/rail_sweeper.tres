@@ -6,7 +6,13 @@
 script = ExtResource("1_fighter")
 id = &"rail_sweeper"
 title = "RAIL SWEEPER"
-line = "TWO LIGHT SHOTS. LAND BOTH."
+role = "BALANCED"
+strength = "CLEARS CROWDS"
+weakness = "WEAK IN SHORT BURSTS"
+mode_tips = PackedStringArray("TWO LIGHT SHOTS. LAND BOTH.", "FAST SHOTS FROM EACH SIDE.")
+max_hull = 4
+speed_percent = 100
+coverage = PackedInt32Array(3, 3)
 rank1 = PackedVector3Array(-12, 1, 0, 12, 1, 0)
 rank2 = PackedVector3Array(-12, 1, 0, 12, 1, 0)
 rank3 = PackedVector3Array(-15, 1, 0, -9, 1, 0, 9, 1, 1, 15, 1, 1)
