@@ -1,6 +1,6 @@
 # Break Orbit: technical requirements
 
-How the first playable works. It implements the [product requirements](prd.md) in the order set by the [implementation plan](implementation-plan.md). The playable prototype covers steps 1 through 6, the step 6b variety pass and the step 6c Orbit Arsenal pass. Release performance on phones remains unmeasured.
+How the first playable works. It implements the [product requirements](prd.md) in the order set by the [implementation plan](implementation-plan.md). The playable prototype covers steps 1 through 6, the step 6b variety pass and the step 6c mounted guns, asteroids and Threats roster. Release performance on phones remains unmeasured.
 
 Both specs are [the agreement](prd.md#the-agreement). T1 to T24 are fixed, and so are values marked †. Values marked *tentative* are for playtests to tune. Changing anything fixed needs Naufaldi's agreement, plus a matching update to the spec and its issues.
 
@@ -74,7 +74,7 @@ Overlaps are circle, capsule and rectangle checks inside `step`, not `Area2D` si
 
 Pause is a flag allowed only in `LAUNCH`, `PLAYING` and `VICTORY`. While it is set, neither the encounter nor the launch and victory animations advance.
 
-`MAP` also has a Field Log overlay state: `log_open`, `log_tab` (0 Route, 1 Craft, 2 Threats), `log_sector` (0 to 3) and `log_threat_selected` (0 to 14, default 0). It is not a `Screen`. While it is open, only log tab, close, sector and Threats tile actions act. Launch, Back and map touches behind the overlay do nothing. Close or Android Back shuts the overlay back to `MAP`. Entering `MAP`, `FIGHTER` or a new run clears the overlay including `log_threat_selected` to 0. Switching tabs inside one open log keeps `log_threat_selected`.
+`MAP` owns a Field Log overlay with `log_open`, `log_tab` (0 Route, 1 Craft, 2 Threats), `log_sector` (0 to 3) and `log_threat`, a `StringName` that defaults to `&"foe_scout"`. Tab changes keep the selected threat. Only the tabs, portraits and Close accept touches while the overlay is open. Close or Android Back returns to the map and resets the selection.
 
 - [`NOTIFICATION_APPLICATION_PAUSED` and `NOTIFICATION_APPLICATION_FOCUS_OUT`](https://docs.godotengine.org/en/stable/classes/class_node.html) set pause. They can both arrive, so setting it twice is harmless. Returning to the app never clears it. Only the Resume button does. On Android, Godot sends neither when the notification shade or a system dialog covers the game, so `Main` also reads the activity's window focus before each tick.
 - Turn off `quit_on_go_back`. Back pauses in a pausable state. On `MAP` it returns to `FIGHTER`. On `LOST` and `CLEAR` it goes to `MAP`. If already paused, or on `FIGHTER`, it leaves the app.
@@ -170,7 +170,7 @@ Every target's hit box is a full rectangle, listed as width × height, and a fri
 
 Scout health is 3, not 4, on purpose. Spear needs two volleys and Twin's single barrel needs three hits instead of four. Slug breaks a scout in one hit. At 4 health Twin would match or trail every other mode against a scout.
 
-| Orbit arsenal tuning (`LaunchRail`) | Value |
+| Gun and obstacle tuning (`LaunchRail`) | Value |
 | --- | --- |
 | `battery_beam_width`, `clamp_beam_width` | 40.0, 48.0 |
 | `rail_speed` | 40.0 units/s (2/3 unit per tick) |
@@ -192,7 +192,7 @@ Scout health is 3, not 4, on purpose. Spear needs two volleys and Twin's single 
 
 **Emitter beams, batteries and clamps.** [T19](#emitter-warnings-and-beams) says how they are drawn. There are no lane slots and no ship-side lane picking. A battery's muzzle is `enemy_muzzles(enemy)[0] = enemy.position + (0, size.y / 2)`; its warning locks that emitter point, charges locally for one second, then if still alive strikes for 15 ticks as a solid vertical beam from `top = muzzle.y` to the arena bottom at `center_x = muzzle.x` with `width = battery_beam_width = 40.0`. A carriage battery glides along its `rail_xs`, locks its current x on the warning tick for warning + strike (`rail_lock_until = start + 75`), charges and fires at that same locked muzzle, then resumes gliding. A clamp's muzzle is `clamp_muzzle(index)`: left `(90, 140)`, right `(270, 140)`; its beam uses `clamp_beam_width = 48.0` from that muzzle. `LaneStripe.width` stores the fitted width and drives both the drawn beam and the swept hit test. A beam hits when the fighter's solid hull overlaps it: horizontal distance from `center_x` is strictly under `width / 2 + hit_radius` (35 units for battery, 39 for clamp) over the swept path. A battery or clamp destroyed mid-warning cancels its stripe; a battery destroyed on the strike tick does not undo that tick's hit. Deadbolt then rests 120 ticks†. The harmless CALM previews use the same clamp muzzles at `(90, 140)` and `(270, 140)` and width 48 with `harmful = false`.
 
-**Anchored towers.** Both tower kinds use `kind = &"turret"`, scroll straight down at `rail_speed = 40.0` units/s (2/3 unit per tick) with `move = &"rail_anchor"`, and keep their x. `variant = &""` is the Rail Turret: 12 health, 38×38, `rail_turret_charge_ticks = 42` (0.7 s), three barrels at offsets `(-10, 16)`, `(0, 18)`, `(10, 16)`, shot speed 210 units/s, 20° spread, aim limit ±60°, shot `kind = &"turret"`, damage 1. `variant = &"siege_tower"` is the Siege Tower: 22 health, 48×48, `siege_charge_ticks = 78` (1.3 s), one bore at `(0, 22)`, shot speed 180 units/s, aim limit ±25°, `kind = &"heavy_shell"`, radius `heavy_shell_radius = 9.0`, damage `heavy_shell_damage = 2`. On its warning tick a tower computes the desired angle `atan2(ship.x - position.x, ship.y - position.y)` (radians relative to straight down, positive to the right), clamps it to the variant limit, snaps it to the nearest multiple of `turret_aim_snap_deg = 5.0` degrees within the limit, and stores it in `enemy.aim_angle`. It stores `lock_directions` for its barrels: rail turret at `aim_angle + (-20°, 0°, +20°)` (one per offset) and siege tower at `[aim_angle]`; `lock_direction` holds the base direction. While charging, `enemy.charging = true` and `charge_start_tick` is set. `enemy_muzzles(enemy)` rotates each variant's offsets by `-aim_angle` (`offset.rotated(-aim_angle)`), rounds the rotated offset to pixels with `Vector2.round()`, and adds it to the tower's current `position`. Charge glow, `turret_charge`, fired shots and `turret_fired` all use those live points at the current moving position: the tower keeps scrolling during charge and fire while its `aim_angle` and directions stay locked. At charge end each barrel spawns a shot at its muzzle with `prev_position = position`, velocity `lock_directions[i] * speed`, its radius and damage. Destroying a tower mid-charge cancels the attack. `turret_charge` and `turret_fired` carry `enemy_id`, `kind`, `variant`, `at` (first muzzle), `muzzles`, `directions`, and `fires_tick`/`charge_ticks` or `count`/`damage`.
+**Anchored towers.** Both tower kinds use `kind = &"turret"`, scroll straight down at `rail_speed = 40.0` units/s (2/3 unit per tick) with `move = &"rail_anchor"`, and keep their x. `variant = &""` is the Rail Turret: 12 health, 38×38, `rail_turret_charge_ticks = 42` (0.7 s), three barrels at offsets `(-10, 16)`, `(0, 18)`, `(10, 16)`, shot speed 210 units/s, 20° spread, aim limit ±60°, shot `kind = &"turret"`, damage 1. `variant = &"siege_tower"` is the Siege Tower: 22 health, 48×48, `siege_charge_ticks = 78` (1.3 s), one bore at `(0, 22)`, shot speed 180 units/s, aim limit ±25°, `kind = &"heavy_shell"`, radius `heavy_shell_radius = 9.0`, damage `heavy_shell_damage = 2`. During the last 36 ticks before charging, the head turns toward the fighter by one frame every two ticks. On its warning tick a tower computes the desired angle `atan2(ship.x - position.x, ship.y - position.y)` (radians relative to straight down, positive to the right), snaps to the nearest multiple of `turret_aim_snap_deg = 5.0` degrees, clamps it to the variant limit, and stores it in `enemy.aim_angle`. It stores `lock_directions` for its barrels: rail turret at `aim_angle + (-20°, 0°, +20°)` (one per offset) and siege tower at `[aim_angle]`; `lock_direction` holds the base direction. While charging, `enemy.charging = true` and `charge_start_tick` is set. `enemy_muzzles(enemy)` rotates each variant's offsets by `-aim_angle` (`offset.rotated(-aim_angle)`), rounds the rotated offset to pixels with `Vector2.round()`, and adds it to the tower's current `position`. Charge glow, `turret_charge`, fired shots and `turret_fired` all use those live points at the current moving position: the tower keeps scrolling during charge and fire while its `aim_angle` and directions stay locked. At charge end each barrel spawns a shot at its muzzle with `prev_position = position`, velocity `lock_directions[i] * speed`, its radius and damage. Destroying a tower mid-charge cancels the attack. `turret_charge` and `turret_fired` carry `enemy_id`, `kind`, `variant`, `at` (first muzzle), `muzzles`, `directions`, and `fires_tick`/`charge_ticks` or `count`/`damage`.
 
 **Drift asteroids.** `kind = &"asteroid"`, `variant = &"small"` (3 health, 24×24) or `&"large"` (10 health, 48×44), `move = &"drift"`. Spawn entries carry `vx` and `vy` in units/s; position is `entry + Vector2(vx, vy) * move_ticks / 60` with no steering. They never attack and never count as armed. A Large Asteroid shows cracked art at `health * 2 <= max_health`; on friendly destruction it splits into two Small Asteroids as T7 step 7 describes. Asteroids leave when their center leaves the arena. Friendly shots pick the front-most overlapping target by `position.y` as before, so asteroids share normal target priority.
 
@@ -278,7 +278,8 @@ This budget is worked out from the spawn list and health table. Update it when t
 - Each fighter has five banking frames chosen from sideways speed, with separate lit-barrel art for each rank. Its shadow is the same silhouette at a fixed offset.
 - Tell the fighters apart by outline, not color. Latch is short with a forked nose. The Sweeper is blunt with two barrels set apart. Both share the same bright center and solid-hull capsule.
 - Approximate sizes in units: each fighter 56, scout 28, weave scout 28, bulwark 48×40, sentry 36, twin-arc sentry 36, battery 40, carriage battery 40, skiff 48, escort skiff 48, cell 24, enemy shot 10, heavy siege shell 18 (radius 9), clamp 64×80, drive 72×56, Rail Turret 38, Siege Tower 48, Small Asteroid 24, Large Asteroid 48×44 (tentative).
-- The Orbit Arsenal pass adds original parent-produced pixel art: `towers.png` with the Rail Turret (bolted hexagonal pylon, 3-barrel head, idle/3 charge stages/fire flash) and Siege Tower (armoured rail base, wide siege bore, idle/3 overcharge stages/fire flash) rows, each with a tight 2px grounded contact shadow and no airborne offset; stepped turret angle frames; `asteroids.png` with 4-frame hand-drawn tumble rows for Small, Large intact and Large cracked (≤50% HP) with a contrast rim fissure; a distinct Heavy Siege Shell frame/frames in `objects.png` or equivalent 1:1 atlas; and a rocky shatter burst in `bursts.png`. No `objects.png` dependency on runtime rotation. All new PNGs go in `game/CREDITS.md` with the existing procedural cues.
+- `towers.png` has two rows of 25 five-degree angles. A Rail Turret sits on a steel outrigger and a Siege Tower sits on the track. Each casts a tight two-pixel contact shadow. `pylons.png` supplies the outriggers and burnt sockets that scroll away after a kill. `siege.png` holds the pulsing shell, overcharge rings and launch ports under the drive.
+- Each asteroid size has 16 tumble frames and a second, cracked row for half health or less in `asteroids.png`. `shards.png` supplies the shatter bursts. `boss_marks.png` gives each boss target its own portrait in the Field Log. Record original sheets and sound cues in `game/CREDITS.md`.
 - Each gun mode has its own ordnance row. Slug uses a heavy core, Rapid uses alternating pulse bolts, Spear and Twin keep the original thin shots. Muzzles use the offsets and flags in the `volley_fired` event.
 - Keep one shared palette of about 32 colors. Record every image, sound and font in `game/CREDITS.md` with its creator, source and license.
 
@@ -305,8 +306,8 @@ Depth comes from four drawn cues, the same on every object:
 | Active beam | It hurts now | Only during the 15 strike ticks, a solid high-contrast beam fills `Rect2(stripe.center_x - stripe.width/2, stripe.top, stripe.width, arena_bottom - stripe.top)` with a dark edge for grayscale contrast, then disappears. Width is 40 for batteries and 48 for clamps; top is the emitter muzzle (y 150 battery, y 140 clamp) |
 | Harmless preview | Calm rehearsal at 1:55 and 1:57 | Local clamp charge glow and local discharge glint at `(90, 140)` and `(270, 140)` only; no beam is drawn |
 | Sentry / twin-arc | Warning | Local muzzle light(s) at the actual muzzle(s): `(0, +22)` or `(-12, +21)` and `(+12, +21)`; one or two lights, no trajectory line |
-| Rail Turret / Siege Tower | Charge and fire | The tower sprite shows stepped angle frames driven by `enemy.aim_angle`, charge stage frames while `enemy.charging` using `charge_start_tick` and the variant charge ticks, and a local glow at the actual current `enemy_muzzles(enemy)` points (3 ports or 1 bore), growing with charge progress. The glow and any fire flash follow the tower as it scrolls and keep its locked aim. No fan sector, cone, path or projection is drawn |
-| Asteroid | Cracked state | Intact/cracked tumble frames chosen from `health * 2 <= max_health` for Large (`asteroids.png`); a rocky burst on destruction; no charge or attack warning |
+| Rail Turret / Siege Tower | Charge and fire | Pick the frame from `enemy.aim_angle`. A flash on each of the three barrels or a ring and glow on the heavy bore grows over `enemy.charge_total` ticks. Anchor the lights to `enemy_muzzles(enemy)` as the gun travels. No projected paths or fan cones |
+| Asteroid | Damaged | Both sizes show cracks when `health * 2 <= max_health`. Only a large rock splits. A burst of chips marks the break |
 | Heavy Siege Shell | In flight | Distinct larger dark-outlined crimson/white shell frame (radius 9), visibly larger and higher contrast than a standard 10-unit pellet in grayscale |
 | Drive wall | Warning and falling wall | Local drive-housing charge glow during warning; then solid red pellets with their natural empty gap only, no band, brackets, chevrons or pip |
 
@@ -315,7 +316,7 @@ Depth comes from four drawn cues, the same on every object:
 - Keep active beams in their existing drawing order under enemies, the fighter and enemy shots so threats stay readable.
 - On a loss, the lethal active beam stays visible as the frozen causal hazard through the hold, including after its battery or clamp is canceled, using the `hull_hit.lethal_stripe` reference. A lethal shot stays visible the same way using `hull_hit.lethal_shot` (heavy shell, turret shot, sentry shot or wall pellet) and its frozen `at`, then clears on Retry/Replay.
 - Live shots stay solid red with dark outlines. A blocked hit produces one small pale glint while the fighter is shielded. A spent pellet continues as dim debris. A beam that cost a hull point only shows the damage spark for that strike.
-- The event fields are honest origins: `sentry_flash`/`sentry_fired` carry `at` and `muzzles` plus `directions`; `turret_charge`/`turret_fired` carry `enemy_id`, `kind`, `variant`, `at`, `muzzles` and `directions`; `stripe_warning`/`stripe_strike` carry `center_x`, `top` and `width`; `hull_hit` carries `cause`, `at`, `damage` and lethal reference on the last hull point; `asteroid_split` carries the parent `enemy_id`, `at` and the two fragment positions/velocities.
+- Events carry the coordinates used for drawing and collision. `sentry_flash` and `sentry_fired` carry `at` and `muzzles` plus `directions`; `turret_charge`/`turret_fired` carry `enemy_id`, `kind`, `variant`, `at`, `muzzles` and `directions`; `stripe_warning`/`stripe_strike` carry `center_x`, `top` and `width`; `hull_hit` carries `cause`, `at`, `damage` and lethal reference on the last hull point; `asteroid_split` carries the parent `enemy_id`, `at` and the two fragment positions/velocities.
 
 ### Route sectors and progress
 
@@ -353,7 +354,7 @@ Depth comes from four drawn cues, the same on every object:
 | `small` | asteroid | 3 | 24×24 | `drift` by `(vx, vy)`, no attack | none |
 | `large` | asteroid | 10 | 48×44 | `drift` by `(vx, vy)`, cracks at ≤50% HP, splits into 2 small on friendly kill | none |
 
-`LaunchRail` holds the subtype tuning: `weaver_amplitude` 40, `weaver_period_ticks` 90, `bulwark_health` 6, `bulwark_size` 48×40, `bulwark_speed` 60, `twin_spread_deg` 14, `twin_aim_limit_deg` 70, `carriage_speed` 60, `escort_pause_y` 220, `escort_pause_ticks` 60, plus the Orbit Arsenal tuning table in T9 (`battery_beam_width` 40, `clamp_beam_width` 48, `rail_speed` 40, tower health/size/charge/speed/aim/offset values, asteroid health/size/split values, `sentry_muzzle_offset` and `twin_muzzle_offsets`). Spawn entries add `variant`; carriage battery entries add `rail_xs`; tower entries add `warnings`; asteroid entries add `vx` and `vy`.
+`LaunchRail` holds the subtype tuning: `weaver_amplitude` 40, `weaver_period_ticks` 90, `bulwark_health` 6, `bulwark_size` 48×40, `bulwark_speed` 60, `twin_spread_deg` 14, `twin_aim_limit_deg` 70, `carriage_speed` 60, `escort_pause_y` 220, `escort_pause_ticks` 60, plus the gun and obstacle tuning table in T9 (`battery_beam_width` 40, `clamp_beam_width` 48, `rail_speed` 40, tower health/size/charge/speed/aim/offset values, asteroid health/size/split values, `sentry_muzzle_offset` and `twin_muzzle_offsets`). Spawn entries add `variant`; carriage battery entries add `rail_xs`; tower entries add `warnings`; asteroid entries add `vx` and `vy`.
 
 - **Weave:** a drop-motion scout variant. Its `move_ticks` starts at 0 on entry. It leaves at y 640 like a drop scout.
 - **Bulwark:** heavier health and size, slower drop. It uses the normal front-most target hit rule, so it soaks shots that reach it first. Its body hurts the fighter on contact like every other enemy body.
@@ -362,7 +363,7 @@ Depth comes from four drawn cues, the same on every object:
 - **Rail Turret / Siege Tower:** both use `move = &"rail_anchor"`, scrolling down at 40 units/s at fixed x. On each warning tick from `warnings` they lock a snapped `aim_angle` and `lock_directions`, emit `turret_charge` on that tick with current `muzzles`, keep scrolling and charging, and at charge end fire from their current rotated pixel muzzles with the stored directions, emitting `turret_fired`. Rail Turret: 3 muzzles, 3 directions base −20°/base/base +20°, 42-tick charge, 210 units/s, radius 5, kind `turret`, damage 1. Siege Tower: 1 muzzle, 1 direction base, 78-tick charge, 180 units/s, radius `heavy_shell_radius` 9, kind `heavy_shell`, damage `heavy_shell_damage` 2. `enemy.charging`, `charge_start_tick`, `charge_total`, `aim_angle`, `lock_directions` stay readable for drawing and tests. Destroying a tower clears `charging` and cancels the attack. Event fields are listed in T19.
 - **Asteroids:** `move = &"drift"`, `enemy.drift = Vector2(vx, vy)` in units/s, position = start + drift × `move_ticks` / 60. They never attack and never count as armed. Large cracks at `health * 2 <= max_health`. On friendly destruction a Large splits into two Small Asteroids per T7 step 7 (x clamped to 20..340, `prev_position = position`, no inherited motion, `asteroid_split` event); fragments are ordinary `asteroid`/`small` enemies. Asteroids leave when their center exits the arena. They are cleared by CALM and never split after it.
 - **Escort skiff:** a skiff-down variant. It moves at 85 units/s from its entry y and holds for 60 ticks on the first move tick where free fall reaches at least `escort_pause_y` (y 220, held at y 221.083 on move tick 173). Then it continues down. W7's escort leaves at tick 5405 (1:30.08), before W8. Its cell drop and collection follow the normal skiff rules.
-- Warning and firing use the same stored `lock_directions` and `muzzles`/aim point. Never recompute aim at fire time.
+- Store `lock_directions` at charge start. On release, keep those directions and evaluate each muzzle at the current position of its gun. A moving turret travels during its charge.
 - Every enemy kind and variant body is solid against the fighter's hull capsule: contact costs one hull point once per continuous ram until separation, while the enemy stays intact.
 - The subtype and arsenal additions keep T16: at most six scheduled enemies, two armed, one warning at a time, 15 ticks between warnings, and one twin flash counts as one warned attack. Real-stage peak remains six including split fragments.
 
@@ -392,24 +393,24 @@ Depth comes from four drawn cues, the same on every object:
 
 ### Field Log and map actions
 
-**T23.** `Main` owns the overlay state passed to the menu through `HUD.refresh`. `HUD` adds `gun_mode`, `other_mode` (the other craft’s stored preview), `log_open`, `log_tab`, `log_sector` and `log_threat_selected` (0..14) to the dictionary passed to `Menu.update(state)`. `Menu` never feeds state back into rules.
+**T23.** `Main` passes the selected gun modes and `log_open`, `log_tab`, `log_sector`, `log_threat` to the menu through `HUD.refresh`. The selected `StringName` is both a menu action and a key in `FieldLog.THREATS`. Browsing the log never alters the combat rules.
 
 | Screen and state | Action | Result |
 | --- | --- | --- |
 | `FIGHTER` | `card_0`, `card_1` | Select craft and load its remembered `gun_mode` |
 | `FIGHTER` | `mode` | Toggle selected craft's `gun_mode` between 0 and 1 and remember it |
-| `MAP`, log closed | `log` | Open log on tab 0, sector 0, threat selected 0 |
-| `MAP`, log closed | `sector_0` to `sector_3` | Open log on tab 0 with that sector selected, threat selected 0 |
+| `MAP`, log closed | `log` | Open log on tab 0, sector 0, Scout selected |
+| `MAP`, log closed | `sector_0` to `sector_3` | Open log on tab 0 with that sector selected, Scout selected |
 | `MAP`, log closed | `launch`, `back` | Unchanged |
-| `MAP`, log open | `route`, `craft`, `threats` | Set tab 0, 1, 2; keep `log_threat_selected` |
-| `MAP`, log open on Threats | `threat_0` to `threat_14` | Select that roster tile; ignore index outside 0..14 |
+| `MAP`, log open | `route`, `craft`, `threats` | Set tab 0, 1, 2; keep `log_threat` |
+| `MAP`, log open on Threats | A `foe_*` key in `FieldLog.THREATS` | Show the matching profile. Ignore unknown keys |
 | `MAP`, log open | `close` | Close log and clear tab, sector and threat selection |
 | `MAP`, log open | any other action | Ignored, including `launch`, `back`, pins and tile actions on other tabs |
 | `MAP`, log open | Android Back | Close log, stay on `MAP`, reset threat selection |
 
-- Entering `MAP`, `FIGHTER` or a new run clears `log_open`, `log_tab`, `log_sector` and resets `log_threat_selected` to 0. Close and Back do the same.
-- Threats is one illustrated roster, not pages: all 15 tiles are visible at once in a 5×3 grid. Fixed order: 0 Scout, 1 Weaver, 2 Bulwark, 3 Supply Skiff, 4 Escort Skiff, 5 Sentry, 6 Twin Arc, 7 Battery, 8 Carriage, 9 Rail Turret, 10 Siege Tower, 11 Small Asteroid, 12 Large Asteroid, 13 Clamp, 14 Drive.
-- Touching a tile selects it; the single detail panel below/beside the grid shows its label, live HP, attack or contact damage, attack pattern, counter advice and a short in-world detail. Values read from the live `LaunchRail` tuning data (no duplicate hardcoded HP/damage). Supply Skiff and Escort are separate entries, Large and Small separate, Clamp and Drive separate. No PREV/NEXT controls exist; every tile is reachable in one tap.
+- Entering `MAP`, `FIGHTER` or a new run clears `log_open`, `log_tab`, `log_sector` and resets `log_threat` to `&"foe_scout"`. Close and Back do the same.
+- All 15 portraits fit in one 5×3 grid at the supported sizes. The top row holds Scout, Weaver, Bulwark, Supply Skiff and Escort Skiff. The middle row holds Sentry, Twin Arc, Battery, Carriage and Rail Turret. The bottom row holds Siege Tower, Small Asteroid, Large Asteroid, Deadbolt Clamp and Deadbolt Drive.
+- Select a portrait to read its name, role, health, damage per hit, pattern, dodge tip and story below the grid. `threat_stats` reads HP from `LaunchRail` and damage from `STANDARD_DAMAGE` or `heavy_shell_damage`.
 - Each tile hit rect is at least 48 dp at 360×640 and 360×800, including 1.25 display scale and a cutout safe area, with no overlap against neighbors, tab buttons, Close or map controls behind the overlay. Detail copy fits 360 px width at ≥4.5:1 contrast.
 - `launch` does nothing while the log is open, even if called directly.
 - `Menu` layout owns hit rects and overlay drawing. While the log is open it returns only log actions, so map controls behind it get no touch. Buttons meet 48 dp, text meets 4.5:1, and all log copy fits 360 px width.
@@ -431,8 +432,8 @@ Sound cues added to the procedural `sfx.gd` placeholders keep the same event-dri
 | `sector_entered` | `sector_chime` | Only at ticks 1200, 3900, 6600 |
 | `sentry_flash` | `warn` (existing) | Per flash, one for twin-arc |
 | `turret_charge` | `warn_low` (rail turret), `warn_heavy` (Siege Tower) | On charge start tick; `warn_heavy` is a low-pitched two-step heavy bore charge |
-| `turret_fired` with variant `siege_tower` | `heavy_fire` | Deep resonant discharge; rail turret shots use the existing enemy fire cue |
-| `enemy_destroyed` with `kind == &"asteroid"` | `rock_break` | Crumbly low-mid shatter burst; asteroids otherwise use the break cue |
+| `turret_fired` | `fan_fire` (Rail Turret), `heavy_fire` (Siege Tower) | A short metallic burst for the three shots together or a low boom for a heavy shell |
+| `enemy_destroyed` with `kind == &"asteroid"` | `rock_break` | Short shatter sound in place of the regular explosion |
 
 New shot cues stay below the warning level in amplitude; `warn_heavy` stays audible over fire. The route chime is brief and softer than warnings. Neither feeds back into rules.
 
@@ -508,9 +509,9 @@ New shot cues stay below the warning level in amplitude; `warn_heavy` stays audi
 | Debug boss shortcut | Sector index 3 (Clamp Head) from tick 0, no route chime | 5 |
 | Log open, tap Launch or Back behind it | Nothing happens, stays on `MAP` with log open | 6 |
 | Close or Back with log open | Log closes to `MAP`, map actions work again | 6 |
-| Fresh map or new run | Log closed, Route tab, sector 0, threat selection 0 | 6 |
+| Fresh map or new run | Log closed, Route tab, sector 0, Scout selected | 6 |
 | Threats tile selected, switch tabs, return | Same tile remains selected within the open log; one tap per tile, no PREV/NEXT | 6 |
-| Threats tile selected, Close/Back/screen change | `log_threat_selected` resets to 0 | 6 |
+| Threats tile selected, Close/Back/screen change | `log_threat` resets to `&"foe_scout"` | 6 |
 | Mode selected, then Retry or Replay | Same craft and mode, parity reset, rank 1 | 3, 6 |
 | Log opened before first clear | No Scrap Belt teaser in Route | 6 |
 | Log opened after clear, then fresh app start | Teaser shown until app closes, then hidden | 6 |

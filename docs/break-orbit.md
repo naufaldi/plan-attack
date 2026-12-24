@@ -10,7 +10,7 @@ A stalled evacuation fleet has two small craft and one working gun core. You cho
 | --- | --- | --- |
 | Stage | Destroy the boss to clear the stage. In a future campaign, each first clear unlocks the next numbered stage. | Future stage unlocks stay open. The prototype only offers Stage 1 and shows Stage 2 (Scrap Belt) as unavailable until the app closes. |
 | Weapon | Pick one of two gun modes on the fighter screen. Fly over a dropped power cell to raise the gun one rank, up to rank 3. | Nothing. Every launch starts at rank 1, including replays and future stage starts. |
-| Opposition | Four route sectors and later waves add new subtypes: weaving scouts, armored bulwarks, twin-arc sentries and sliding carriage batteries. Familiar attacks overlap inside the same pressure ceiling. | The same waves return in the same order, regardless of gun rank or mode. |
+| Opposition | Ships screen the guns bolted to the rail. Broken ore drifts through the shooting lanes. The Siege Tower can take two hull points with one shell. | The same waves return in the same order, regardless of gun rank or mode. |
 
 No XP, shop or equipment screen. You can see the difference a pickup makes on the next shot. Miss both cells and you can still beat the boss.
 
@@ -36,7 +36,7 @@ The Field Log lives only on the orbital map. It has three tabs and never opens d
 | --- | --- |
 | Route | The four sectors with their arrival times and short notes on what waits there. A sector pin opens this tab with that sector selected. |
 | Craft | Pilot Iri Vale, the single Mk-IV Gun Core, the craft left docked, and what each gun mode does. |
-| Threats | Short dossiers for each enemy role and subtype. |
+| Threats | Tap any of 15 portraits to see its health, damage, attack pattern, counter and place in the evacuation story. |
 
 Route notes:
 - `0:00 · BERTH YARD`: Five transports wait with their lamps on. Nell signals from a cabin aboard Sable-4 and Iri drops away.
@@ -53,8 +53,11 @@ Threat notes:
 - Scout and Weaver: Unarmed spotter drones that crowd firing lanes. Their bodies hurt on contact. Weavers bank across two rails to break target lock.
 - Bulwark: Heavy unarmed salvage barge repurposed as a moving shield ahead of defense guns. Its hull hurts on contact.
 - Sentry and Twin-Arc: Automated pickets. A single bright muzzle marks a standard picket. Two muzzles mean a narrow V around your last fix. Their bodies hurt on contact.
-- Battery and Carriage: Rail dischargers under Deadbolt's relay. They charge locally at the gun, then fire a solid beam down one lane. Carriage units slide along the gantry between strikes, locking down before discharge.
-- Skiff and Deadbolt: Skiffs haul stolen coil charge. Break them for power cells. Deadbolt is the unmanned siege clamp sealing Rail 01.
+- Battery and Carriage: Rail dischargers under Deadbolt's relay. They charge locally at the gun, then fire straight down from the same barrel. Carriage units slide along the gantry between strikes, locking down before discharge.
+- The supply skiff and its escort haul stolen coil charge. Break them for power cells.
+- Directive 4 took over the mining mounts when the evacuation order lost its seal. The Rail Turret still fires the three-bore fan that cleared loose slag. The Siege Tower once punched a path through the Scrap Belt. It now turns that heavy shell on the convoy.
+- Rail discharges have shaken loose two sizes of asteroid. Hot cracks spread through the big ones. Shoot one early and let its two fragments drift apart.
+- Deadbolt grips Rail 01 with two clamps. Each jaw fires down from its own barrel. After either jaw breaks, a row of launch ports feeds the walls of pellets that guard the drive.
 
 After the first clear, Route adds: `NEXT · SCRAP BELT (LOCKED)`: A recorder aboard the sorting ship Shear has a signed copy of the evacuation order. Someone removed the seal by hand. Who had access to the relay?
 
@@ -79,7 +82,7 @@ The orbital defense network has mistaken the evacuation for a hostile launch. It
 
 Start above the parked transports in Berth Yard. Follow the twin rails past the capacitor coils of Capacitor Spine and the armored baffles of Lockdown Gate. The lights go dark where Deadbolt grips Clamp Head. Keep the rails behind the action so the player can follow them without mistaking them for barriers. Docked transports pass in the first sectors, their windows dimmer as the air runs low.
 
-**Flight.** Drag anywhere to move freely by the distance dragged. Lift to stay put and keep firing. Touch down again without snapping to the finger. Protect your bright core, inner armor and nose. Grazes on the wing tips or exhaust are safe. Start with three hull points. A hit costs one point and grants one second of immunity without reducing gun rank. Ramming an enemy hurts only you and costs one point per continuous contact while the enemy stays intact. Watch the guns light up, dodge the live beams and steer between the falling pellets. Pause on interruption and wait for a deliberate resume.
+**Flight.** Drag anywhere to move freely by the distance dragged. Lift to stay put and keep firing. Touch down again without snapping to the finger. Protect your bright core, inner armor and nose. Grazes on the wing tips or exhaust are safe. Start with three hull points. A heavy shell costs two points. Other hits cost one. The strongest hit in a tick applies once and grants one second of immunity without reducing gun rank. Ramming an enemy hurts only you and costs one point per continuous contact while the enemy stays intact. Watch the guns light up, dodge the live beams and steer between the falling pellets. Pause on interruption and wait for a deliberate resume.
 
 **Firepower.** The gun fires automatically. Slug can angle a few degrees at launch to catch a nearby attacker. Steer to switch lanes or line up a boss part. At rank 2 every mode adds two weak diagonal shots that catch flanking scouts. At rank 3 the forward fire doubles for that mode: Latch Spear gains a second heavy barrel, Latch Slug fires two 3-damage barrels, Sweeper Twin pairs each bank and Sweeper Rapid fires two-shot banks on alternating sides. Keep the side shots. Light each new barrel and change the firing sound. Show `GUN 1`, `GUN 2` or `GUN 3` separately from `STAGE 1`.
 
@@ -90,19 +93,19 @@ Start above the parked transports in Berth Yard. Follow the twin rails past the 
 | Elapsed | Encounter | Decision |
 | --- | --- | --- |
 | 0:00–0:20 | Scouts cross from both sides while a sentry settles above them, flashes, locks onto your position and fires one slow shot. A second sentry then covers a column of scouts. | Chase the scouts or silence the sentry. Next, bait its shot away and swing back. |
-| 0:20–0:50 | The first skiff flies between the rails. Give its cell a quiet stretch, then bring scouts down both flanks from 0:30. From 0:38 a twin-arc sentry lights both barrels and weaving scouts arrive in pairs. | Collect the cell, avoid the unarmed bodies and see the new side shots catch a scout. Slip between the shots after the flash. |
-| 0:50–1:20 | A battery charges locally, then fires a beam down one vertical lane while a slow bulwark screens a lane and a weaving scout follows. At 1:05 a second battery, now a carriage battery, slides along the rail between strikes while the left battery takes turns and weaving scouts cross. | Leave the lane before the beam fires, break or shoot around the bulwark, and catch the carriage battery while it is locked in place. |
-| 1:20–1:50 | A twin-arc sentry covers the second skiff as it pauses mid-rail. A bulwark arrives ahead of scouts and a weaving scout. At 1:38 a carriage battery, a twin-arc sentry, a bulwark, scouts and weavers share the screen under the same ceilings. | Bait the twin-arc shots away from the paused skiff or let the cell go. Then choose which threat to silence first. |
+| 0:20–0:52 | A skiff crosses the rails and two pairs of scouts dive past. A Rail Turret rolls into view on a bolted arm, followed by a twin sentry and tumbling ore. | Catch the cell, then slip between the fan shots. Break the large rock while there is room for its fragments to separate. |
+| 0:52–1:20 | A battery fires from the right. At Lockdown Gate the next beam gun slides along its carriage. A turret on the left fires across the rail. | Stay clear of the glowing barrel, then move under it to fire back. Watch the moving turret between beams. |
+| 1:20–1:50 | A twin sentry covers the second skiff as it pauses. The Siege Tower arrives at 1:38, followed by a twin sentry and a large asteroid. | Decide whether to chase the last cell. Dodge the heavy shell first. A direct hit costs two hull points. |
 | 1:50–2:00 | End the waves, clear remaining hazards and pickups, and show both clamps closing. Preview the clamp charge and local discharge harmlessly. | Pick a clamp to attack first. |
 
-The approach holds 46 enemies: 35 scouts (22 scouts, 10 weave scouts, 3 bulwarks), five sentries (2 standard, 3 twin-arc), four batteries (2 standard, 2 carriage batteries) and two skiffs (1 standard, 1 escort skiff). No more than six share the screen, two are armed, and only one warns at a time with at least a quarter second between warnings. Scouts and their variants never shoot. They fly between you and the guns and soak up your fire. Counts, damage and timing are in the [technical requirements](trd.md#enemy-behavior).
+The approach has 44 scheduled enemies and obstacles. At most two can fire at once. Only one gun charges at a time, with at least a quarter second between warnings. A large asteroid releases two smaller rocks only when shot apart. The [stage table](trd.md#enemy-behavior) gives the schedule, health budget and peak counts.
 
 ### Boss: Deadbolt
 
-1. **Break the grip.** The left and right clamps take turns charging locally for one second, firing one solid beam down the lane nearest you, and giving two seconds of recovery before the next charge. Either clamp can take damage. Break one and the hull tilts, exposing the drive between them. Both lane guns stop.
+1. **Break the grip.** The left and right clamps take turns charging locally for one second, firing one solid beam straight down from the lit jaw, and giving two seconds of recovery before the next charge. Either clamp can take damage. Break one and the hull tilts, exposing the drive between them. Both guns stop.
 2. **Shoot through the gap.** The drive charges locally on its housing, then sends a slow wall of red shots with one natural gap that shifts between walls. Read the gap from the falling pellets and dodge through it. The drive opens for two seconds after each wall passes, then closes for the next volley. Slide back under it to land the forward shots. Repeat until the drive breaks.
 
-Aim for about 30 seconds per phase on a typical run. Damage alone advances the fight. The third hit ends the attempt unless the drive breaks on the same tick, in which case the clear wins. Unarmed enemy bodies are solid too: ramming one hurts only you and leaves it intact.
+Aim for about 30 seconds per phase on a typical run. Damage alone advances the fight. Losing the last hull point ends the attempt unless the drive breaks on the same tick, in which case the clear wins. Unarmed enemy bodies are solid too: ramming one hurts only you and leaves it intact.
 
 On victory, clear the bullets. The remaining clamp springs loose. Light the coils in sequence from the bottom of the screen and send the lead transport past you with the other craft still aboard. Show **Stage 1 clear**, then the two-line epilogue dispatch:
 

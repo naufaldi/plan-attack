@@ -153,7 +153,7 @@ A change to the map or the first dodge needs someone new to judge it. The same p
 **Build:** sector data, boundaries and backdrops in `LaunchRail` and the views, subtype variants in the spawn list and `Encounter`, `Fighter` mode tables and the `Encounter` firing schedule, `Main` and `HUD` state for gun mode and the Field Log overlay, HUD progress strip, epilogue copy, original sprites and ordnance, and procedural cues for alternate modes and sector changes.
 
 **Proof:**
-- The spawn list keeps 46 enemies and the base counts of 35 scouts, 5 sentries, 4 batteries and 2 skiffs in every fighter, rank and mode. W1 to W3 and W4's first two pairs keep their old entries.
+- Step 6c revises the later waves. Every fighter, rank and mode uses the same 44 scheduled entries. W1 to W3 and the first two pairs of W4 keep their original timings.
 - Pressure ceilings and warning spacing hold across W1 to W8 when nothing is destroyed, including twin-arc flashes and carriage warnings.
 - Each subtype behaves as T21 says. Twin-arc aim is symmetric, stays pointed down and matches its fired shots. Destroying a twin-arc sentry mid-flash fires neither shot. Destroying a carriage battery mid-warning cancels its lane beam. The W7 escort pauses, drops a collectible cell and is gone before W8.
 - All four modes deal 10 DPS at rank 1 and 20 at rank 3. Diagonal volleys keep their 12-tick cycle in every mode. Scripted rank 1 and 3 boss fights win from both sides in all four modes. A rank 1 pilot that avoids enemy bodies and reacts after warnings reaches 2:00 unharmed in all four.
@@ -163,19 +163,20 @@ A change to the map or the first dodge needs someone new to judge it. The same p
 - Clear shows the epilogue and Scrap Belt card. The log unlocks the Scrap Belt teaser until the app closes. A fresh start resets it.
 - Captures cover the map, Field Log tabs, sector backdrops, new subtypes, alternate mode patterns, progress strip, clear and post-clear reveal at both viewports in color and grayscale.
 
-### 6c. Orbit Arsenal
+### 6c. Mounted guns, asteroids and the Threats roster
 
 **Result:** every Stage 1 attack warns, spawns, draws and hits from its own visible emitter muzzle with fitted beam width; anchored Rail Turrets and a Siege Tower add rotated patterns and a fair 2-hull heavy shell; Small and Large Asteroids drift, crack and split; and Field Log > Threats becomes one illustrated 15-tile selectable roster with live stats. Covers R5, R11, R13, R27, R31, R41, R42, R49, R51, A23 to A26 and T7, T9, T10, T13, T16, T19, T21, T23, T24. **Needs:** 6b.
 
-**Build:** docs-first updates to `prd.md`, `trd.md` and this plan, then `LaunchRail`/`Encounter` emitter-true origins and widths, rotated tower aim/charge/fire, heavy shell damage cap and 60-tick immunity, asteroid drift/crack/split edges, revised W4–W8 placements inside T16, a warning-only pilot that reads only actual visible hazards, and regression tests. Then parent-owned original art plates (`towers.png`, `asteroids.png`, heavy shell, shatter bursts), views, Field Log 15-tile roster/selection state, procedural sound cues (`warn_heavy`, `heavy_fire`, `rock_break`), signed debug APK and emulator proof.
+**Build** the new gun positions, beam widths, tower movement, shell damage and asteroid splits in `LaunchRail` and `Encounter`. Fit W4–W8 into T16. Use a test pilot that reacts to visible hazards. Connect those same gun positions to the pixel art and sounds. Give each threat a portrait, stats and a counter in the Field Log. Export the signed Android debug build.
 
 **Proof:**
 - Docs match `LaunchRail` literals and the actual final W1–W8 schedule (44 scheduled entries; real HP 270; 19 warnings; scheduled peak 6).
 - Every battery, carriage battery, clamp, sentry, twin-arc sentry, Rail Turret and Siege Tower warns, spawns, draws and hits from `enemy_muzzles` / `clamp_muzzle` with fitted widths 40 and 48; zero projected aim lines, lanes, arrows, connectors or gap markers. A battery at x300 strikes x300, clamps strike from (90, 140) and (270, 140), twin shots leave their two muzzles, and tower shots leave rounded rotated pixel muzzles.
-- Rail Turret and Siege Tower scroll at 40 units/s, snap/lock aim in 5° steps within ±60°/±25°, keep aim through fire, cancel charge on destruction, and respect T16 armed/warning spacing. Heavy shell takes 3→1 hull with 60t immunity, 2/1→0 LOST with frozen causal hit, caps same-tick multi-hit at 2 and is distinct in grayscale. Small/Large asteroids drift, crack at ≤50%, split into two clamped Small fragments with `prev_position = position`, never shoot/count armed, and clear cleanly at 1:50 CALM.
+- The towers scroll at 40 units/s, turn in 5° steps and lock their aim through release. Breaking one cancels its charge. At full hull a heavy shell leaves one point and 60 ticks of immunity. At one or two points the loss frame retains the shell. Simultaneous hits cost at most two. Verify that the shell stands out in grayscale.
+- Both asteroid sizes drift and crack at half health. Destroying a large one spawns two small ones with `prev_position = position`. Neither size fires. All debris clears at 1:50.
 - T16 pressure tests with true final stage data pass in every fighter and mode; W1–W3 and W4a remain unchanged. A rank 1 warning-only pilot reaches 2:00 with 3/3 hull in all four modes; Deadbolt is beaten at ranks 1 and 3 from both clamp sides in all four modes under muzzle-aligned clamp beams, and a one-barrel Sweeper still wins legitimately from a beam-safe position.
 - Field Log > Threats shows the 5×3 grid in the decided order with one labeled live-stat detail, no PREV/NEXT, selection kept across tab switches and reset on Close/Back/screen change, tiles ≥48 dp at 360×640 and 360×800 including 1.25 scale and cutouts, and all map inputs blocked behind the log.
-- Desktop captures at 360×640 and 360×800 in color and grayscale, Android debug APK export and emulator proof are inspected by the parent before merge; credits list new original art and cues.
+- Inspect desktop captures at 360×640 and 360×800 in color and grayscale and check the signed debug APK in the Android emulator. Credit each new sheet and sound cue.
 
 ### 7. Decide whether it is fun
 

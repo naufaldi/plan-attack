@@ -36,6 +36,7 @@ var other_mode := 0
 var log_open := false
 var log_tab := 0
 var log_sector := 0
+var log_threat: StringName = LogBook.FIRST_THREAT
 var _log_box := Rect2()
 var _page := Rect2()
 var _brief := Rect2()
@@ -75,7 +76,7 @@ func update(state: Dictionary) -> void:
 	var key: Array = [
 		state.screen, state.fighter_index, state.scrap_belt_revealed,
 		state.state_ticks >= lost_hold_ticks, state.opening_mode, state.visible_size,
-		state.area, state.min_touch, state.gun_mode, state.other_mode, state.log_open, state.log_tab, state.log_sector,
+		state.area, state.min_touch, state.gun_mode, state.other_mode, state.log_open, state.log_tab, state.log_sector, state.log_threat,
 	]
 	if _layout_key == key:
 		return
@@ -85,6 +86,7 @@ func update(state: Dictionary) -> void:
 	log_open = state.log_open
 	log_tab = state.log_tab
 	log_sector = state.log_sector
+	log_threat = state.log_threat
 	screen = int(state.screen)
 	selected_fighter = int(state.fighter_index)
 	scrap_belt_revealed = bool(state.scrap_belt_revealed)
@@ -194,6 +196,10 @@ func _layout_log(frame: Rect2) -> void:
 		_register(LOG_ACTIONS[i], Rect2(edge.x + (tab_w + 6.0) * i, top, tab_w, tab_h))
 	var content_y := top + tab_h + 10.0
 	_page = Rect2(edge.x, content_y, _log_box.size.x - 20, _log_box.end.y - content_y - 9)
+	if log_tab == 2:
+		var slots := LogBook.threat_rects(_page, min_touch)
+		for action: StringName in slots:
+			_register(action, slots[action])
 
 
 func scrap_tag_rect() -> Rect2:
@@ -433,7 +439,10 @@ func _draw_log() -> void:
 			var rect := visual_rect(action)
 			Art.fill_cut(self, rect, 5, MINT)
 			_text_in(label, rect, 13, INK)
-	LogBook.draw_page(self, _page, _stage, log_tab, log_sector, scrap_belt_revealed)
+	if log_tab == 2:
+		LogBook.draw_threats(self, _page, _stage, log_threat, _visual)
+	else:
+		LogBook.draw_page(self, _page, _stage, log_tab, log_sector, scrap_belt_revealed)
 
 
 func _draw_scrap_belt_tag(rect: Rect2) -> void:

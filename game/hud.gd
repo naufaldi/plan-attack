@@ -73,6 +73,7 @@ func _sync_menu() -> void:
 		"log_open": _main.log_open,
 		"log_tab": _main.log_tab,
 		"log_sector": _main.log_sector,
+		"log_threat": _main.log_threat,
 		"state_ticks": _main.state_ticks,
 		"opening_mode": _main.opening_mode,
 		"visible_size": get_viewport().get_visible_rect().size,

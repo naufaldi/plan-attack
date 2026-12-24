@@ -6,6 +6,7 @@ extends Node2D
 enum Screen { FIGHTER, MAP, LAUNCH, PLAYING, VICTORY, LOST, CLEAR }
 
 const NO_FINGER := -1
+const LogBook := preload("res://field_log.gd")
 const LATCH: Fighter = preload("res://fighters/latch.tres")
 const SWEEPER: Fighter = preload("res://fighters/rail_sweeper.tres")
 const STAGE: LaunchRail = preload("res://launch_rail.tres")
@@ -25,6 +26,7 @@ var paused := false
 var log_open := false
 var log_tab := 0
 var log_sector := 0
+var log_threat: StringName = LogBook.FIRST_THREAT
 ## Ticks in the current LAUNCH, VICTORY or LOST hold.
 var state_ticks := 0
 ## Animation clock for the fighter screen previews.
@@ -366,6 +368,7 @@ func _reset_log() -> void:
 	log_open = false
 	log_tab = 0
 	log_sector = 0
+	log_threat = LogBook.FIRST_THREAT
 
 
 func _open_log(tab: int, sector: int) -> void:
@@ -398,7 +401,7 @@ func _fighter_action(action: StringName) -> void:
 
 
 ## Map actions and the Field Log overlay (T23). While the log is open, only
-## tab and close actions apply. All other map actions are ignored so taps
+## tab, roster and close actions apply. All other map actions are ignored so taps
 ## cannot reach Launch or Back behind the overlay.
 func _map_action(action: StringName) -> void:
 	if screen != Screen.MAP or action == &"":
@@ -420,7 +423,10 @@ func _map_action(action: StringName) -> void:
 			&"close":
 				_close_log()
 			_:
-				pass
+				if log_tab == 2 and LogBook.THREATS.has(action) and action != log_threat:
+					log_threat = action
+					sfx.play(&"button")
+					_refresh_view()
 		return
 	match action:
 		&"launch":

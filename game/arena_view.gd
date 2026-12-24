@@ -8,6 +8,13 @@ const Art := preload("res://pixel_art.gd")
 const TEX_HORIZONS: Texture2D = preload("res://art/horizons.png")
 const TEX_BAFFLES: Texture2D = preload("res://art/baffles.png")
 const TEX_GANTRIES: Texture2D = preload("res://art/gantries.png")
+const TEX_TOWERS: Texture2D = preload("res://art/towers.png")
+const TEX_PYLONS: Texture2D = preload("res://art/pylons.png")
+const TEX_SIEGE: Texture2D = preload("res://art/siege.png")
+const TEX_ASTEROIDS: Texture2D = preload("res://art/asteroids.png")
+const TEX_SHARDS: Texture2D = preload("res://art/shards.png")
+const SIEGE_FRAME := Vector2i(40, 40)
+const SIEGE_PIVOT := Vector2(20, 20)
 const TEX_VARIANTS: Texture2D = preload("res://art/variants.png")
 const TEX_MODES: Texture2D = preload("res://art/fire_modes.png")
 const TEX_MOUNTS: Texture2D = preload("res://art/mounts.png")
@@ -148,6 +155,15 @@ func consume(events: Array[Dictionary], encounter_now: Encounter) -> void:
 				groups[key].append(event)
 			&"enemy_destroyed":
 				var kind: StringName = event.kind
+				if kind == &"turret":
+					# Only the head explodes. The empty socket stays on the moving rail.
+					var life := maxi(1, encounter_now.stage.calm_tick - encounter_now.ticks)
+					effects.append({"kind": &"socket", "pos": event.at, "ttl": life, "max_ttl": life,
+						"heavy": event.variant == &"siege_tower"})
+				if kind == &"asteroid":
+					effects.append({"kind": &"shatter", "pos": event.at, "ttl": 20, "max_ttl": 20,
+						"row": int(event.variant == &"large")})
+					continue
 				var row: int = 2
 				match kind:
 					&"scout": row = 0
@@ -161,11 +177,13 @@ func consume(events: Array[Dictionary], encounter_now: Encounter) -> void:
 					"kind": &"hull_hit", "pos": event.at, "ttl": 30, "max_ttl": 30,
 					"cause": event.get("cause", &""),
 					"lethal_stripe": event.get("lethal_stripe"),
+					"lethal_shot": event.get("lethal_shot"),
 				})
 			&"immune_block":
 				effects.append({"kind": &"immune_block", "pos": event.at, "ttl": 6, "max_ttl": 6})
-			&"sentry_fired":
-				effects.append({"kind": &"muzzle_enemy", "pos": event.at, "ttl": 5, "max_ttl": 5, "row": 6})
+			&"sentry_fired", &"turret_fired":
+				for muzzle: Vector2 in event.muzzles:
+					effects.append({"kind": &"muzzle_enemy", "pos": muzzle, "ttl": 5, "max_ttl": 5, "row": 6})
 			&"clamp_broken":
 				effects.append({"kind": &"clamp_break", "pos": event.at, "ttl": 24, "max_ttl": 24, "row": 3})
 			&"volley_fired":
@@ -429,6 +447,7 @@ func _draw_gameplay() -> void:
 		if encounter.phase == Encounter.Phase.CALM and encounter.ticks < encounter.stage.calm_tick + 180:
 			coils_lit_from_y = -1000.0
 	_draw_scenery(rail_scroll, window_dim, true, coils_lit_from_y)
+	_draw_pylons()
 	_draw_fighter_shadow()
 	var boss := _deadbolt_state() if phase != Encounter.Phase.APPROACH else {}
 	if not boss.is_empty():
@@ -441,6 +460,7 @@ func _draw_gameplay() -> void:
 		_draw_victory_convoy(victory_v)
 	_draw_enemies()
 	_draw_effects_layer(&"explosion")
+	_draw_effects_layer(&"shatter")
 	_draw_effects_layer(&"clamp_break")
 	# The outcome clears combat effects. The first half-second of the rescue
 	# owns this burst, so it can finish even though Encounter no longer steps.
@@ -464,7 +484,7 @@ func _course_scroll() -> float:
 	if encounter.stage.calm_tick <= 0:
 		# Boss practice skips the approach. Start at the end of its mural.
 		progress = encounter.stage.sector_ticks[3]
-	return (int(main.LAUNCH_TICKS) + progress) * SCROLL_PER_TICK
+	return (int(main.LAUNCH_TICKS) + progress) * encounter.stage.rail_speed / Encounter.TICKS_PER_SECOND
 
 
 # ---- fighter, engines and charge -------------------------------------------
@@ -571,7 +591,7 @@ func _draw_stripe(stripe: Encounter.LaneStripe) -> void:
 	var strike_ticks: int = encounter.stage.stripe_strike_ticks
 	if age < warn_ticks or age >= warn_ticks + strike_ticks:
 		return
-	var half: float = encounter.stage.lane_width / 2.0
+	var half: float = stripe.width / 2.0
 	var left: float = stripe.center_x - half
 	var top: float = stripe.top
 	var height: float = Encounter.ARENA.y - top
@@ -717,13 +737,15 @@ func _draw_boss(d: Dictionary) -> void:
 		var col: int = int(entry.get("col", 0))
 		Art.frame(self, TEX_CLAMPS, CLAMP_FRAME, col, row, CLAMP_PIVOT, pos)
 		if not is_phase2:
-			_draw_clamp_charge_glow(pos, row)
+			_draw_clamp_charge_glow(row)
 			_draw_clamp_meter(pos, row)
 	Art.frame(self, TEX_DRIVE, DRIVE_FRAME, drive_col, 0, DRIVE_PIVOT, drive_pos)
 	if shutters:
 		var dx: float = 14.0 + 21.0 * open_amount
 		Art.frame(self, TEX_SHUTTERS, SHUTTER_FRAME, 0, 0, SHUTTER_PIVOT, drive_pos + Vector2(-dx, 0.0))
 		Art.frame(self, TEX_SHUTTERS, SHUTTER_FRAME, 1, 0, SHUTTER_PIVOT, drive_pos + Vector2(dx, 0.0))
+	if phase == Encounter.Phase.DRIVE and not defeated:
+		_draw_launch_rack(stage)
 	if phase == Encounter.Phase.DRIVE and not defeated and encounter.drive_step == Encounter.DriveStep.WARNING:
 		# The drive charges behind closed shutters. Put the lamps on their
 		# visible faces, clear of the player's central stream of shots.
@@ -733,6 +755,20 @@ func _draw_boss(d: Dictionary) -> void:
 		_draw_charge_glow(drive_pos + Vector2(14, 5), fraction)
 	if is_phase2 or defeated:
 		_draw_drive_meter(drive_pos, defeated)
+
+
+## The drive feeds a rack under the hull. All ports look identical until
+## release. Only live pellets expose the opening the player can fly through.
+func _draw_launch_rack(stage: LaunchRail) -> void:
+	var x := stage.wall_first_x
+	var age := encounter.ticks - encounter.drive_step_start_tick
+	var hot := encounter.drive_step == Encounter.DriveStep.WALL and age < 6
+	var y := stage.drive_wall_start_y
+	draw_rect(Rect2(0, y - 5, Encounter.ARENA.x, 8), INK)
+	draw_rect(Rect2(0, y - 3, Encounter.ARENA.x, 3), Color("486273"))
+	while x <= stage.wall_last_x:
+		Art.frame(self, TEX_SIEGE, SIEGE_FRAME, int(hot), 1, SIEGE_PIVOT, Vector2(x, y))
+		x += stage.wall_shot_spacing
 
 
 func _draw_clamp_meter(pos: Vector2, index: int) -> void:
@@ -751,8 +787,8 @@ func _draw_drive_meter(pos: Vector2, core_broken: bool) -> void:
 		draw_rect(Rect2(base.x - 26.0 + float(i) * 6.0, base.y + 32.0, 5.0, 4.0), GOLD if lit else GOLD_DARK)
 
 
-func _draw_clamp_charge_glow(pos: Vector2, index: int) -> void:
-	var mouth: Vector2 = pos + Vector2(0.0, encounter.stage.clamp_size.y / 2.0)
+func _draw_clamp_charge_glow(index: int) -> void:
+	var mouth: Vector2 = encounter.clamp_muzzle(index)
 	var charge: float = _clamp_charge(index)
 	if charge > 0.0:
 		_draw_charge_glow(mouth, charge)
@@ -760,7 +796,7 @@ func _draw_clamp_charge_glow(pos: Vector2, index: int) -> void:
 		_draw_charge_glow(mouth, 1.0)
 
 
-## Small steady emitter charge; only the local gun shows it, never a lane.
+## A small charge stays on the gun until it fires.
 func _draw_charge_glow(center: Vector2, fraction: float) -> void:
 	var f: float = clampf(fraction, 0.0, 1.0)
 	if f <= 0.0:
@@ -797,12 +833,24 @@ func _battery_striking(enemy: Encounter.Enemy) -> bool:
 	return false
 
 
-## Returns (column, row) in enemies.png for the enemy's current state.
 func _enemy_sheet(enemy: Encounter.Enemy) -> Texture2D:
+	if enemy.kind == &"turret":
+		return TEX_TOWERS
+	if enemy.kind == &"asteroid":
+		return TEX_ASTEROIDS
 	return TEX_VARIANTS if enemy.variant != &"" else TEX_ENEMIES
 
 
 func _enemy_cell(enemy: Encounter.Enemy) -> Vector2i:
+	if enemy.kind == &"turret":
+		# One drawing at each five-degree detent. The middle frame faces down.
+		var col := 12 + roundi(rad_to_deg(enemy.aim_angle) / 5.0)
+		return Vector2i(col, int(enemy.variant == &"siege_tower"))
+	if enemy.kind == &"asteroid":
+		var large := enemy.variant == &"large"
+		var row := int(large) + (2 if enemy.health * 2 <= enemy.max_health else 0)
+		var cadence := 8 if large else 5
+		return Vector2i(posmod(int(enemy.move_ticks / cadence) + enemy.id, 16), row)
 	match enemy.variant:
 		&"weaver":
 			# Match the sign of the horizontal velocity, flattening at the extrema.
@@ -851,6 +899,31 @@ func _impact_tint(enemy_id: int) -> Color:
 	return Color.WHITE
 
 
+func _draw_pylons() -> void:
+	for fx in effects:
+		if fx.kind != &"socket":
+			continue
+		var travel: float = (fx.max_ttl - fx.ttl) * encounter.stage.rail_speed / Encounter.TICKS_PER_SECOND
+		var pos: Vector2 = fx.pos + Vector2.DOWN * travel
+		if not fx.heavy:
+			_draw_truss(pos, Color(0.64, 0.66, 0.68))
+		Art.frame(self, TEX_PYLONS, Vector2i(160, 64), int(fx.heavy), 1, Vector2(80, 32), pos)
+	for enemy in encounter.enemies:
+		if enemy.kind != &"turret":
+			continue
+		# The big gun bolts directly to the rail. Smaller heads sit on trusses.
+		if enemy.variant != &"siege_tower":
+			_draw_truss(enemy.position, Color.WHITE)
+		var cell := _enemy_cell(enemy)
+		Art.frame(self, TEX_TOWERS, ENEMY_FRAME, cell.x, cell.y, ENEMY_PIVOT,
+			enemy.position + Vector2(2, 2), SHADOW_TINT)
+
+
+func _draw_truss(at: Vector2, tint: Color) -> void:
+	var side := int(at.x > Encounter.ARENA.x * 0.5)
+	Art.frame(self, TEX_PYLONS, Vector2i(160, 64), side, 0, Vector2(80, 32), at, tint)
+
+
 func _draw_enemies() -> void:
 	for enemy in encounter.enemies:
 		var cell := _enemy_cell(enemy)
@@ -861,29 +934,34 @@ func _draw_enemies() -> void:
 		if enemy.kind == &"battery":
 			var charge: float = _battery_charge(enemy)
 			if charge > 0.0:
-				_draw_charge_glow(enemy.position + Vector2(0.0, enemy.size.y / 2.0), charge)
-		if enemy.kind == &"sentry" and enemy.flashing:
-			_draw_sentry_warning(enemy)
+				_draw_charge_glow(encounter.enemy_muzzles(enemy)[0], charge)
+		elif enemy.kind == &"sentry" and enemy.flashing:
+			_draw_gun_warning(enemy, enemy.flash_start_tick, encounter.stage.sentry_flash_ticks)
+		elif enemy.kind == &"turret" and enemy.charging:
+			_draw_gun_warning(enemy, enemy.charge_start_tick, enemy.charge_total)
 
 
 func _draw_enemy_shadows() -> void:
 	for enemy in encounter.enemies:
+		if enemy.kind == &"turret":
+			continue
 		var cell := _enemy_cell(enemy)
 		Art.shadow(self, _enemy_sheet(enemy), ENEMY_FRAME, cell.x, cell.y, ENEMY_PIVOT,
 			enemy.position, Vector2(6.0, 8.0), _receivers, SHADOW_TINT)
 
 
-func _draw_sentry_warning(enemy: Encounter.Enemy) -> void:
-	var c := enemy.position.round()
-	var total: int = encounter.stage.sentry_flash_ticks
-	var elapsed: int = clampi(encounter.ticks - enemy.flash_start_tick, 0, total)
-	var fraction: float = float(elapsed) / float(maxi(total, 1))
-	# Keep the warning on the gun. Each bright port fires one shot.
-	if enemy.variant == &"twin_sentry":
-		_draw_flash(c + Vector2(-12, 21), fraction)
-		_draw_flash(c + Vector2(12, 21), fraction)
-	else:
-		_draw_flash(c + Vector2(0, 22), fraction)
+func _draw_gun_warning(enemy: Encounter.Enemy, start_tick: int, ticks: int) -> void:
+	var elapsed := encounter.ticks - start_tick
+	var fraction := clampf(float(elapsed) / maxi(ticks, 1), 0.0, 1.0)
+	for muzzle: Vector2 in encounter.enemy_muzzles(enemy):
+		if enemy.variant == &"siege_tower":
+			var ring := 2 if fraction < 0.5 else 3
+			Art.frame(self, TEX_SIEGE, SIEGE_FRAME, ring, 1, SIEGE_PIVOT, muzzle)
+			_draw_charge_glow(muzzle, fraction)
+		elif enemy.kind == &"turret":
+			_draw_flash(muzzle.round(), fraction * 0.46)
+		else:
+			_draw_flash(muzzle.round(), fraction)
 
 
 func _draw_flash(muzzle: Vector2, fraction: float) -> void:
@@ -964,18 +1042,21 @@ func _draw_enemy_shots() -> void:
 			draw_rect(Rect2(p - Vector2(2, 2), Vector2(4, 4)), Color("345267"))
 			draw_rect(Rect2(p - Vector2(1, 1), Vector2(2, 2)), Color("82a8b3"))
 		else:
-			_draw_enemy_shot_sprite(shot.position)
-	# R17: on loss, keep the lethal sentry or wall shot visible on the frozen hit
+			_draw_enemy_shot_sprite(shot.position, shot.kind)
+	# R17: on loss, keep the lethal projectile visible on the frozen hit
 	# above every other effect during the hold.
 	if encounter.outcome == Encounter.Outcome.LOST:
 		for fx in effects:
-			if fx.kind == &"hull_hit":
-				var cause: StringName = fx.get("cause", &"")
-				if cause == &"sentry" or cause == &"wall":
-					_draw_enemy_shot_sprite(fx.get("pos", Vector2.ZERO))
+			var lethal: Encounter.EnemyShot = fx.get("lethal_shot")
+			if lethal != null:
+				_draw_enemy_shot_sprite(lethal.position, lethal.kind)
 
 
-func _draw_enemy_shot_sprite(at: Vector2) -> void:
+func _draw_enemy_shot_sprite(at: Vector2, kind: StringName) -> void:
+	if kind == &"heavy_shell":
+		var col := posmod(int(encounter.ticks / 6), 4)
+		Art.frame(self, TEX_SIEGE, SIEGE_FRAME, col, 0, SIEGE_PIVOT, at)
+		return
 	Art.frame(self, TEX_OBJECTS, OBJECT_FRAME, 0, 2, Vector2(20.0, 22.0), at)
 
 
@@ -1024,6 +1105,9 @@ func _draw_effect(kind: StringName, fx: Dictionary) -> void:
 			_draw_spark(int(fx.get("row", 4)), ttl, max_ttl, pos)
 		&"muzzle_enemy":
 			_draw_spark(int(fx.get("row", 6)), ttl, max_ttl, pos)
+		&"shatter":
+			var col := clampi(int(8.0 * (max_ttl - ttl) / max_ttl), 0, 7)
+			Art.frame(self, TEX_SHARDS, ENEMY_FRAME, col, fx.row, ENEMY_PIVOT, pos)
 		&"explosion", &"clamp_break":
 			_draw_burst(int(fx.get("row", 0)), ttl, max_ttl, pos)
 		_:

@@ -25,13 +25,128 @@ const CREW := [
 	["LATCH", "SPEAR FIRES STRAIGHT. SLUG AIMS A LITTLE TO EITHER SIDE AND DROPS A SCOUT IN ONE HIT. LINE UP FOR DEADBOLT."],
 	["RAIL SWEEPER", "BUILT TO CLEAR THE TWIN TRACKS OF DEBRIS. TWIN FIRES BOTH BARRELS TOGETHER. RAPID ALTERNATES THEM."],
 ]
-const THREATS := [
-	["SCOUT / WEAVER", "UNARMED, BUT THEY CAN RAM YOU. CONTACT WITH ANY SHIP COSTS ONE HULL POINT."],
-	["BULWARK", "THEY CUT THE HOOKS OFF A SALVAGE TUG AND ARMORED ITS PLOW. SLIP PAST TO HIT THE GUNS BEHIND IT."],
-	["SENTRY / TWIN ARC", "ONE LIGHT MEANS ONE SHOT. TWO LIGHTS MEAN A SPLIT VOLLEY. MOVE WHEN THE GUNS LIGHT UP."],
-	["BATTERY / CARRIAGE", "THE CARRIAGE STOPS TO FIRE. WHEN THE GUN GLOWS, LEAVE YOUR LANE BEFORE THE BEAM HITS."],
-	["ESCORT SKIFF", "THE COURIER PAUSES TO CHECK THE RAIL. BREAK IT OPEN AND CATCH THE CELL TO UPGRADE YOUR GUN."],
-]
+
+const FIRST_THREAT := &"foe_scout"
+const THREAT_COLS := 5
+const SHIPS: Texture2D = preload("res://art/enemies.png")
+const TOWERS: Texture2D = preload("res://art/towers.png")
+const ORE: Texture2D = preload("res://art/asteroids.png")
+const MARKS: Texture2D = preload("res://art/boss_marks.png")
+const CLAMPS: Texture2D = preload("res://art/clamps.png")
+const DRIVE: Texture2D = preload("res://art/drive.png")
+const ALERT := Color("ff9477")
+const PAPER := Color("102639")
+const GRID := Color("0c2032")
+
+## The same key routes a tap, selects the portrait and looks up the profile.
+## HP names refer to the stage resource used by the active map.
+const THREATS := {
+	&"foe_scout": {
+		"name": "SCOUT", "source": "RAM", "role": "SPOTTER",
+		"hp": &"scout_health", "sheet": SHIPS, "frame": Vector2i(0, 0),
+		"story": "THIS DRONE ONCE COUNTED SHIPS AT BERTH NINE.",
+		"attack": "DIVES OR CROSSES THE RAIL IN A STRAIGHT LINE.",
+		"counter": "FIRE AHEAD OF IT. ONE SLUG TAKES IT OUT.",
+	},
+	&"foe_weaver": {
+		"name": "WEAVER", "source": "RAM", "role": "DECOY",
+		"hp": &"scout_health", "sheet": DRONES, "frame": Vector2i(1, 0),
+		"story": "A LOOSE STABILIZER KEEPS ITS OLD SURVEY LENS SWINGING.",
+		"attack": "SWINGS FROM SIDE TO SIDE AS IT DIVES.",
+		"counter": "HOLD THE MIDDLE OF ITS ARC. LET IT CROSS YOUR FIRE.",
+	},
+	&"foe_bulwark": {
+		"name": "BULWARK", "source": "RAM", "role": "SHIELD",
+		"hp": &"bulwark_health", "sheet": DRONES, "frame": Vector2i(0, 1),
+		"story": "THE YARD CREW PLATED A TUG TO SHIELD THE CONVOY.",
+		"attack": "DRIFTS DOWN SLOWLY AND SHIELDS THE GUN BEHIND IT.",
+		"counter": "SLIP PAST THE PLOW OR BREAK IT BEFORE CONTACT.",
+	},
+	&"foe_skiff": {
+		"name": "SUPPLY SKIFF", "source": "RAM", "role": "COURIER",
+		"hp": &"skiff_health", "sheet": SHIPS, "frame": Vector2i(0, 3),
+		"story": "IT CARRIES POWER STOLEN FROM THE CONVOY AIR PUMPS.",
+		"attack": "CROSSES FROM THE LEFT WITH A GUN CELL ON BOARD.",
+		"counter": "LEAD THE SKIFF. CATCH THE CELL WHEN IT LIGHTS UP.",
+	},
+	&"foe_escort": {
+		"name": "ESCORT SKIFF", "source": "RAM", "role": "COURIER",
+		"hp": &"skiff_health", "sheet": DRONES, "frame": Vector2i(0, 4),
+		"story": "THE GATE SCANS ITS CARGO TWICE BEFORE LETTING IT PASS.",
+		"attack": "STOPS FOR A SCAN, THEN DIVES WITH THE SECOND CELL.",
+		"counter": "LINE UP EARLY. BREAK IT WHILE IT HANGS STILL.",
+	},
+	&"foe_sentry": {
+		"name": "SENTRY", "source": "SHOT", "role": "PICKET",
+		"hp": &"sentry_health", "sheet": SHIPS, "frame": Vector2i(0, 1),
+		"story": "ITS RANGEFINDER ONCE GUIDED FREIGHTERS INTO PORT.",
+		"attack": "ONE BARREL GLOWS AND LOCKS A SHOT ON YOUR POSITION.",
+		"counter": "MOVE AFTER THE FLASH. THE SHOT CANNOT TURN.",
+	},
+	&"foe_twin": {
+		"name": "TWIN ARC", "source": "SHOT", "role": "PICKET",
+		"hp": &"sentry_health", "sheet": DRONES, "frame": Vector2i(0, 2),
+		"story": "TWO SALVAGE LASERS SHARE A SINGLE RANGEFINDER.",
+		"attack": "TWO PORTS FLASH. THEIR ROUNDS SPREAD IN A V.",
+		"counter": "STAY BETWEEN THE SHOTS OR GO WIDE OF BOTH.",
+	},
+	&"foe_battery": {
+		"name": "BATTERY", "source": "BEAM", "role": "BEAM GUN",
+		"hp": &"battery_health", "sheet": SHIPS, "frame": Vector2i(0, 2),
+		"story": "DEADBOLT FEEDS THIS GUN FROM THE RAIL CAPACITORS.",
+		"attack": "CHARGES FOR ONE SECOND, THEN FIRES STRAIGHT DOWN.",
+		"counter": "LEAVE THE BARREL LINE. RETURN AFTER THE BEAM FADES.",
+	},
+	&"foe_carriage": {
+		"name": "CARRIAGE", "source": "BEAM", "role": "RAIL GUN",
+		"hp": &"battery_health", "sheet": DRONES, "frame": Vector2i(0, 3),
+		"story": "THE GUN RIDES A MOTOR ONCE USED TO MOVE CARGO.",
+		"attack": "SLIDES SIDEWAYS AND STOPS BEFORE EACH BEAM.",
+		"counter": "WATCH WHERE IT STOPS. DODGE TO THE OPEN SIDE.",
+	},
+	&"foe_turret": {
+		"name": "RAIL TURRET", "source": "SHOT", "role": "MOUNT",
+		"hp": &"rail_turret_health", "sheet": TOWERS, "frame": Vector2i(16, 0),
+		"story": "A THREE-BORE MINING RIG IS BOLTED TO THE TRACK.",
+		"attack": "TURNS TO FACE YOU, THEN FIRES THREE SHOTS IN A FAN.",
+		"counter": "SLIDE ASIDE ON THE FLASH OR SLIP BETWEEN SHOTS.",
+	},
+	&"foe_siege": {
+		"name": "SIEGE TOWER", "source": "SHELL", "role": "HEAVY MOUNT",
+		"hp": &"siege_health", "sheet": TOWERS, "frame": Vector2i(10, 1),
+		"story": "ITS BORE USED TO PUNCH HOLES IN THE SCRAP BELT.",
+		"attack": "FIRES A HEAVY SHELL. CONTACT STILL COSTS ONE HULL.",
+		"counter": "DODGE WHEN THE BORE GLOWS. THE SHELL FLIES STRAIGHT.",
+	},
+	&"foe_small": {
+		"name": "SMALL ASTEROID", "source": "RAM", "role": "DEBRIS",
+		"hp": &"small_asteroid_health", "sheet": ORE, "frame": Vector2i(12, 0),
+		"story": "A CHIP OF IRON ORE KNOCKED LOOSE BY THE RAIL GUNS.",
+		"attack": "DRIFTS DIAGONALLY. CONTACT COSTS A HULL POINT.",
+		"counter": "CLEAR IT WITH ONE SLUG OR PASS BEHIND IT.",
+	},
+	&"foe_large": {
+		"name": "LARGE ASTEROID", "source": "RAM", "role": "DEBRIS",
+		"hp": &"large_asteroid_health", "sheet": ORE, "frame": Vector2i(3, 1),
+		"story": "HOT SEAMS RUN THROUGH THIS CHUNK OF THE SCRAP BELT.",
+		"attack": "CRACKS UNDER FIRE. BREAKS INTO TWO SMALLER ROCKS.",
+		"counter": "SHOOT EARLY. WATCH BOTH FRAGMENTS DRIFT APART.",
+	},
+	&"foe_clamp": {
+		"name": "DEADBOLT CLAMP", "source": "BEAM", "role": "BOSS 1",
+		"hp": &"clamp_health", "sheet": MARKS, "frame": Vector2i(0, 0),
+		"story": "TWO JAWS HOLD THE FIVE SHIPS ON THE LAUNCH RAIL.",
+		"attack": "THE JAWS TAKE TURNS FIRING STRAIGHT DOWN.",
+		"counter": "FOCUS ON ONE JAW. MOVE WHEN ITS BARREL GLOWS.",
+	},
+	&"foe_drive": {
+		"name": "DEADBOLT DRIVE", "source": "SHOT", "role": "BOSS 1",
+		"hp": &"drive_health", "sheet": MARKS, "frame": Vector2i(1, 0),
+		"story": "IRI NEEDS ONE GAP IN THE BLOCKADE TO GET NELL OUT.",
+		"attack": "THE SHUTTERS LIGHT UP BEFORE EACH WALL OF SHOTS.",
+		"counter": "SLIP THROUGH THE GAP. FIRE AT THE OPEN CORE.",
+	},
+}
 
 
 static func draw_page(canvas: Control, bounds: Rect2, stage: LaunchRail,
@@ -72,10 +187,6 @@ static func draw_page(canvas: Control, bounds: Rect2, stage: LaunchRail,
 				else:
 					Art.frame_clipped(canvas, FIGHTERS, Vector2i(112, 96), 2, 1 if i == 2 else 5,
 						Vector2(56, 44), image_center, row)
-			2:
-				Art.frame(canvas, DRONES, Vector2i(64, 64), 1 if i == 0 else 0, i, Vector2(32, 32), image_center)
-				label = THREATS[i][0]
-				body = THREATS[i][1]
 		var copy := Rect2(text_x, row.position.y + 4, row.end.x - text_x - 6, step - 8)
 		_draw_entry(canvas, copy, label, body, stamp, ink)
 
@@ -113,3 +224,118 @@ static func _wrap(text: String, size: int, width: float) -> PackedStringArray:
 			current = next
 	lines.append(current)
 	return lines
+
+
+## Keep the targets edge-to-edge, with the outlines inset. At larger font
+## densities a fourth row uses the extra space on tall handsets.
+static func threat_rects(bounds: Rect2, min_touch: float) -> Dictionary:
+	var cols := clampi(int(bounds.size.x / maxf(min_touch, 1)), 1, THREAT_COLS)
+	var rows := ceili(float(THREATS.size()) / cols)
+	var pitch := floorf(bounds.size.x / cols)
+	var height := maxf(ceilf(min_touch), minf(66.0, floorf(bounds.size.y * 0.405 / rows)))
+	height = maxf(height, 59.0)
+	var origin := bounds.position + Vector2(floorf((bounds.size.x - cols * pitch) * 0.5), 0)
+	var rects := {}
+	var i := 0
+	for action: StringName in THREATS:
+		var offset := Vector2((i % cols) * pitch, floori(float(i) / cols) * height)
+		rects[action] = Rect2(origin + offset, Vector2(pitch, height))
+		i += 1
+	return rects
+
+
+static func threat_stats(stage: LaunchRail, action: StringName) -> Vector2i:
+	var damage := stage.heavy_shell_damage if action == &"foe_siege" else LaunchRail.STANDARD_DAMAGE
+	return Vector2i(int(stage.get(THREATS[action].hp)), damage)
+
+
+static func _portrait(canvas: Control, action: StringName, box: Rect2, detailed: bool) -> void:
+	var pos := box.get_center().round()
+	if detailed and action == &"foe_clamp":
+		Art.frame_clipped(canvas, CLAMPS, Vector2i(120, 96), 3, 0, Vector2(60, 48), pos, box)
+	elif detailed and action == &"foe_drive":
+		Art.frame_clipped(canvas, DRIVE, Vector2i(96, 96), 1, 0, Vector2(48, 48), pos, box)
+	else:
+		var data: Dictionary = THREATS[action]
+		var frame: Vector2i = data.frame
+		Art.frame_clipped(canvas, data.sheet, Vector2i(64, 64), frame.x, frame.y,
+			Vector2(32, 32), pos, box)
+
+
+static func draw_threats(canvas: Control, page: Rect2, stage: LaunchRail, selected: StringName,
+		slots: Dictionary) -> void:
+	var bottom := page.position.y
+	var ordinal := 0
+	var number := 0
+	for action: StringName in THREATS:
+		ordinal += 1
+		var slot: Rect2 = slots[action]
+		bottom = maxf(bottom, slot.end.y)
+		var tile := slot.grow(-1)
+		var lit := action == selected
+		if lit:
+			number = ordinal
+		Art.fill_cut(canvas, tile, 4, Color("174237") if lit else GRID)
+		_portrait(canvas, action, tile.grow(-1), false)
+		Art.stroke_cut(canvas, tile.grow(-1), 4, MINT if lit else LINE, 2 if lit else 1)
+		if lit:
+			canvas.draw_rect(Rect2(tile.get_center().x - 7.0, tile.end.y - 4, 14, 3), MINT)
+	var panel := Rect2(page.position.x + 2, bottom + 9, page.size.x - 4, page.end.y - bottom - 9)
+	_draw_profile(canvas, panel, stage, selected, number)
+
+
+static func _draw_profile(canvas: Control, box: Rect2, stage: LaunchRail, action: StringName,
+		number: int) -> void:
+	var entry: Dictionary = THREATS[action]
+	var stats := threat_stats(stage, action)
+	var damage_color := ALERT if stats.y >= 2 else AMBER
+	var top := box.position.y
+	var x := box.position.x
+	var width := box.size.x
+	var header := clampf(floorf(box.size.y * 0.36), 76, 104)
+	var portrait := Rect2(x, top, header, header)
+	Art.fill_cut(canvas, portrait, 7, PAPER)
+	# Crosshairs on the specimen plate stay outside the live playfield.
+	for i in range(1, 4):
+		var d := floorf(header * i * 0.25)
+		canvas.draw_rect(Rect2(x + d, top + 4, 1, header - 8), Color("1a3646"))
+		canvas.draw_rect(Rect2(x + 4, top + d, header - 8, 1), Color("1a3646"))
+	_portrait(canvas, action, portrait, true)
+	var right := x + header + 10
+	var space := box.end.x - right
+	var label := "%02d/%02d  %s" % [number, THREATS.size(), entry.role]
+	Art.text_in(canvas, FONT, label, Rect2(right, top + 2, space, 16), 11, MINT, false)
+	Art.text_in(canvas, FONT, entry.name, Rect2(right, top + 17, space, header - 49),
+		Art.fit_size(FONT, entry.name, 19, space), IVORY, false)
+	var hp_width := floorf(space * 0.42)
+	var hp_box := Rect2(right, top + header - 28, hp_width, 26)
+	var dmg_box := Rect2(right + hp_width + 5, hp_box.position.y, space - hp_width - 5, 26)
+	Art.fill_cut(canvas, hp_box, 4, Color("123c3b"))
+	Art.fill_cut(canvas, dmg_box, 4, Color("46252a") if stats.y >= 2 else Color("322b27"))
+	Art.text_in(canvas, FONT, "%d HP" % stats.x, hp_box, 12, MINT)
+	var hit := "%d DMG/%s" % [stats.y, entry.source]
+	Art.text_in(canvas, FONT, hit, dmg_box, Art.fit_size(FONT, hit, 12, dmg_box.size.x - 6), damage_color)
+	var rows_top := top + header + 4.0
+	var story_h := floorf((box.end.y - rows_top) * 0.27)
+	var tactic_h := floorf((box.end.y - rows_top - story_h) * 0.5)
+	_draw_copy(canvas, Rect2(x + 1, rows_top, width - 2, story_h), entry.story, TEXT)
+	var y := rows_top + story_h
+	for cue in ["PATTERN", "COUNTER"]:
+		var is_attack: bool = cue == "PATTERN"
+		canvas.draw_rect(Rect2(x, y, width, 1), LINE)
+		Art.text_in(canvas, FONT, cue, Rect2(x, y, 76, tactic_h), 11, damage_color if is_attack else MINT, false)
+		_draw_copy(canvas, Rect2(x + 77, y, width - 78, tactic_h),
+			entry.attack if is_attack else entry.counter, IVORY)
+		y += tactic_h
+
+
+static func _draw_copy(canvas: Control, box: Rect2, copy: String, ink: Color) -> void:
+	var size := 13
+	var lines := _wrap(copy, size, box.size.x)
+	while size > 10 and lines.size() * (size + 2) > box.size.y - 2:
+		size -= 1
+		lines = _wrap(copy, size, box.size.x)
+	var y := roundf(box.get_center().y - lines.size() * (size + 2) / 2.0)
+	for line in lines:
+		Art.text_in(canvas, FONT, line, Rect2(box.position.x, y, box.size.x, size + 2), size, ink, false)
+		y += size + 2

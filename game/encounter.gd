@@ -72,7 +72,7 @@ class EnemyShot:
 	var radius: float = 5.0
 	var passing: bool = false
 	var kind: StringName = &"sentry"
-	var damage: int = 1
+	var damage: int = LaunchRail.STANDARD_DAMAGE
 
 
 class Cell:
@@ -196,7 +196,7 @@ func step(drag: Vector2) -> void:
 	_resolve_ship_hits()
 	_finish_target_phase_changes()
 
-	# 7. Destroyed skiffs drop, batteries cancel, sentries cancel.
+	# 7. Resolve drops, cancelled attacks and asteroid fragments.
 	_resolve_destroyed_enemies()
 
 	# 8. Collected cells are removed and raise the rank for the next shot.
@@ -509,6 +509,17 @@ func _turret_charge_ticks(enemy: Enemy) -> int:
 	return stage.siege_charge_ticks if enemy.variant == &"siege_tower" else stage.rail_turret_charge_ticks
 
 
+## Angles are measured from straight down, positive to the right.
+func _turret_bearing(enemy: Enemy) -> float:
+	var delta := ship - enemy.position
+	if delta.length_squared() <= 0.0001:
+		return 0.0
+	var limit := stage.siege_aim_limit_deg if enemy.variant == &"siege_tower" else stage.rail_turret_aim_limit_deg
+	var increment := maxf(stage.turret_aim_snap_deg, 0.01)
+	var angle := snappedf(rad_to_deg(atan2(delta.x, delta.y)), increment)
+	return deg_to_rad(clampf(angle, -limit, limit))
+
+
 ## Schedules sentry flashes, battery warnings and tower charges on this tick.
 func _schedule_attacks() -> void:
 	for enemy in enemies:
@@ -553,25 +564,23 @@ func _schedule_attacks() -> void:
 			if enemy.next_warning < enemy.warnings.size() and ticks >= enemy.warnings[enemy.next_warning]:
 				_start_battery_warning(enemy)
 		elif enemy.kind == &"turret":
-			if not enemy.charging and enemy.next_warning < enemy.warnings.size() \
-					and ticks >= enemy.warnings[enemy.next_warning]:
-				var limit_deg: float = stage.siege_aim_limit_deg \
-					if enemy.variant == &"siege_tower" else stage.rail_turret_aim_limit_deg
-				var delta: Vector2 = ship - enemy.position
-				var angle_deg: float = 0.0
-				if delta.length_squared() > 0.0001:
-					angle_deg = rad_to_deg(atan2(delta.x, delta.y))
-				angle_deg = clampf(angle_deg, -limit_deg, limit_deg)
-				var snap: float = maxf(stage.turret_aim_snap_deg, 0.01)
-				angle_deg = roundf(angle_deg / snap) * snap
-				angle_deg = clampf(angle_deg, -limit_deg, limit_deg)
-				enemy.aim_angle = deg_to_rad(angle_deg)
-				enemy.lock_direction = Vector2(sin(enemy.aim_angle), cos(enemy.aim_angle))
-				enemy.lock_directions = _turret_directions(enemy)
-				enemy.charging = true
-				enemy.charge_start_tick = ticks
-				enemy.charge_total = _turret_charge_ticks(enemy)
-				enemy.next_warning += 1
+			if enemy.charging or enemy.next_warning >= enemy.warnings.size():
+				continue
+			var until_charge: int = enemy.warnings[enemy.next_warning] - ticks
+			if until_charge > 0:
+				# Turn the head one sprite at a time before locking. Once the
+				# lamps come on, the player can move without being tracked.
+				if until_charge <= 36 and until_charge % 2 == 0:
+					enemy.aim_angle = move_toward(enemy.aim_angle, _turret_bearing(enemy),
+						deg_to_rad(stage.turret_aim_snap_deg))
+				continue
+			enemy.aim_angle = _turret_bearing(enemy)
+			enemy.lock_direction = Vector2(sin(enemy.aim_angle), cos(enemy.aim_angle))
+			enemy.lock_directions = _turret_directions(enemy)
+			enemy.charging = true
+			enemy.charge_start_tick = ticks
+			enemy.charge_total = _turret_charge_ticks(enemy)
+			enemy.next_warning += 1
 
 
 func _start_battery_warning(enemy: Enemy) -> void:
@@ -801,7 +810,6 @@ func _advance_attack_timers() -> void:
 				shot.velocity = dirs[i] * stage.sentry_shot_speed
 				shot.radius = stage.enemy_shot_radius
 				shot.kind = &"sentry"
-				shot.damage = 1
 				enemy_shots.append(shot)
 			events.append({
 				"type": &"sentry_fired", "enemy_id": enemy.id,
@@ -828,7 +836,7 @@ func _advance_attack_timers() -> void:
 				var siege: bool = enemy.variant == &"siege_tower"
 				var speed: float = stage.siege_shot_speed if siege else stage.rail_turret_shot_speed
 				var radius: float = stage.heavy_shell_radius if siege else stage.enemy_shot_radius
-				var damage: int = stage.heavy_shell_damage if siege else 1
+				var damage: int = stage.heavy_shell_damage if siege else LaunchRail.STANDARD_DAMAGE
 				var shot_kind: StringName = &"heavy_shell" if siege else &"turret"
 				for i in fire_dirs.size():
 					var muzzle: Vector2 = fire_muzzles[mini(i, fire_muzzles.size() - 1)] if not fire_muzzles.is_empty() else enemy.position
@@ -1053,8 +1061,8 @@ func _resolve_ship_hits() -> void:
 			var point: Vector2 = _body_contact_point(enemy)
 			if was_immune:
 				events.append({"type": &"immune_block", "cause": &"body", "at": point})
-			elif hit_damage < 1:
-				hit_damage = 1
+			elif hit_damage < LaunchRail.STANDARD_DAMAGE:
+				hit_damage = LaunchRail.STANDARD_DAMAGE
 				hit_cause = &"body"
 				hit_at = point
 				hit_enemy = enemy
@@ -1076,9 +1084,9 @@ func _resolve_ship_hits() -> void:
 			if not stripe.immune_marked:
 				stripe.immune_marked = true
 				events.append({"type": &"immune_block", "cause": &"stripe", "at": contact})
-		elif hit_damage < 1:
+		elif hit_damage < LaunchRail.STANDARD_DAMAGE:
 			# A beam ties at damage 1 with shots and bodies; earlier hazards win.
-			hit_damage = 1
+			hit_damage = LaunchRail.STANDARD_DAMAGE
 			hit_cause = &"stripe"
 			hit_at = contact
 			hit_stripe = stripe

@@ -3699,7 +3699,8 @@ func test_sfx_has_mode_and_route_cues() -> void:
 	var main: Node = await start_main()
 	var streams: Dictionary = main.sfx._streams
 	for id: StringName in [&"shot1", &"shot2", &"shot3", &"shot_slug1", &"shot_slug2", &"shot_slug3",
-			&"shot_rapid1", &"shot_rapid2", &"shot_rapid3", &"sector_chime", &"warn", &"warn_low"]:
+			&"shot_rapid1", &"shot_rapid2", &"shot_rapid3", &"sector_chime", &"warn", &"warn_low",
+			&"warn_heavy", &"fan_fire", &"heavy_fire", &"rock_break"]:
 		check(streams.has(id), true, "sfx stream %s exists" % id)
 	var slug_event: Array[Dictionary] = [{"type": &"volley_fired", "rank": 2, "style": &"slug"}]
 	main.sfx.play_events(slug_event)
@@ -3794,6 +3795,10 @@ func test_log_controls_clear_cutouts_and_neighboring_buttons() -> void:
 			&"sector_0", &"sector_1", &"sector_2", &"sector_3"])
 		tap(0, main.hud.menu.hit_rect(&"log").get_center())
 		_check_menu_targets(main.hud.menu, safe_area, [&"close", &"craft", &"route", &"threats"])
+		tap(0, main.hud.menu.hit_rect(&"threats").get_center())
+		var actions: Array[StringName] = [&"close", &"craft", &"route", &"threats"]
+		actions.append_array(FIELD_LOG.THREATS.keys())
+		_check_menu_targets(main.hud.menu, safe_area, actions)
 		main.free()
 
 
@@ -3874,7 +3879,6 @@ func test_solid_hull_tuning_and_drive_exclusion_literals() -> void:
 	check(stage.enemy_shot_radius, 5.0, "enemy shot radius is 5")
 	check(stage.battery_beam_width, 40.0, "battery beam width matches its 40px housing")
 	check(stage.clamp_beam_width, 48.0, "clamp beam width is 48")
-	check(stage.lane_width, 60.0, "legacy view fallback width stays 60 until the view reads stripe.width")
 	check(stage.immunity_ticks, 60, "immunity lasts 60 ticks")
 	check(stage.drive_gap_width, 80.0, "drive gap stays 80")
 	check(stage.drive_gap_width / 2.0 + stage.hit_radius + stage.enemy_shot_radius, 60.0,
@@ -4366,23 +4370,96 @@ func test_sentry_fire_tick_shot_has_no_origin_sweep_and_hits_swept_muzzle() -> v
 		check(hits[0].at, Vector2(180, 322), "fire-tick causal point is the muzzle")
 
 
-func test_field_log_threats_copy_matches_solid_hull_and_local_charge() -> void:
-	var threats: Array = Array(FIELD_LOG.THREATS)
-	check(threats.size(), 5, "five threat dossier rows remain")
-	var all := ""
-	for entry: Array in threats:
-		var body: String = String(entry[1])
-		all += " " + body
-		check(body.find("CLEAR THE STRIPED LANE") < 0, true, "%s no longer says clear the striped lane" % entry[0])
-		check(body.find("STRIPED") < 0, true, "%s has no striped-lane wording" % entry[0])
-		var lines: PackedStringArray = FIELD_LOG._wrap(body, 13, 234.0)
-		check(lines.size() <= 4, true, "%s copy fits 360px width in <=4 lines at 13px (%d)" % [entry[0], lines.size()])
-	check(all.find("CONTACT") >= 0, true, "threat copy explains solid body contact")
-	check(all.find("GLOWS") >= 0, true, "threat copy explains the local charge glow")
-	check(all.find("BEAM") >= 0, true, "threat copy explains the active lane beam")
+func test_field_log_roster_uses_live_stats_and_describes_each_counter() -> void:
+	var stage := LaunchRail.new()
+	var threats: Dictionary = FIELD_LOG.THREATS
+	check(threats.size(), 15, "skiffs, rocks and both boss targets have individual entries")
+	var copy := ""
+	for action: StringName in threats:
+		var card: Dictionary = threats[action]
+		var stats: Vector2i = FIELD_LOG.threat_stats(stage, action)
+		check(stats.x > 0, true, "%s has live health" % action)
+		check(stats.y, 2 if action == &"foe_siege" else 1, "%s shows the single-hit cost" % action)
+		check(card.source in ["RAM", "SHOT", "SHELL", "BEAM"], true, "%s labels its hit type" % action)
+		for key in ["attack", "counter", "story"]:
+			var line := String(card[key])
+			check(line.is_empty(), false, "%s includes %s" % [action, key])
+			copy += " " + line
+	check(copy.contains("CONTACT"), true, "solid hull contact explained")
+	check(copy.contains("GLOWS") and copy.contains("BEAM"), true, "local charge and live beam explained")
+	check(copy.contains("STRIPED"), false, "no hint to look for a predicted lane")
+	stage.siege_health = 19
+	stage.heavy_shell_damage = 1
+	check(FIELD_LOG.threat_stats(stage, &"foe_siege"), Vector2i(19, 1), "Siege HP and shell cost follow stage tuning")
+	stage.scout_health = 8
+	check(FIELD_LOG.threat_stats(stage, &"foe_weaver").x, 8, "Weaver shares Scout HP")
+	stage.clamp_health = 130
+	check(FIELD_LOG.threat_stats(stage, &"foe_clamp").x, 130, "clamp HP is independent of drive HP")
 
 
-# ---- orbit-arsenal: emitter truths, towers, asteroids, roster data ---------
+func test_threat_portraits_select_only_inside_the_log_and_reset_on_exit() -> void:
+	var main: Node = await start_main()
+	var menu: Control = main.hud.menu
+	main._choose()
+	tap(0, menu.hit_rect(&"log").get_center())
+	main._map_action(&"foe_siege")
+	check(main.log_threat, &"foe_scout", "no hidden selection behind Route")
+	tap(0, menu.hit_rect(&"threats").get_center())
+	for action: StringName in FIELD_LOG.THREATS:
+		var at: Vector2 = menu.hit_rect(action).get_center()
+		tap(0, at)
+		check([main.log_threat, menu.log_threat], [action, action], "tapping %s shows its profile" % action)
+	tap(0, menu.hit_rect(&"foe_siege").get_center())
+	tap(0, menu.hit_rect(&"foe_siege").get_center())
+	main._map_action(&"foe_invalid")
+	main._map_action(&"launch")
+	check(main.encounter, null, "a roster tap cannot launch a run")
+	tap(0, menu.hit_rect(&"craft").get_center())
+	check(menu.hit_rect(&"foe_siege").size, Vector2.ZERO, "Craft hides all roster targets")
+	tap(0, menu.hit_rect(&"threats").get_center())
+	check(main.log_threat, &"foe_siege", "retain selection while browsing tabs")
+	tap(0, menu.hit_rect(&"close").get_center())
+	check(main.log_threat, &"foe_scout", "Close clears selection")
+	tap(0, menu.hit_rect(&"log").get_center())
+	tap(0, menu.hit_rect(&"threats").get_center())
+	tap(0, menu.hit_rect(&"foe_drive").get_center())
+	main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check([main.screen, main.log_open, main.log_threat], [Main.Screen.MAP, false, &"foe_scout"], "Back clears selection")
+	main.free()
+
+
+func test_muzzle_sparks_match_each_projectile_on_release() -> void:
+	for gun in [
+		[&"sentry", &"", 1], [&"sentry", &"twin_sentry", 2],
+		[&"turret", &"", 3], [&"turret", &"siege_tower", 1],
+	]:
+		var main: Node = await start_main()
+		var stage := bare_stage()
+		var entry := {"tick": 0, "kind": gun[0], "variant": gun[1], "x": 280.0, "y": 100.0}
+		var delay := stage.sentry_flash_ticks
+		if gun[0] == &"turret":
+			entry.move = &"rail_anchor"
+			entry.warnings = PackedInt32Array([150])
+			delay = stage.siege_charge_ticks if gun[1] == &"siege_tower" else stage.rail_turret_charge_ticks
+		else:
+			entry.move = &"hover"
+			entry.flashes = PackedInt32Array([150])
+		stage.spawns = [entry]
+		main._start_run(LATCH, stage, 1, false, false, 0)
+		tick_main(main, 150 + delay)
+		var flashes: Array[Vector2] = []
+		for fx: Dictionary in main.arena.effects:
+			if fx.kind == &"muzzle_enemy":
+				flashes.append(fx.pos)
+		var shots: Array[Vector2] = []
+		for shot in main.encounter.enemy_shots:
+			shots.append(shot.position)
+		check(flashes.size(), gun[2], "one muzzle spark per firing port on %s %s" % [gun[0], gun[1]])
+		check(flashes, shots, "release spark and shot share actual origins")
+		main.free()
+
+
+# ---- Attack origins, towers and asteroids ----------------------------------
 
 func _add_direct_shot(enc: Encounter, kind: StringName, at: Vector2,
 		radius: float = 5.0, damage: int = 1) -> Encounter.EnemyShot:
@@ -4558,6 +4635,7 @@ func test_rail_turret_motion_aim_snap_charge_fan_and_live_muzzles() -> void:
 	check_near(turret.position.x, 180.0, 0.001, "rail turret keeps its x")
 	check_near(turret.position.y, 100.0 + 9.0 * 40.0 / 60.0, 0.001, "rail turret scrolls 40 u/s")
 	check(turret.charging, false, "not charging before its warning")
+	check(turret.aim_angle > 0, true, "the idle head has already turned towards the fighter")
 	enc.step(Vector2.ZERO)  # tick 10
 	var charges := events_of(enc.events, &"turret_charge")
 	check(charges.size(), 1, "turret_charge fires on warning tick 10")

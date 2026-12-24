@@ -13,7 +13,7 @@ tools\godot.cmd --headless --path game --import
 tools\godot.cmd --path game
 ```
 
-Pick a fighter and its gun mode with the mode switch, press **Choose**, then **Launch**. On the map, **Field Log** or a sector pin opens the optional Field Log. Drag with one finger or the left mouse button on Windows. The gun fires automatically. A new touch starts a new drag without moving the ship. Use **Pause** and **Resume** to stop and continue.
+Pick a fighter and its gun mode with the mode switch, press **Choose**, then **Launch**. On the map, **Field Log** or a sector pin opens the optional Field Log. On **Threats**, tap a portrait for health, damage and a dodge tip. Closing the log resets the selection. Drag with one finger or the left mouse button on Windows. The gun fires automatically. A new touch starts a new drag without moving the ship. Use **Pause** and **Resume** to stop and continue.
 
 For a short debug session, run one of these instead of the second command.
 
@@ -55,7 +55,7 @@ Start the fighter above the thumb. Track one finger from touch down. Apply each 
 
 Add a stationary square to shoot, one slow incoming bullet and three hull marks. Remove shots on impact or exit. Give enemy bullets solid outlines, friendly shots thin trails and cells hollow centers. Test in grayscale with sound off.
 
-**Check on the phone:** Regrip at either edge without jumping. Graze an outer wing tip safely. Ram a scout and check that the collision costs one point even while you overlap. Swipe through a live shot and confirm that the hit registers. Take two hits less than a second apart and lose only one hull point. Confirm the thumb doesn't hide the next threat.
+**Check on the phone:** Regrip at either edge without jumping. Graze an outer wing tip safely. Ram a scout and check that the collision costs one point even while you overlap. Swipe through a live shot and confirm that the hit registers. Take two normal hits less than a second apart and lose only one hull point. Take a heavy shell at full hull and check that exactly one point remains. Confirm the thumb doesn't hide the next threat.
 
 ## 4. Make the second shot worth chasing
 
@@ -81,6 +81,14 @@ At 1:50, stop spawning, remove wave enemies, bullets and cells, and cancel pendi
 
 Add the four subtypes as variants on the existing base kinds so counts and T16 ceilings stay in one budget. Keep the W1 to W3 entries and W4's first two pairs unchanged. Twin-arc sentries store two aim directions at flash start, light both guns without drawing the paths and fire those same stored directions. Clamp the base angle before spreading it so the pair stays symmetric and points down at lane edges. Carriage batteries lock their x on the warning tick, hold still through warning and strike, then glide on. Give the W7 escort skiff a short pause that still leaves time to break it, collect the cell and clear the screen before 1:38. Put sector boundaries and names in `LaunchRail`, not in the view. Emit a `sector_entered` event only on the boundary ticks and have `sfx.gd` play the chime from that event.
 
+### Match each attack to its gun
+
+Keep the charge light, firing flash and bullet on the same port. Record the release tick of a twin sentry and a Rail Turret. They should show two and three separate origins, respectively. On the Siege Tower, the bright ring marks a heavy shell. Check one hit from full hull and one with only two points left.
+
+Fly down the middle as the battery on the right fires. The beam should drop directly from its barrel and leave the player unharmed. Move under the gun during a later strike to check the damage area. Repeat for the carriage after it stops. Each boss jaw also fires straight down. Draw only a local glow before discharge.
+
+Break a large asteroid over clear space. Check that the cracks appear first, then two small rocks start where it broke and split to either side. The pieces can be shot or dodged. All remaining debris leaves at 1:50.
+
 ### Check the opening early
 
 This is recommended, not required. The best time is once W1 to W3 and the first scouts of W4 work. One or two people are better than none. If nobody is available, write down that it wasn't checked and keep building. Use plain shapes, the debug opening build and a muted phone. Pick people who have never seen the game, and don't use them again for the full run in section 8. Don't tell them what comes later.
@@ -101,13 +109,13 @@ This is recommended, not required. The best time is once W1 to W3 and the first 
 | Another go before you speak, after you speak, or none | Only the first counts |
 | Their own words for the flash, the cell and each gun | Later screens can use them |
 
-Write what happened, not what you think they felt. A second go here is a hint, because the opening can't be lost and Retry is the only button. Compare the notes with the [table in step 4a](implementation-plan.md#4a-fly-the-opening), change one thing and test again.
+Write what happened, not what you think they felt. A second go here is a hint, because the practice run ends at 0:34 with Retry as the only button. A pilot who rams several ships can still lose earlier. Compare the notes with the [table in step 4a](implementation-plan.md#4a-fly-the-opening), change one thing and test again.
 
 ## 6. Build Deadbolt one phase at a time
 
 First, give each clamp its own health. Alternate left and right: one second of warning, one strike, two seconds of rest. Destroy either clamp to cancel both guns and expose the drive. Try each side separately. Shooting the drive early should do nothing.
 
-Light the closed drive housing. After half a second, spawn a wall of slow red shots. Let the player find the gap between pellets. Move it only between walls. When the wall clears the arena, open the drive for two seconds. Show the opening with retracting plates. Close them before firing again. Only an open drive takes damage.
+Light the closed drive housing. After half a second, release slow red shots from its launch ports. Show the same ports across the entire rack so the opening is only visible once the shots leave. Let the player find the gap between pellets. Move it only between walls. When the wall clears the arena, open the drive for two seconds. Show the opening with retracting plates. Close them before firing again. Only an open drive takes damage.
 
 Tune health with rank 1 first, in both fighters. Count how many forward shots land in a good opening. The Sweeper needs both barrels on target to keep up, so also try it off center and see how long the fight gets. Then try rank 3. If the boss dies before the player sees a gap change, adjust the health or firing rate. Aim for roughly a minute across both phases, with no timeout.
 

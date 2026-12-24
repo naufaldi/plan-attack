@@ -3,6 +3,9 @@ extends Resource
 ## Tuning values and the spawn list for Stage 1. Holds no run state.
 ## T9 in docs/trd.md owns every default here.
 
+## Body contact, beams and regular rounds all cost one hull point.
+const STANDARD_DAMAGE := 1
+
 @export var start := Vector2(180, 520)
 @export var flight_area := Rect2(28, 220, 304, 350)
 @export var hit_radius := 15.0
@@ -31,7 +34,7 @@ extends Resource
 @export var battery_health := 16
 @export var battery_size := Vector2(40, 40)
 
-## Emitter-true attacks and Orbit Arsenal tuning (TRD T9/T21).
+## Gun positions, mounted weapons and debris (TRD T9/T21).
 @export var battery_beam_width := 40.0
 @export var clamp_beam_width := 48.0
 @export var sentry_muzzle_offset := Vector2(0.0, 22.0)
@@ -87,9 +90,6 @@ extends Resource
 @export var skiff_down_speed := 85.0
 @export var hover_ticks := 60
 
-## Legacy width still read by the pre-Orbit-Arsenal view while it draws beams.
-## Rules and new drawings use LaneStripe.width from battery_beam_width or clamp_beam_width.
-@export var lane_width := 60.0
 @export var stripe_warning_ticks := 60
 @export var stripe_strike_ticks := 15
 @export var stripe_rest_ticks := 120

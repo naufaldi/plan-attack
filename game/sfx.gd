@@ -40,6 +40,10 @@ func _ready() -> void:
 	_build_stream(&"shot_rapid1", [[880.0, 0.025, 0.10]])
 	_build_stream(&"shot_rapid2", [[980.0, 0.025, 0.11], [1180.0, 0.02, 0.07]])
 	_build_stream(&"shot_rapid3", [[1060.0, 0.03, 0.12], [1320.0, 0.025, 0.08]])
+	_build_stream(&"warn_heavy", [[196.0, 0.25, 0.29], [294.0, 0.33, 0.27]])
+	_build_stream(&"fan_fire", [[430.0, 0.05, 0.16], [234.0, 0.07, 0.13]])
+	_build_stream(&"heavy_fire", [[174.0, 0.06, 0.28], [92.0, 0.27, 0.26], [61.0, 0.17, 0.14]])
+	_build_stream(&"rock_break", [[346.0, 0.03, 0.17], [109.0, 0.05, 0.21], [235.0, 0.04, 0.13], [83.0, 0.12, 0.16]])
 	_build_stream(&"sector_chime", [[392.0, 0.07, 0.12], [587.33, 0.14, 0.14]])
 
 
@@ -96,7 +100,11 @@ func play_events(events: Array[Dictionary]) -> void:
 			&"shot_hit":
 				play(&"hit")
 			&"enemy_destroyed":
-				play(&"break")
+				play(&"rock_break" if event.kind == &"asteroid" else &"break")
+			&"turret_charge":
+				play(&"warn_heavy" if event.variant == &"siege_tower" else &"warn_low")
+			&"turret_fired":
+				play(&"heavy_fire" if event.variant == &"siege_tower" else &"fan_fire")
 			&"sentry_flash":
 				play(&"warn")
 			&"stripe_warning":

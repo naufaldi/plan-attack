@@ -18,7 +18,9 @@ no third-party or external redistribution licence applies.
 | File | Size (px) | Used for |
 | --- | --- | --- |
 | `ark.png` | 240x128 | Lead transport during launch and the convoy escape |
+| `asteroids.png` | 1024×256 | Small and large ore, intact and fractured, with 16 tumble frames per row |
 | `baffles.png` | 128x864 | Copper capacitor banks, shutter fans and blast pipes along the approach |
+| `boss_marks.png` | 128×64 | Compact clamp and reactor portraits for the Threats grid |
 | `bursts.png` | 1024x640 | Explosion bursts: scout, sentry, skiff/battery, clamp, drive |
 | `carriers.png` | 112x1024 | Parked side transports (hulls and lit-window overlay) |
 | `charge.png` | 352x128 | Latch rank 2+ launcher arc and Sweeper rank 2+ side flames |
@@ -43,10 +45,14 @@ no third-party or external redistribution licence applies.
 | `orbit.png` | 432x432 | Application icon (also the original project icon art) |
 | `orbital.png` | 320x280 | Four-sector map with the five transports, broken rail and Deadbolt |
 | `ordnance.png` | 192x1008 | Friendly shot frames: ion spears, rocket, lances, diagonal darts |
+| `pylons.png` | 320×128 | Steel outriggers for the flank turrets and two burnt sockets |
 | `rail.png` | 224x544 | Launch Rail tiles: coils unlit/lit, rails and cross ties |
+| `shards.png` | 512×128 | Eight frames of small and large rock debris |
 | `shutters.png` | 64x56 | Deadbolt drive shutters, left and right halves |
+| `siege.png` | 160×80 | Heavy shell, charge ring and Deadbolt launch ports |
 | `sparks.png` | 528x704 | Hit, joined hit, pickup, hull damage and muzzle effects |
 | `stars.png` | 360x960 | Opaque deep-navy starfield layer |
+| `towers.png` | 1600×128 | Three-barrel turret and heavy bore at 25 aiming angles |
 | `trusses.png` | 360x1080 | Transparent distant truss layer |
 | `variants.png` | 320x320 | Weaver, Bulwark, twin-arc sentry, carriage battery and escort skiff frames |
 
@@ -77,8 +83,12 @@ placeholders; no external recordings or licences apply.
 | `sector_chime` | Flight crosses into the next sector |
 | `hit` | Friendly shot lands |
 | `break` | Enemy destroyed |
-| `warn` | Sentry flash starts |
-| `warn_low` | Harmful lane warning starts |
+| `warn` | Sentry starts charging |
+| `warn_low` | A beam gun or Rail Turret starts charging |
+| `warn_heavy` | Siege Tower locks its bore |
+| `fan_fire` | Rail Turret releases a three-shot fan |
+| `heavy_fire` | Heavy shell leaves the barrel |
+| `rock_break` | An asteroid breaks apart |
 | `cell` | Cell collected |
 | `hull` | Fighter takes a hull hit |
 | `clamp_break` | Deadbolt clamp breaks |
