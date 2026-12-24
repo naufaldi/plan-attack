@@ -12,8 +12,6 @@ const TICKS_PER_SECOND := 60
 const FULL_HULL := 3
 const IMMUNITY_TICKS := 60
 const MAX_LAUNCH_ANGLE := deg_to_rad(8.0)
-const LEFT_LANES: Array[int] = [0, 1, 2]
-const RIGHT_LANES: Array[int] = [2, 3, 4]
 
 
 class Enemy:
@@ -42,12 +40,18 @@ class Enemy:
 	var lock_target: Vector2 = Vector2.ZERO
 	var warnings: PackedInt32Array = PackedInt32Array()
 	var next_warning: int = 0
-	var side_mode: StringName = &"left"
-	var alternate_side: int = -1
 	var rail_xs: PackedFloat32Array = PackedFloat32Array()
 	var rail_lock_until: int = -1
 	var pause_start_m: int = -1
 	var in_body_contact: bool = false
+	## Locked base aim in radians relative to straight down, positive to the right.
+	## Valid for towers while charging/firing (and recorded on sentry lock).
+	var aim_angle: float = 0.0
+	var charging: bool = false
+	var charge_start_tick: int = 0
+	var charge_total: int = 0
+	## Asteroid drift in units per second.
+	var drift: Vector2 = Vector2.ZERO
 
 
 class FriendlyShot:
@@ -68,6 +72,7 @@ class EnemyShot:
 	var radius: float = 5.0
 	var passing: bool = false
 	var kind: StringName = &"sentry"
+	var damage: int = 1
 
 
 class Cell:
@@ -76,9 +81,9 @@ class Cell:
 
 
 class LaneStripe:
-	var lane: int = 0
 	var center_x: float = 180.0
 	var top: float = 0.0
+	var width: float = 40.0
 	var start_tick: int = 0
 	var source: StringName = &"battery"
 	var owner_id: int = -1
@@ -247,10 +252,26 @@ func _spawn(entry: Dictionary) -> void:
 			enemy.health = stage.battery_health
 			var warnings: PackedInt32Array = entry.get("warnings", PackedInt32Array())
 			enemy.warnings = warnings
-			enemy.side_mode = entry.get("strike_side", &"left")
 		&"skiff":
 			enemy.size = stage.skiff_size
 			enemy.health = stage.skiff_health
+		&"turret":
+			if enemy.variant == &"siege_tower":
+				enemy.size = stage.siege_size
+				enemy.health = stage.siege_health
+			else:
+				enemy.size = stage.rail_turret_size
+				enemy.health = stage.rail_turret_health
+			enemy.warnings = entry.get("warnings", PackedInt32Array())
+		&"asteroid":
+			if enemy.variant == &"large":
+				enemy.size = stage.large_asteroid_size
+				enemy.health = stage.large_asteroid_health
+			else:
+				enemy.variant = &"small"
+				enemy.size = stage.small_asteroid_size
+				enemy.health = stage.small_asteroid_health
+			enemy.drift = Vector2(float(entry.get("vx", 0.0)), float(entry.get("vy", 0.0)))
 		_:
 			enemy.size = Vector2(28, 28)
 			enemy.health = 1
@@ -291,6 +312,12 @@ func _spawn(entry: Dictionary) -> void:
 				var speed: float = stage.skiff_down_speed / TICKS_PER_SECOND
 				if speed > 0.0 and stage.escort_pause_y > y:
 					enemy.pause_start_m = int(ceil((stage.escort_pause_y - y) / speed))
+		&"rail_anchor":
+			enemy.move_start = Vector2(x, y)
+			enemy.position = enemy.move_start
+		&"drift":
+			enemy.move_start = Vector2(x, y)
+			enemy.position = enemy.move_start
 		_:
 			enemy.move_start = Vector2(x, y)
 			enemy.position = enemy.move_start
@@ -358,9 +385,7 @@ func _clamp_stripe_active() -> bool:
 
 
 func _start_clamp_warning(clamp_index: int) -> void:
-	var top: float = stage.clamp_positions[clamp_index].y + stage.clamp_size.y / 2.0
-	# Left clamp uses lanes 1-3 (side 0), right clamp uses lanes 3-5 (side 1).
-	_start_stripe(&"clamp", clamp_index, clamp_index, top, true)
+	_start_stripe(&"clamp", clamp_index, clamp_muzzle(clamp_index), stage.clamp_beam_width, true)
 
 
 func _enter_drive() -> void:
@@ -435,11 +460,56 @@ func _schedule_calm_previews() -> void:
 	for i in stage.calm_preview_offsets.size():
 		if ticks == stage.calm_tick + int(stage.calm_preview_offsets[i]):
 			var clamp_index: int = mini(i, stage.clamp_positions.size() - 1)
-			var side: int = clamp_index % 2
-			_start_stripe(&"preview", clamp_index, side, stage.clamp_positions[clamp_index].y + stage.clamp_size.y / 2.0, false)
+			_start_stripe(&"preview", clamp_index, clamp_muzzle(clamp_index), stage.clamp_beam_width, false)
 
 
-## Schedules sentry flashes and battery warnings that start on this tick.
+## Single source of origin for an enemy's attack muzzles. Empty for enemies
+## that never fire (scouts, skiffs, asteroids). Battery muzzles come from the
+## seat of the housing; tower muzzles rotate their barrel offsets by -aim_angle
+## and round to pixels, then add the tower's current moving position.
+func enemy_muzzles(enemy: Enemy) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	match enemy.kind:
+		&"sentry":
+			if enemy.variant == &"twin_sentry":
+				for offset: Vector2 in stage.twin_muzzle_offsets:
+					out.append(enemy.position + offset)
+			else:
+				out.append(enemy.position + stage.sentry_muzzle_offset)
+		&"battery":
+			out.append(enemy.position + Vector2(0.0, enemy.size.y / 2.0))
+		&"turret":
+			var offsets: PackedVector2Array = stage.siege_barrel_offsets \
+				if enemy.variant == &"siege_tower" else stage.rail_turret_barrel_offsets
+			for offset: Vector2 in offsets:
+				out.append(enemy.position + offset.rotated(-enemy.aim_angle).round())
+		_:
+			pass
+	return out
+
+
+## Single source of origin for a Deadbolt clamp beam or local preview.
+func clamp_muzzle(index: int) -> Vector2:
+	var at: Vector2 = stage.clamp_positions[clampi(index, 0, stage.clamp_positions.size() - 1)]
+	return at + Vector2(0.0, stage.clamp_size.y / 2.0)
+
+
+func _turret_directions(enemy: Enemy) -> PackedVector2Array:
+	if enemy.variant == &"siege_tower":
+		return PackedVector2Array([Vector2(sin(enemy.aim_angle), cos(enemy.aim_angle))])
+	var out := PackedVector2Array()
+	var spread: float = deg_to_rad(stage.rail_turret_spread_deg)
+	for k in [-1.0, 0.0, 1.0]:
+		var a: float = enemy.aim_angle + spread * k
+		out.append(Vector2(sin(a), cos(a)))
+	return out
+
+
+func _turret_charge_ticks(enemy: Enemy) -> int:
+	return stage.siege_charge_ticks if enemy.variant == &"siege_tower" else stage.rail_turret_charge_ticks
+
+
+## Schedules sentry flashes, battery warnings and tower charges on this tick.
 func _schedule_attacks() -> void:
 	for enemy in enemies:
 		if enemy.destroyed:
@@ -449,14 +519,16 @@ func _schedule_attacks() -> void:
 				enemy.flashing = true
 				enemy.flash_start_tick = ticks
 				enemy.lock_target = ship
-				var delta: Vector2 = ship - enemy.position
+				var muzzles: PackedVector2Array = enemy_muzzles(enemy)
 				var twin: bool = enemy.variant == &"twin_sentry"
 				if twin:
+					var delta_pos: Vector2 = ship - enemy.position
 					var base_angle: float = 0.0
-					if delta.length_squared() > 0.0001:
-						base_angle = atan2(delta.x, delta.y)
+					if delta_pos.length_squared() > 0.0001:
+						base_angle = atan2(delta_pos.x, delta_pos.y)
 						var limit: float = deg_to_rad(stage.twin_aim_limit_deg)
 						base_angle = clampf(base_angle, -limit, limit)
+					enemy.aim_angle = base_angle
 					enemy.lock_direction = Vector2(sin(base_angle), cos(base_angle))
 					var spread: float = deg_to_rad(stage.twin_spread_deg)
 					enemy.lock_directions = PackedVector2Array([
@@ -464,37 +536,52 @@ func _schedule_attacks() -> void:
 						Vector2(sin(base_angle + spread), cos(base_angle + spread)),
 					])
 				else:
-					enemy.lock_direction = delta.normalized() if delta.length_squared() > 0.0001 else Vector2.DOWN
+					var from_muzzle: Vector2 = ship - muzzles[0] if not muzzles.is_empty() else ship - enemy.position
+					enemy.lock_direction = from_muzzle.normalized() if from_muzzle.length_squared() > 0.0001 else Vector2.DOWN
 					enemy.lock_directions = PackedVector2Array([enemy.lock_direction])
+					enemy.aim_angle = atan2(enemy.lock_direction.x, enemy.lock_direction.y)
 				enemy.next_flash += 1
 				events.append({
-					"type": &"sentry_flash", "enemy_id": enemy.id, "at": enemy.position,
-					"target": enemy.lock_target, "fires_tick": ticks + stage.sentry_flash_ticks,
+					"type": &"sentry_flash", "enemy_id": enemy.id,
+					"at": muzzles[0] if not muzzles.is_empty() else enemy.position,
+					"muzzles": muzzles, "target": enemy.lock_target,
+					"fires_tick": ticks + stage.sentry_flash_ticks,
 					"variant": enemy.variant, "twin": twin,
 					"directions": enemy.lock_directions.duplicate(),
 				})
 		elif enemy.kind == &"battery":
 			if enemy.next_warning < enemy.warnings.size() and ticks >= enemy.warnings[enemy.next_warning]:
 				_start_battery_warning(enemy)
+		elif enemy.kind == &"turret":
+			if not enemy.charging and enemy.next_warning < enemy.warnings.size() \
+					and ticks >= enemy.warnings[enemy.next_warning]:
+				var limit_deg: float = stage.siege_aim_limit_deg \
+					if enemy.variant == &"siege_tower" else stage.rail_turret_aim_limit_deg
+				var delta: Vector2 = ship - enemy.position
+				var angle_deg: float = 0.0
+				if delta.length_squared() > 0.0001:
+					angle_deg = rad_to_deg(atan2(delta.x, delta.y))
+				angle_deg = clampf(angle_deg, -limit_deg, limit_deg)
+				var snap: float = maxf(stage.turret_aim_snap_deg, 0.01)
+				angle_deg = roundf(angle_deg / snap) * snap
+				angle_deg = clampf(angle_deg, -limit_deg, limit_deg)
+				enemy.aim_angle = deg_to_rad(angle_deg)
+				enemy.lock_direction = Vector2(sin(enemy.aim_angle), cos(enemy.aim_angle))
+				enemy.lock_directions = _turret_directions(enemy)
+				enemy.charging = true
+				enemy.charge_start_tick = ticks
+				enemy.charge_total = _turret_charge_ticks(enemy)
+				enemy.next_warning += 1
 
 
 func _start_battery_warning(enemy: Enemy) -> void:
-	var side: int = 0
-	match enemy.side_mode:
-		&"left":
-			side = 0
-		&"right":
-			side = 1
-		_:
-			if enemy.alternate_side < 0:
-				enemy.alternate_side = 0 if ship.x < ARENA.x / 2.0 else 1
-			side = enemy.alternate_side
-			enemy.alternate_side = 1 - side
+	var muzzles: PackedVector2Array = enemy_muzzles(enemy)
+	var muzzle: Vector2 = muzzles[0] if not muzzles.is_empty() else enemy.position
 	if enemy.variant == &"carriage_battery":
 		# Freeze the carriage on its warning tick through the whole strike.
 		enemy.rail_lock_until = ticks + stage.stripe_warning_ticks + stage.stripe_strike_ticks
 	enemy.next_warning += 1
-	_start_stripe(&"battery", enemy.id, side, enemy.position.y + enemy.size.y / 2.0, true)
+	_start_stripe(&"battery", enemy.id, muzzle, stage.battery_beam_width, true)
 
 
 ## Locked aim directions of a flashing sentry. Empty when it is not flashing.
@@ -505,27 +592,19 @@ func sentry_aim_directions(enemy: Enemy) -> PackedVector2Array:
 	return PackedVector2Array()
 
 
-func _start_stripe(source: StringName, owner_id: int, side: int, top: float, harmful: bool) -> void:
-	var lanes: Array[int] = LEFT_LANES if side == 0 else RIGHT_LANES
-	var best_lane: int = lanes[0]
-	var best_dist: float = INF
-	for lane: int in lanes:
-		var distance: float = absf(ship.x - stage.lane_centers[lane])
-		if distance < best_dist:
-			best_dist = distance
-			best_lane = lane
+func _start_stripe(source: StringName, owner_id: int, muzzle: Vector2, width: float, harmful: bool) -> void:
 	var stripe := LaneStripe.new()
-	stripe.lane = best_lane
-	stripe.center_x = stage.lane_centers[best_lane]
-	stripe.top = top
+	stripe.center_x = muzzle.x
+	stripe.top = muzzle.y
+	stripe.width = width
 	stripe.start_tick = ticks
 	stripe.source = source
 	stripe.owner_id = owner_id
 	stripe.harmful = harmful
 	stripes.append(stripe)
 	events.append({
-		"type": &"stripe_warning", "lane": best_lane, "center_x": stripe.center_x, "top": top,
-		"source": source, "owner_id": owner_id, "harmful": harmful,
+		"type": &"stripe_warning", "center_x": stripe.center_x, "top": stripe.top,
+		"width": stripe.width, "source": source, "owner_id": owner_id, "harmful": harmful,
 		"strike_tick": ticks + stage.stripe_warning_ticks,
 	})
 
@@ -694,6 +773,12 @@ func _move_enemies() -> void:
 						y_pos = enemy.move_start.y + float(hold_m) * speed \
 							+ float(enemy.move_ticks - hold_m - stage.escort_pause_ticks) * speed
 				enemy.position = Vector2(enemy.move_start.x, y_pos)
+			&"rail_anchor":
+				enemy.position = Vector2(
+					enemy.move_start.x,
+					enemy.move_start.y + m * stage.rail_speed / TICKS_PER_SECOND)
+			&"drift":
+				enemy.position = enemy.move_start + enemy.drift * (m / TICKS_PER_SECOND)
 			_:
 				pass
 
@@ -704,26 +789,70 @@ func _advance_attack_timers() -> void:
 			continue
 		if enemy.kind == &"sentry" and enemy.flashing and ticks >= enemy.flash_start_tick + stage.sentry_flash_ticks:
 			enemy.flashing = false
+			var muzzles: PackedVector2Array = enemy_muzzles(enemy)
 			var dirs: PackedVector2Array = enemy.lock_directions
 			if dirs.is_empty():
 				dirs = PackedVector2Array([enemy.lock_direction])
-			for dir in dirs:
+			for i in dirs.size():
+				var muzzle: Vector2 = muzzles[mini(i, muzzles.size() - 1)] if not muzzles.is_empty() else enemy.position
 				var shot := EnemyShot.new()
-				shot.position = enemy.position
-				shot.prev_position = shot.position
-				shot.velocity = dir * stage.sentry_shot_speed
+				shot.position = muzzle
+				shot.prev_position = muzzle
+				shot.velocity = dirs[i] * stage.sentry_shot_speed
 				shot.radius = stage.enemy_shot_radius
 				shot.kind = &"sentry"
+				shot.damage = 1
 				enemy_shots.append(shot)
 			events.append({
-				"type": &"sentry_fired", "enemy_id": enemy.id, "at": enemy.position,
-				"variant": enemy.variant, "directions": dirs.duplicate(), "count": dirs.size(),
+				"type": &"sentry_fired", "enemy_id": enemy.id,
+				"at": muzzles[0] if not muzzles.is_empty() else enemy.position,
+				"muzzles": muzzles, "variant": enemy.variant,
+				"directions": dirs.duplicate(), "count": dirs.size(),
 			})
+		elif enemy.kind == &"turret":
+			if enemy.charging and ticks == enemy.charge_start_tick:
+				var charge_muzzles: PackedVector2Array = enemy_muzzles(enemy)
+				events.append({
+					"type": &"turret_charge", "enemy_id": enemy.id,
+					"kind": enemy.kind, "variant": enemy.variant,
+					"at": charge_muzzles[0] if not charge_muzzles.is_empty() else enemy.position,
+					"muzzles": charge_muzzles, "directions": enemy.lock_directions.duplicate(),
+					"fires_tick": ticks + enemy.charge_total, "charge_ticks": enemy.charge_total,
+				})
+			if enemy.charging and ticks >= enemy.charge_start_tick + enemy.charge_total:
+				enemy.charging = false
+				var fire_muzzles: PackedVector2Array = enemy_muzzles(enemy)
+				var fire_dirs: PackedVector2Array = enemy.lock_directions
+				if fire_dirs.is_empty():
+					fire_dirs = _turret_directions(enemy)
+				var siege: bool = enemy.variant == &"siege_tower"
+				var speed: float = stage.siege_shot_speed if siege else stage.rail_turret_shot_speed
+				var radius: float = stage.heavy_shell_radius if siege else stage.enemy_shot_radius
+				var damage: int = stage.heavy_shell_damage if siege else 1
+				var shot_kind: StringName = &"heavy_shell" if siege else &"turret"
+				for i in fire_dirs.size():
+					var muzzle: Vector2 = fire_muzzles[mini(i, fire_muzzles.size() - 1)] if not fire_muzzles.is_empty() else enemy.position
+					var shot := EnemyShot.new()
+					shot.position = muzzle
+					shot.prev_position = muzzle
+					shot.velocity = fire_dirs[i] * speed
+					shot.radius = radius
+					shot.kind = shot_kind
+					shot.damage = damage
+					enemy_shots.append(shot)
+				events.append({
+					"type": &"turret_fired", "enemy_id": enemy.id,
+					"kind": enemy.kind, "variant": enemy.variant,
+					"at": fire_muzzles[0] if not fire_muzzles.is_empty() else enemy.position,
+					"muzzles": fire_muzzles, "directions": fire_dirs.duplicate(),
+					"count": fire_dirs.size(), "damage": damage,
+				})
 	for stripe in stripes:
 		if ticks == stripe.start_tick + stage.stripe_warning_ticks:
 			events.append({
-				"type": &"stripe_strike", "lane": stripe.lane, "center_x": stripe.center_x,
-				"top": stripe.top, "source": stripe.source, "owner_id": stripe.owner_id, "harmful": stripe.harmful,
+				"type": &"stripe_strike", "center_x": stripe.center_x, "top": stripe.top,
+				"width": stripe.width, "source": stripe.source, "owner_id": stripe.owner_id,
+				"harmful": stripe.harmful,
 			})
 
 
@@ -843,7 +972,7 @@ func _stripe_is_striking(stripe: LaneStripe) -> bool:
 ## Sweeping the core against a beam extended by the nose offset is equivalent
 ## to sweeping the full capsule. Test the path, including the beam's corners.
 func _ship_swept_in_stripe(stripe: LaneStripe) -> bool:
-	var half := stage.lane_width * 0.5
+	var half := stripe.width * 0.5
 	var start := Vector2(stripe.center_x - half, stripe.top)
 	var end := Vector2(stripe.center_x + half, ARENA.y + stage.nose_offset)
 	return _segment_rect_dist_sq(prev_ship, ship, start, end) < stage.hit_radius * stage.hit_radius
@@ -888,6 +1017,8 @@ func _resolve_ship_hits() -> void:
 	var hit_at: Vector2 = ship
 	var hit_stripe: LaneStripe = null
 	var hit_enemy: Enemy = null
+	var hit_shot: EnemyShot = null
+	var hit_damage: int = 0
 	var was_immune: bool = immune_ticks > 0
 
 	var kept: Array[EnemyShot] = []
@@ -901,9 +1032,15 @@ func _resolve_ship_hits() -> void:
 			shot.passing = true
 			kept.append(shot)
 			events.append({"type": &"immune_block", "cause": shot.kind, "at": shot.position})
-		elif hit_cause == &"":
-			hit_cause = shot.kind
-			hit_at = shot.position
+		else:
+			var shot_damage: int = clampi(shot.damage, 1, 2)
+			if shot_damage > hit_damage:
+				hit_damage = shot_damage
+				hit_cause = shot.kind
+				hit_at = shot.position
+				hit_shot = shot
+				hit_enemy = null
+				hit_stripe = null
 	enemy_shots = kept
 
 	for enemy in enemies:
@@ -916,45 +1053,54 @@ func _resolve_ship_hits() -> void:
 			var point: Vector2 = _body_contact_point(enemy)
 			if was_immune:
 				events.append({"type": &"immune_block", "cause": &"body", "at": point})
-			elif hit_cause == &"":
+			elif hit_damage < 1:
+				hit_damage = 1
 				hit_cause = &"body"
 				hit_at = point
 				hit_enemy = enemy
+				hit_shot = null
+				hit_stripe = null
 		enemy.in_body_contact = overlaps_now
 
-	if was_immune or hit_cause == &"":
-		for stripe in stripes:
-			if not stripe.harmful or not _stripe_is_striking(stripe):
-				continue
-			if not _ship_swept_in_stripe(stripe):
-				continue
-			var half := stage.lane_width * 0.5
-			var contact := Vector2(clampf(ship.x, stripe.center_x - half, stripe.center_x + half),
-				maxf(ship.y, stripe.top))
-			if was_immune:
-				if not stripe.immune_marked:
-					stripe.immune_marked = true
-					events.append({"type": &"immune_block", "cause": &"stripe", "at": contact})
-			elif hit_cause == &"":
-				# Do not suggest a block the tick after this same strike dealt damage.
+	var overlapping_stripes: Array[LaneStripe] = []
+	for stripe in stripes:
+		if not stripe.harmful or not _stripe_is_striking(stripe):
+			continue
+		if not _ship_swept_in_stripe(stripe):
+			continue
+		overlapping_stripes.append(stripe)
+		var half := stripe.width * 0.5
+		var contact := Vector2(clampf(ship.x, stripe.center_x - half, stripe.center_x + half),
+			maxf(ship.y, stripe.top))
+		if was_immune:
+			if not stripe.immune_marked:
 				stripe.immune_marked = true
-				hit_cause = &"stripe"
-				hit_stripe = stripe
-				hit_at = contact
-				break
+				events.append({"type": &"immune_block", "cause": &"stripe", "at": contact})
+		elif hit_damage < 1:
+			# A beam ties at damage 1 with shots and bodies; earlier hazards win.
+			hit_damage = 1
+			hit_cause = &"stripe"
+			hit_at = contact
+			hit_stripe = stripe
+			hit_shot = null
+			hit_enemy = null
+	# Do not suggest a block the tick after this same strike dealt damage.
+	if not was_immune and hit_damage > 0:
+		for stripe in overlapping_stripes:
+			stripe.immune_marked = true
 
-	if immune_ticks > 0:
+	if was_immune:
 		immune_ticks -= 1
-	elif hit_cause != &"":
-		hull -= 1
-		immune_ticks = IMMUNITY_TICKS
-		var hit := {"type": &"hull_hit", "hull": hull, "cause": hit_cause, "at": hit_at}
+	elif hit_damage > 0:
+		hull = maxi(hull - clampi(hit_damage, 1, 2), 0)
+		immune_ticks = stage.immunity_ticks
+		var hit := {"type": &"hull_hit", "hull": hull, "cause": hit_cause, "at": hit_at, "damage": hit_damage}
 		if hit_cause == &"body" and hit_enemy != null:
 			hit["enemy_id"] = hit_enemy.id
-		# R17: the battery or clamp may also break this tick. Keep the lane
-		# that hit the ship for the loss frame while still cancelling the attack.
 		if hull == 0 and hit_stripe != null:
 			hit["lethal_stripe"] = hit_stripe
+		if hull == 0 and hit_shot != null:
+			hit["lethal_shot"] = hit_shot
 		events.append(hit)
 
 
@@ -1060,10 +1206,46 @@ func _resolve_destroyed_enemies() -> void:
 		elif enemy.kind == &"sentry":
 			enemy.flashing = false
 			enemy.lock_directions = PackedVector2Array()
+		elif enemy.kind == &"turret":
+			enemy.charging = false
+			enemy.lock_directions = PackedVector2Array()
 		events.append({
 			"type": &"enemy_destroyed", "kind": enemy.kind, "variant": enemy.variant,
 			"enemy_id": enemy.id, "at": enemy.position, "drops_cell": enemy.kind == &"skiff",
 		})
+		if enemy.kind == &"asteroid" and enemy.variant == &"large":
+			var ids := PackedInt32Array()
+			var positions := PackedVector2Array()
+			var velocities := PackedVector2Array()
+			for side: float in [-1.0, 1.0]:
+				var frag := Enemy.new()
+				frag.id = next_enemy_id
+				next_enemy_id += 1
+				frag.kind = &"asteroid"
+				frag.variant = &"small"
+				frag.motion = &"drift"
+				frag.size = stage.small_asteroid_size
+				frag.health = stage.small_asteroid_health
+				frag.max_health = frag.health
+				frag.entry_tick = ticks
+				frag.move_ticks = 0
+				var fx: float = clampf(enemy.position.x + side * stage.asteroid_split_dx,
+					stage.asteroid_split_x_min, stage.asteroid_split_x_max)
+				frag.position = Vector2(fx, enemy.position.y)
+				frag.prev_position = frag.position
+				frag.move_start = frag.position
+				frag.drift = Vector2(
+					enemy.drift.x + side * stage.asteroid_split_dvx,
+					maxf(enemy.drift.y + stage.asteroid_split_dvy_add, stage.asteroid_split_min_vy))
+				kept.append(frag)
+				ids.append(frag.id)
+				positions.append(frag.position)
+				velocities.append(frag.drift)
+			events.append({
+				"type": &"asteroid_split", "enemy_id": enemy.id, "at": enemy.position,
+				"spawned": ids, "positions": positions, "velocities": velocities,
+				"kind": &"asteroid", "variant": &"small",
+			})
 	enemies = kept
 
 
@@ -1150,6 +1332,10 @@ func _enemy_left(enemy: Enemy) -> bool:
 		&"drop":
 			return enemy.position.y >= ARENA.y
 		&"cross_left", &"cross_right":
+			return enemy.position.y >= ARENA.y or enemy.position.x <= 0.0 or enemy.position.x >= ARENA.x
+		&"rail_anchor":
+			return enemy.position.y >= ARENA.y
+		&"drift":
 			return enemy.position.y >= ARENA.y or enemy.position.x <= 0.0 or enemy.position.x >= ARENA.x
 		_:
 			return false

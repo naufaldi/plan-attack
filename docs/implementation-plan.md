@@ -1,6 +1,6 @@
 # Break Orbit: implementation plan
 
-Eleven steps from an empty project to a finished Stage 1. Build what the [product requirements](prd.md) ask for, the way the [technical requirements](trd.md) describe. Those two are [the agreement](prd.md#the-agreement). This page only sets order and proof. The [build guide](development-guide.md) has the hands-on advice for each part. The prototype in `game/` covers steps 1 through 6 and the step 6b expansion. The step 7 playtest still decides whether to proceed to final sound production beyond the prototype cues.
+Eleven steps from an empty project to a finished Stage 1. Build what the [product requirements](prd.md) ask for, the way the [technical requirements](trd.md) describe. Those two are [the agreement](prd.md#the-agreement). This page only sets order and proof. The [build guide](development-guide.md) has the hands-on advice for each part. The prototype in `game/` covers steps 1 through 6 and the step 6b and 6c expansions. The step 7 playtest still decides whether to proceed to final sound production beyond the prototype cues.
 
 Steps 1 to 6 use plain shapes. Step 4 starts with the first thirty seconds, so they can be tried before the later waves and the boss exist. Step 7 decides whether the whole fight is fun. Only then does anyone draw final art.
 
@@ -162,6 +162,20 @@ A change to the map or the first dodge needs someone new to judge it. The same p
 - The flow test toggles a mode, opens the log from Log and a sector pin, switches tabs, closes with Close and Back, then launches. Map actions behind the log do nothing. Retry and Replay keep fighter and mode.
 - Clear shows the epilogue and Scrap Belt card. The log unlocks the Scrap Belt teaser until the app closes. A fresh start resets it.
 - Captures cover the map, Field Log tabs, sector backdrops, new subtypes, alternate mode patterns, progress strip, clear and post-clear reveal at both viewports in color and grayscale.
+
+### 6c. Orbit Arsenal
+
+**Result:** every Stage 1 attack warns, spawns, draws and hits from its own visible emitter muzzle with fitted beam width; anchored Rail Turrets and a Siege Tower add rotated patterns and a fair 2-hull heavy shell; Small and Large Asteroids drift, crack and split; and Field Log > Threats becomes one illustrated 15-tile selectable roster with live stats. Covers R5, R11, R13, R27, R31, R41, R42, R49, R51, A23 to A26 and T7, T9, T10, T13, T16, T19, T21, T23, T24. **Needs:** 6b.
+
+**Build:** docs-first updates to `prd.md`, `trd.md` and this plan, then `LaunchRail`/`Encounter` emitter-true origins and widths, rotated tower aim/charge/fire, heavy shell damage cap and 60-tick immunity, asteroid drift/crack/split edges, revised W4–W8 placements inside T16, a warning-only pilot that reads only actual visible hazards, and regression tests. Then parent-owned original art plates (`towers.png`, `asteroids.png`, heavy shell, shatter bursts), views, Field Log 15-tile roster/selection state, procedural sound cues (`warn_heavy`, `heavy_fire`, `rock_break`), signed debug APK and emulator proof.
+
+**Proof:**
+- Docs match `LaunchRail` literals and the actual final W1–W8 schedule (44 scheduled entries; real HP 270; 19 warnings; scheduled peak 6).
+- Every battery, carriage battery, clamp, sentry, twin-arc sentry, Rail Turret and Siege Tower warns, spawns, draws and hits from `enemy_muzzles` / `clamp_muzzle` with fitted widths 40 and 48; zero projected aim lines, lanes, arrows, connectors or gap markers. A battery at x300 strikes x300, clamps strike from (90, 140) and (270, 140), twin shots leave their two muzzles, and tower shots leave rounded rotated pixel muzzles.
+- Rail Turret and Siege Tower scroll at 40 units/s, snap/lock aim in 5° steps within ±60°/±25°, keep aim through fire, cancel charge on destruction, and respect T16 armed/warning spacing. Heavy shell takes 3→1 hull with 60t immunity, 2/1→0 LOST with frozen causal hit, caps same-tick multi-hit at 2 and is distinct in grayscale. Small/Large asteroids drift, crack at ≤50%, split into two clamped Small fragments with `prev_position = position`, never shoot/count armed, and clear cleanly at 1:50 CALM.
+- T16 pressure tests with true final stage data pass in every fighter and mode; W1–W3 and W4a remain unchanged. A rank 1 warning-only pilot reaches 2:00 with 3/3 hull in all four modes; Deadbolt is beaten at ranks 1 and 3 from both clamp sides in all four modes under muzzle-aligned clamp beams, and a one-barrel Sweeper still wins legitimately from a beam-safe position.
+- Field Log > Threats shows the 5×3 grid in the decided order with one labeled live-stat detail, no PREV/NEXT, selection kept across tab switches and reset on Close/Back/screen change, tiles ≥48 dp at 360×640 and 360×800 including 1.25 scale and cutouts, and all map inputs blocked behind the log.
+- Desktop captures at 360×640 and 360×800 in color and grayscale, Android debug APK export and emulator proof are inspected by the parent before merge; credits list new original art and cues.
 
 ### 7. Decide whether it is fun
 

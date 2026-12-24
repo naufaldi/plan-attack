@@ -1,6 +1,11 @@
 extends RefCounted
 ## Scripted pilot helpers for tests and captures. Lives in test/ so the export
-## excludes it from the APK. Reads only Encounter's public state.
+## excludes it from the APK. Reads only Encounter's public, visible state:
+## stripes, flashing/charging enemies, their exposed muzzles/directions, live
+## shots, bodies and cells never hidden spawn schedules.
+
+## Emitter-fitted half width plus hull radius plus a little air.
+const SAFE_PAD := 2.5
 
 
 ## Forbidden x intervals for the fighter at ship_y from warnings, live shots
@@ -12,25 +17,38 @@ static func forbidden_intervals(encounter: Encounter, ship_y: float, avoid_cells
 	for stripe in encounter.stripes:
 		if not stripe.harmful:
 			continue
-		var half: float = stage.lane_width / 2.0 + stage.hit_radius + 2.5
+		var half: float = stripe.width / 2.0 + stage.hit_radius + SAFE_PAD
 		intervals.append(Vector2(stripe.center_x - half, stripe.center_x + half))
-	var reach: float = stage.hit_radius + stage.enemy_shot_radius + 6.0
 	for enemy in encounter.enemies:
+		if enemy.destroyed:
+			continue
 		if enemy.kind == &"sentry" and enemy.flashing:
 			var dirs: PackedVector2Array = enemy.lock_directions
 			if dirs.is_empty():
 				dirs = PackedVector2Array([enemy.lock_direction])
-			for dir: Vector2 in dirs:
-				if dir.y > 0.001:
-					var line_x: float = enemy.position.x + dir.x / dir.y * (ship_y - enemy.position.y)
-					intervals.append(Vector2(line_x - reach, line_x + reach))
+			var muzzles: PackedVector2Array = encounter.enemy_muzzles(enemy)
+			_add_warning_lines(muzzles, dirs, stage.hit_radius + stage.enemy_shot_radius + 6.0,
+				ship_y, stage.nose_offset, intervals)
+		elif enemy.kind == &"turret" and enemy.charging:
+			var dirs: PackedVector2Array = enemy.lock_directions
+			if dirs.is_empty():
+				dirs = PackedVector2Array([enemy.lock_direction])
+			var muzzles: PackedVector2Array = encounter.enemy_muzzles(enemy)
+			var shot_radius: float = stage.heavy_shell_radius \
+				if enemy.variant == &"siege_tower" else stage.enemy_shot_radius
+			_add_warning_lines(muzzles, dirs, stage.hit_radius + shot_radius + 6.0,
+				ship_y, stage.nose_offset, intervals)
 	for shot in encounter.enemy_shots:
 		if shot.passing:
 			continue
 		if shot.velocity.y > 0.001 and shot.position.y <= ship_y:
-			var radius: float = shot.radius + stage.hit_radius + 6.0
-			var line_x2: float = shot.position.x + shot.velocity.x * (ship_y - shot.position.y) / shot.velocity.y
-			intervals.append(Vector2(line_x2 - radius, line_x2 + radius))
+			var reach: float = shot.radius + stage.hit_radius + 6.0
+			var y_start: float = maxf(shot.position.y, ship_y - stage.nose_offset)
+			var x_a: float = shot.position.x + shot.velocity.x / shot.velocity.y * (y_start - shot.position.y)
+			var x_b: float = shot.position.x + shot.velocity.x / shot.velocity.y * (ship_y - shot.position.y)
+			var lo: float = minf(x_a, x_b) - reach
+			var hi: float = maxf(x_a, x_b) + reach
+			intervals.append(Vector2(lo, hi))
 	_body_intervals(encounter, ship_y, intervals, ignore_enemy_id)
 	if avoid_cells:
 		for cell in encounter.cells:
@@ -40,8 +58,28 @@ static func forbidden_intervals(encounter: Encounter, ship_y: float, avoid_cells
 	return intervals
 
 
-## Every living enemy body is solid. For falling enemies, forbid the x span
-## swept while their body crosses the fighter's hull capsule near ship_y.
+## Warning lines from each actual muzzle along its locked direction, covering
+## the fighter's whole solid capsule (nose to core) at its current height.
+static func _add_warning_lines(muzzles: PackedVector2Array, dirs: PackedVector2Array,
+		reach: float, ship_y: float, nose_offset: float, intervals: Array) -> void:
+	if muzzles.is_empty():
+		return
+	for i in dirs.size():
+		var dir: Vector2 = dirs[i]
+		if dir.y <= 0.001:
+			continue
+		var muzzle: Vector2 = muzzles[mini(i, muzzles.size() - 1)]
+		if muzzle.y > ship_y:
+			continue
+		var y_start: float = maxf(muzzle.y, ship_y - nose_offset)
+		var x_a: float = muzzle.x + dir.x / dir.y * (y_start - muzzle.y)
+		var x_b: float = muzzle.x + dir.x / dir.y * (ship_y - muzzle.y)
+		intervals.append(Vector2(minf(x_a, x_b) - reach, maxf(x_a, x_b) + reach))
+
+
+## Every living enemy body is solid. For falling, scrolling tower and drifting
+## enemies, forbid the x span swept while their body crosses the fighter's
+## hull capsule near ship_y.
 static func _body_intervals(encounter: Encounter, ship_y: float, intervals: Array,
 		ignore_enemy_id: int = -1) -> void:
 	var stage: LaunchRail = encounter.stage
@@ -86,8 +124,34 @@ static func _body_intervals(encounter: Encounter, ship_y: float, intervals: Arra
 				if enemy.position.y >= bottom_hit:
 					continue
 				intervals.append(Vector2(enemy.position.x - pad, enemy.position.x + pad))
+			&"rail_anchor":
+				_add_moving_body_interval(enemy.position,
+					Vector2(0.0, stage.rail_speed / 60.0), half, pad, top_hit, bottom_hit, intervals)
+			&"drift":
+				_add_moving_body_interval(enemy.position,
+					enemy.drift / 60.0, half, pad, top_hit, bottom_hit, intervals)
+			&"hover":
+				if enemy.position.y + half.y >= top_hit and enemy.position.y - half.y <= bottom_hit:
+					intervals.append(Vector2(enemy.position.x - pad, enemy.position.x + pad))
 			_:
 				pass
+
+
+static func _add_moving_body_interval(pos: Vector2, vel_per_tick: Vector2, half: Vector2,
+		pad: float, top_hit: float, bottom_hit: float, intervals: Array) -> void:
+	if vel_per_tick.y <= 0.0001:
+		if pos.y + half.y >= top_hit and pos.y - half.y <= bottom_hit:
+			intervals.append(Vector2(pos.x - pad, pos.x + pad))
+		return
+	if pos.y >= bottom_hit:
+		return
+	var t_start: float = maxf(0.0, (top_hit - pos.y) / vel_per_tick.y)
+	var t_end: float = (bottom_hit - pos.y) / vel_per_tick.y
+	if t_end < t_start:
+		return
+	var x0: float = pos.x + vel_per_tick.x * t_start
+	var x1: float = pos.x + vel_per_tick.x * t_end
+	intervals.append(Vector2(minf(x0, x1) - pad, maxf(x0, x1) + pad))
 
 
 static func _drop_x_at(enemy: Encounter.Enemy, stage: LaunchRail, m: float) -> float:
@@ -183,6 +247,24 @@ static func _skiff_aim_x(encounter: Encounter, enemy: Encounter.Enemy) -> float:
 	return enemy.position.x + encounter.stage.skiff_cross_speed * flight_ticks / 60.0
 
 
+static func _enemy_preview_next(enemy: Encounter.Enemy, stage: LaunchRail) -> Vector2:
+	var m: float = float(enemy.move_ticks + 1)
+	match enemy.motion:
+		&"drop":
+			var speed: float = stage.bulwark_speed if enemy.variant == &"bulwark" else stage.scout_drop_speed
+			return Vector2(_drop_x_at(enemy, stage, m), m * speed / 60.0)
+		&"cross_left", &"cross_right":
+			return Vector2(_cross_x_at(enemy, stage, m), m * stage.scout_descend_speed / 60.0)
+		&"skiff_down":
+			return Vector2(enemy.position.x, enemy.position.y + stage.skiff_down_speed / 60.0)
+		&"rail_anchor":
+			return enemy.position + Vector2(0.0, stage.rail_speed / 60.0)
+		&"drift":
+			return enemy.position + enemy.drift / 60.0
+		_:
+			return enemy.position
+
+
 ## X intervals the fighter must stay on one side of during this tick's move:
 ## an active harmful beam, shots already beside the hull, or a body touching
 ## its vertical band. Crossing one in a fast drag is a swept collision.
@@ -194,7 +276,7 @@ static func _current_barriers(encounter: Encounter, ship_y: float) -> Array:
 			continue
 		var age: int = encounter.ticks - stripe.start_tick
 		if age >= stage.stripe_warning_ticks and age < stage.stripe_warning_ticks + stage.stripe_strike_ticks:
-			var half: float = stage.lane_width / 2.0 + stage.hit_radius
+			var half: float = stripe.width / 2.0 + stage.hit_radius
 			barriers.append(Vector2(stripe.center_x - half, stripe.center_x + half))
 	var r: float = stage.hit_radius
 	var nose: float = stage.nose_offset
@@ -214,9 +296,13 @@ static func _current_barriers(encounter: Encounter, ship_y: float) -> Array:
 		if enemy.destroyed:
 			continue
 		var half_size: Vector2 = enemy.size * 0.5
-		if enemy.position.y + half_size.y >= low and enemy.position.y - half_size.y <= high:
-			var bx: float = enemy.position.x
-			barriers.append(Vector2(bx - half_size.x - r - 2.0, bx + half_size.x + r + 2.0))
+		var nxt: Vector2 = _enemy_preview_next(enemy, stage)
+		var min_y: float = minf(enemy.position.y, nxt.y)
+		var max_y: float = maxf(enemy.position.y, nxt.y)
+		if max_y + half_size.y >= low and min_y - half_size.y <= high:
+			var min_x: float = minf(enemy.position.x, nxt.x)
+			var max_x: float = maxf(enemy.position.x, nxt.x)
+			barriers.append(Vector2(min_x - half_size.x - r - 2.0, max_x + half_size.x + r + 2.0))
 	return barriers
 
 
@@ -258,31 +344,42 @@ static func boss_stage(ship_y: float, side: int) -> LaunchRail:
 	return stage
 
 
+## A beam-safe x that still lands one Sweeper barrel on the clamp:
+## left clamp x90 beam 48 wide, safe x46 fits right barrel x58 on [58,122];
+## right clamp x270, safe x314 fits left barrel x302 on [238,302].
+static func clamp_safe_x(stage: LaunchRail, side: int) -> float:
+	var edge: float = stage.clamp_positions[side].x
+	return edge - 44.0 if side == 0 else edge + 44.0
+
+
 ## Scripted boss pilot. Stays at ship_y, attacks the chosen clamp (0 left,
-## 1 right), steps off the local charge's lane, waits for the falling wall
-## pellets, crosses at their natural gap and lines up under the drive as
-## early as the wall allows. one_barrel=true keeps one Sweeper barrel on it.
+## 1 right), reads its visible local clamp warning, moves outside the
+## emitter beam corridor before the strike and returns after it, waits for
+## the falling wall pellets, crosses at their natural gap and lines up under
+## the drive as early as the wall allows. one_barrel=true flies a legitimate
+## one-barrel line that is already outside the clamp beam corridor.
 static func boss_drag(encounter: Encounter, side: int, one_barrel: bool, ship_y: float) -> Vector2:
 	var target: float = encounter.ship.x
 	var stage: LaunchRail = encounter.stage
 	var edge: float = stage.clamp_positions[side].x
 	if encounter.phase == Encounter.Phase.CLAMPS:
+		var safe_x: float = clamp_safe_x(stage, side)
 		if one_barrel:
-			var prefs: Array[float] = []
-			if side == 0:
-				prefs = [edge + 40.0, edge - 26.0]
-			else:
-				prefs = [edge - 40.0, edge + 26.0]
-			for pref in prefs:
-				if not _x_in_harmful_stripe(encounter, pref):
-					target = pref
-					break
+			target = safe_x
 		else:
 			target = edge
 			for stripe in encounter.stripes:
-				if stripe.harmful and absf(edge - stripe.center_x) < stage.lane_width / 2.0 + stage.hit_radius:
-					target = edge + 16.0 if stripe.center_x < edge else edge - 16.0
-					break
+				if not stripe.harmful or stripe.source != &"clamp" or stripe.owner_id != side:
+					continue
+				var half: float = stripe.width / 2.0 + stage.hit_radius
+				if absf(target - stripe.center_x) >= half:
+					continue
+				var next_tick: int = encounter.ticks + 1
+				var age_next: int = next_tick - stripe.start_tick
+				var leave_from: int = stage.stripe_warning_ticks - 1
+				var leave_until: int = stage.stripe_warning_ticks + stage.stripe_strike_ticks
+				if age_next >= leave_from and age_next < leave_until:
+					target = safe_x
 	elif encounter.phase == Encounter.Phase.DRIVE:
 		var drive_x: float = 222.0 if one_barrel else 180.0
 		var stay_at_gap := false
@@ -298,14 +395,6 @@ static func boss_drag(encounter: Encounter, side: int, one_barrel: bool, ship_y:
 	elif encounter.phase == Encounter.Phase.TILT:
 		target = 222.0 if one_barrel else 180.0
 	else:
-		# Before the boss exists keep quietly under the drive, away from lanes 180's centre.
 		target = 222.0 if one_barrel else 180.0
 	var step: float = target - encounter.ship.x
 	return Vector2(step, 0.0)
-
-
-static func _x_in_harmful_stripe(encounter: Encounter, x: float) -> bool:
-	for stripe in encounter.stripes:
-		if stripe.harmful and absf(x - stripe.center_x) < encounter.stage.lane_width / 2.0 + encounter.stage.hit_radius:
-			return true
-	return false

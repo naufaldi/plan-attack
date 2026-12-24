@@ -1,6 +1,6 @@
 # Break Orbit: product requirements
 
-What the first playable must do for the person holding the phone. The [technical requirements](trd.md) say how it works, and the [implementation plan](implementation-plan.md) gives the build order. The playable prototype covers steps 1 through 6. The five-player test is still pending.
+What the first playable must do for the person holding the phone. The [technical requirements](trd.md) say how it works, and the [implementation plan](implementation-plan.md) gives the build order. The playable prototype covers steps 1 through 6, the step 6b variety pass and the step 6c Orbit Arsenal pass. The five-player test is still pending.
 
 ## The agreement
 
@@ -26,9 +26,9 @@ A new player picks up an Android phone, chooses one of two fighters and one of i
 | --- | --- |
 | Launch Rail's four sectors, waves W1 to W9, Deadbolt | Playing stage 2 or 3. Scrap Belt is shown, never launched |
 | Two fighters, each with two selectable gun modes | More fighters, different speed or hull, mid-flight weapon changes |
-| Four enemy subtypes and an escort skiff | Rank or difficulty scaling of spawns or attacks |
+| Four enemy subtypes, an escort skiff, anchored rail towers and drifting shootable asteroids | Rank or difficulty scaling of spawns or attacks |
 | Gun ranks 1 to 3 from two optional cells | Shop, XP, permanent upgrades |
-| Orbital map, briefing, optional Field Log, clear epilogue, pause, loss, retry, replay | Score, best times, medals, daily missions |
+| Orbital map, briefing, optional Field Log with an illustrated 15-tile selectable Threats roster, clear epilogue, pause, loss, retry, replay | Score, best times, medals, daily missions |
 | Scrap Belt reveal and log teaser that last until the app closes | Saved unlocks |
 | Final pixel art, sector backdrops, effects, sound, two music tracks | Radio chatter, voice, cutscenes, mid-flight story text |
 | Android phones, offline | iPhone build, tablets, store release |
@@ -43,7 +43,7 @@ The fleet has two small craft and one working gun core. Iri chooses which craft 
 - ***Latch*** is an escort, built to stop one attacker near a transport. Its gun has two modes. **Spear** fires one heavy shot. **Slug** fires a slower, harder-hitting round that breaks a scout in one hit.
 - **The *Rail Sweeper*** is a maintenance craft that used to clear debris off the twin rails. **Twin** fires two light shots, one for each rail. **Rapid** fires a fast alternating stream from one side to the other. The network shoots at its own maintenance craft too, because the rule makes no exceptions.
 
-The defense network fields one family of machines with four base roles. Spotters weave across lanes, armored salvage barges act as moving shields, twin-arc pickets fire a narrow pair of shots, and rail carriages slide between discharges. Skiffs belong to the network. They carry charge to the rail guns, so a cell is stolen power.
+The defense network fields one family of machines with four base roles. Spotters weave across lanes, armored salvage barges act as moving shields, twin-arc pickets fire a narrow pair of shots, and rail carriages slide between discharges. Skiffs belong to the network. They carry charge to the rail guns, so a cell is stolen power. Anchored hardpoints answer Directive 4's defense grid: swivelling Rail Turrets and Siege Towers bolt to the rail pylons, and the same rail discharges shake Scrap Belt debris loose, so Small and Large Asteroids drift into the lane, crack under fire and split.
 
 - **R22.** The picture tells the story through these six moments, and a muted player can follow it.
 
@@ -53,7 +53,7 @@ The defense network fields one family of machines with four base roles. Spotters
 | Launch | The chosen fighter drops away from the lit windows. The other stays docked and dark | People are waiting on you |
 | W1 to W8 | The dockyard gives way to relay coils, a lockdown gate and Deadbolt's clamp head. Parked transports pass by, their windows dimmer the farther you go | The air is running out, and the rail climbs toward the blockade |
 | W9 | Lit rail coils stop where two clamps close | This is what blocks the way |
-| Clamp breaks | Deadbolt tilts, the drive shows and both lane guns go dark | You have an opening |
+| Clamp breaks | Deadbolt tilts, the drive shows and both clamp guns go dark | You have an opening |
 | Clear | The other clamp springs loose, coils light from the bottom up and the lead transport overtakes the fighter, carrying the craft left behind | They got out |
 
 - **R23.** The briefing on the orbital map is **OPEN THE RAIL. THE FLEET IS RUNNING OUT OF AIR.** It doesn't mention cells, because noticing the upgrade is part of the test. Extra story lives only in the optional Field Log on the map and the two-line dispatch on Stage 1 Clear. Flight has no story text. The air shortage never becomes a timer.
@@ -107,7 +107,7 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 - **R40.** The first clear reveals **SCRAP BELT** on the clear screen and the map, marked **NOT AVAILABLE YET**. It has no Launch button. The same reveal unlocks the Scrap Belt teaser entry in the Field Log. The reveal and teaser last until the app closes.
 - **R47.** Launch Rail runs through four named sectors in order: **Berth Yard** (0:00), **Capacitor Spine** (0:20), **Lockdown Gate** (1:05) and **Clamp Head** (1:50). The map and Field Log show the four names and arrival times. The map shows first contact at 1:50 and the fight at 2:00. During flight the scenery changes at those same four times to match. Later sectors darken toward Deadbolt's clamp head. All four backdrops stay darker and lower in contrast than threats, shots and cells.
 - **R48.** During launch, flight and victory the HUD adds a slim Rail Progress Strip inside the status band. It shows four sector segments and a Deadbolt lock pip, fills from 0:00 to 1:50 and lights the lock pip at 2:00. It has no digits or countdown. It never covers Deadbolt's clamps or drive, stays inside the safe area, and keeps at least 4.5:1 contrast.
-- **R51.** The **Field Log** button or any sector pin opens an optional Field Log over the map with three tabs: **Route** (four sectors with arrival times), **Craft** (Iri Vale, the gun core, both craft and their modes) and **Threats** (enemy dossiers with sprites). A sector pin opens Route with that sector selected. **Close** or Android Back closes the log back to the map. While the log is open, taps on the map behind it, including Launch and Back, do nothing. Buttons are at least 48 dp and text contrast is at least 4.5:1. The log never opens during flight and holds no state on disk.
+- **R51.** The **Field Log** button or any sector pin opens an optional Field Log over the map with three tabs: **Route** (four sectors with arrival times), **Craft** (Iri Vale, the gun core, both craft and their modes) and **Threats** (an illustrated, selectable enemy roster). A sector pin opens Route with that sector selected. The Threats tab shows all 15 selectable sprites at once in a 5×3 grid, in this order: Scout, Weaver, Bulwark, Supply Skiff, Escort Skiff, Sentry, Twin Arc, Battery, Carriage, Rail Turret, Siege Tower, Small Asteroid, Large Asteroid, Clamp, Drive. Each touch selects one tile and fills one labeled detail panel with live HP, attack or contact damage, attack pattern, counter advice and a short in-world detail, read from the same tuning data as the fight. Selection is kept while switching tabs within one open log and resets on Close, Back or screen change. There is no PREV/NEXT paging and no persistence. Every tile meets 48 dp at 360×640 and 360×800, including 1.25 display scale and cutouts. **Close** or Android Back closes the log back to the map. While the log is open, taps on the map behind it, including Launch and Back, do nothing. Buttons are at least 48 dp and text contrast is at least 4.5:1. The log never opens during flight and holds no state on disk.
 - **R52.** Stage 1 Clear shows a two-line epilogue dispatch beside the Scrap Belt reveal. After the first clear, the Field Log's Route tab adds the locked Scrap Belt teaser until the app closes. Neither line interrupts flight.
 
 ### Flight and damage
@@ -118,7 +118,7 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 - **R2.** The gun fires by itself. Lifting the finger leaves the fighter in place and firing.
 - **R3.** The fighter stays inside the flight area and above the thumb. Dragging past an edge and back responds at once.
 - **R4.** The fighter has three hull points. A hit on the bright center, inner armor or nose counts. The outer wing tips and exhaust are safe to graze. A hit costs one point, gives one second of visible immunity and never lowers gun rank.
-- **R5.** Shots, active lane beams, boss wall pellets and colliding enemy bodies hurt. Every hit costs the same one hull point, whichever enemy it came from. Ramming leaves the enemy intact. A continuous collision costs at most one point. Check the whole path of a drag so a quick swipe still registers a hit.
+- **R5.** Shots, active beams, boss wall pellets, colliding enemy bodies and asteroids hurt. Standard hits cost one hull point, whichever enemy they came from. The Siege Tower's heavy siege shell costs **2 hull points**, clamped at zero, and grants the same one-second (60-tick) immunity; a tick with several hits applies only the single highest damage (at most 2), never their sum. Ramming leaves the enemy intact. A continuous collision costs at most one point. Check the whole path of a drag so a quick swipe still registers a hit.
 
 ### Gun and cells
 
@@ -141,18 +141,27 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 | Enemy | Why it's here | Job in the fight | Attack | How to answer it |
 | --- | --- | --- | --- | --- |
 | Scout | A spotter drone that flies ahead of the guns | Gets in the way. It soaks up shots meant for the gun behind it | None | Shoot it, or shoot from another angle |
-| Sentry | A picket that fires at the last place it measured | Punishes staying still | Flash and lock, then one aimed shot | Destroy it before the flash, or move after it |
-| Battery | A rail discharger, controlled by Deadbolt | Closes a lane | A local one-second charge, then a solid beam down one lane | Leave the lane during the charge, then return and destroy it |
+| Sentry | A picket that fires at the last place it measured | Punishes staying still | Flash from its muzzle(s) and lock, then one aimed shot (two from a twin-arc) | Destroy it before the flash, or move after it |
+| Battery | A rail discharger, controlled by Deadbolt | Threatens the column under it | A local one-second charge at its own muzzle, then a solid 40-unit beam straight down from that muzzle | Step outside the beam, then return and destroy it |
+| Carriage Battery | A battery on rails | Moves the beam threat between discharges | Glides between positions, freezes on its warning tick, charges and fires from its locked muzzle | Leave the locked column, then break it |
+| Rail Turret | An anchored pylon gun | Adds a swivelling 3-shot fan | Locks a 5-degree-snapped aim within 60 degrees of straight down, charges 0.7 s, fires three shots from its rotated barrels | Read the locked ports, step out of the fan, destroy it to cancel the charge |
+| Siege Tower | An anchored heavy gun | Demands a bigger dodge; its shell costs 2 hull | Locks aim within 25 degrees, charges 1.3 s, fires one Heavy Siege Shell from its bore | Leave its line early; never trade a heavy shell for a cell |
+| Small Asteroid | Scrap Belt debris shaken loose by rail discharges | Drifting solid obstacle and optional target | None; drifts on a steady vector, 1 hull on contact | Shoot it or steer clear |
+| Large Asteroid | Larger drifting debris | Splits when broken; solid body | None; drifts, cracks at half health, then becomes two Small Asteroids | Break it early from a safe column or leave it alone |
 | Skiff | Carries charge to the batteries | Offers a cell | None | Chase it or let it go |
-| Deadbolt | The siege ship clamping the rail | Tests both lessons: leave the lane, then find the gap | Clamp lane beams, then walls of shots | Break either clamp, then hit the open drive |
+| Deadbolt | The siege ship clamping the rail | Tests both lessons: leave the emitter, then find the gap | Local clamp beams from each clamp muzzle, then walls of shots with a natural gap | Break either clamp, then hit the open drive |
 
-- **R42.** Pressure has a ceiling. At most two armed enemies are on screen at once, and only one of them warns at a time. Destroying an armed enemy cancels any attack it hasn't fired yet.
-- **R49.** Four subtypes and one escort variant join the same four base roles. Base counts and wave spawn times stay the same, and no subtype changes with rank or mode.
+- **R42.** Pressure has a ceiling. At most two armed enemies are on screen at once, and only one of them warns at a time. Destroying an armed enemy cancels any attack it hasn't fired yet. Asteroids never attack and never count as armed. At most six scheduled enemies are on screen at once; a Large Asteroid's two Small fragments replace its body and never push the active count past eight.
+- **R49.** The original four subtypes and escort are joined by anchored rail towers and drifting shootable asteroids. All keep their rules in every fighter, gun mode and rank.
   - **Weave Scout:** a scout that weaves side to side as it descends. It never shoots and has 3 health.
   - **Bulwark:** a slow, heavy scout-role blocker with 6 health. Ramming its hull hurts the fighter on contact like every enemy body. It soaks shots aimed through its lane.
-  - **Twin-Arc Sentry:** a sentry that locks two shots in a symmetric narrow V, 14 degrees either side of its aim line, clamped so both shots head safely down. Both barrels glow during the flash. Destroying it during the flash fires neither shot.
-  - **Carriage Battery:** a battery that glides along the rail to a new position between its strikes. It freezes the moment its warning starts. Destroying it during the warning cancels its lane beam.
+  - **Twin-Arc Sentry:** a sentry that locks two shots in a symmetric narrow V, 14 degrees either side of its aim line, from two visible muzzles, clamped so both shots head safely down. Both barrels glow during the flash. Destroying it during the flash fires neither shot.
+  - **Carriage Battery:** a battery that glides along the rail to a new position between its strikes. It freezes the moment its warning starts, and its charge and beam originate at its own locked muzzle. Destroying it during the warning cancels its beam.
   - **Escort Skiff:** the second skiff pauses briefly mid-rail before continuing down. It still drops its cell and is gone before W8 starts.
+  - **Rail Turret:** 12 health, 38×38, bolted to a rail pylon and scrolling with the rail at 40 units/s. Its three barrels swivel in 5-degree steps within 60 degrees either side of straight down. On its warning it locks that base angle, glows at its three actual rotating muzzle points for 0.7 s, then fires three 1-damage shots (outer barrels 20 degrees either side of the base) at 210 units/s from those points. Its body hurts once per continuous ram. Destroying it during the charge cancels every shot.
+  - **Siege Tower:** 22 health, 48×48, anchored like the Rail Turret and scrolling at 40 units/s. Its single bore aims within 25 degrees of straight down, locks on its warning, charges locally for 1.3 s, then fires one **Heavy Siege Shell** (radius 9, 180 units/s, **2 damage**) from its rotated muzzle. Its body hurts once per continuous ram. Destroying it cancels the charge. A heavy shell leaves 3 hull at 1 hull with 60 ticks of immunity and breaks 2 hull or less; the loss frame names the heavy shell as the cause.
+  - **Small Asteroid:** 3 health, 24×24, drifts on a steady vector, never shoots and never counts as armed. Its body costs 1 hull once per continuous ram. It tumbles through drawn frames (no runtime rotation).
+  - **Large Asteroid:** 10 health, 48×44, drifts and shows cracked art at half health or less. On destruction it splits into two Small Asteroids at its sides with diverging downward drift, each placed inside x 20 to 340 with no inherited sweep. It never shoots and never counts as armed. Asteroids are cleared at 1:50 before any fragment can appear.
 
 ### Waves
 
@@ -163,20 +172,20 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 | W1 Crossing | 0:00 | Chase the crossing scouts, or turn on the sentry before it fires |
 | W2 Bait | 0:09 | Draw the sentry's shot to one side, then swing back for the scouts |
 | W3 First skiff | 0:20 | Destroy the skiff and catch the cell in a quiet stretch |
-| W4 Flanks | 0:30 | See the side shots catch scouts while a twin-arc sentry holds the middle, then meet weaving scouts |
-| W5 Battery | 0:52 | Leave the charging battery's lane, then break the bulwark screen or shoot around it |
-| W6 Two batteries | 1:05 | Pick a target while the sides take turns and the right carriage battery slides between shots |
-| W7 Covered skiff | 1:20 | Bait the twin-arc sentry away from the paused skiff drop, or let the cell go |
-| W8 Everything | 1:38 | Choose which threat to silence first among the carriage, twin-arc, bulwark and weavers |
+| W4 Flanks | 0:30 | See the side shots catch scouts while a twin-arc sentry holds the middle and a right-flank Rail Turret fans three shots, then meet weaving scouts and drifting asteroids that can crack and split |
+| W5 Battery | 0:52 | Leave the fixed right-side battery's local muzzle beam, then break the bulwark screen or shoot around it while a Small Asteroid drifts |
+| W6 Turret and carriage | 1:05 | Pick a target while the left Rail Turret's fans alternate with the right carriage battery's locked muzzle beams and a Large Asteroid drifts through |
+| W7 Covered skiff | 1:20 | Bait the twin-arc sentry away from the paused skiff drop, handle the bulwark, drifting Small Asteroids and final scout, or let the cell go |
+| W8 Siege gate | 1:38 | Choose which threat to silence first among the Siege Tower's 2-hull shells, the twin-arc, the bulwark, weavers and a Large Asteroid |
 | W9 Calm | 1:50 | Breathe, see the clamps close and preview the local clamp charge safely |
 
-- **R11.** Every attack warns first. A sentry locks its aim as its gun lights up. A twin-arc sentry lights both guns. Batteries and clamps charge locally on their own emitters for one second before firing a solid beam down one lane, and the drive charges locally on its housing. Keep every warning on the enemy itself, with no projected paths, lane fills, outlines, hatching, safe-lane bands or gap markers.
-- **R12.** No attack starts offscreen, two lane attacks never overlap in time, and every warned attack has a reachable escape at rank 1 in every mode.
+- **R11.** Every attack warns first at its own emitter. A sentry locks its aim as its muzzle light grows; a twin-arc sentry lights both of its muzzles. Batteries, clamps, the drive and anchored towers charge locally on their own emitters, ports or housing. A tower locks its snapped base angle during its charge and keeps that aim while it keeps scrolling and fires. Every warning, shot and active beam starts from the exact visible emitter muzzle (battery beam 40 units wide, clamp beam 48 units wide), and every active beam hits exactly where it is drawn. Keep every warning on the enemy itself, with no projected paths, lanes, lane fills, outlines, hatching, arrows, connectors, safe-lane bands or gap markers.
+- **R12.** No attack originates offscreen or under the HUD. Charged attacks never overlap in time: only one warning runs at once and the next starts at least 0.25 s after it (or its strike) ends. Every warned attack has a reachable escape at rank 1 in every mode.
 - **R43.** W1 mixes at least two crossing scouts with one sentry. Its only attack is that sentry's one warned shot.
 
 ### Deadbolt
 
-- **R13. Phase 1.** Left and right clamps take turns: one second of local charge, one solid beam strike down one lane, two seconds of rest. Either clamp can be damaged. Breaking one stops both lane guns, tilts the hull and exposes the drive. Both fighters can keep hitting a clamp while stepping out of its beam lane.
+- **R13. Phase 1.** Left and right clamps take turns: one second of local charge at the clamp muzzle, then one 15-tick solid beam strike straight down from that clamp's own muzzle — left at `(90, 140)`, right at `(270, 140)`, each 48 units wide — then two seconds of rest. Either clamp can be damaged. Breaking one stops both clamp beams, tilts the hull and exposes the drive. A player steps outside the striking clamp's beam corridor during the charge-strike window and returns to keep firing. Both fighters can keep hitting a clamp from safe positions.
 - **R14. Phase 2.** The drive charges locally on its housing, then sends a wall of slow red shots with one natural gap. Players see the opening between the pellets without a marker. The gap moves between walls, never during one. After each wall leaves, the drive opens for two seconds. Only an open drive takes damage, and a closed one never shows a damage flash.
 - **R15.** The boss has no time limit. Each phase should last about 30 seconds at rank 1 (tentative).
 
@@ -194,14 +203,14 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 - **R24. Style.** Original pixel art seen from above, with depth made from layers. No 3D.
 - **R25. Banking.** Both fighters lean into sideways movement with drawn frames. The hit area doesn't change.
 - **R26. Parallax.** Stars, distant structures and the rail scroll at different speeds.
-- **R27. Shadow.** Flying ships cast an offset shadow on the rail, which puts them above it.
+- **R27. Shadow.** Flying ships cast an offset shadow on the rail, which puts them above it. Anchored rail towers sit on the rail and cast a tight grounded contact shadow instead, with no airborne offset.
 - **R28. Explosions.** Small for scouts, larger for batteries, layered for Deadbolt. They always draw under enemy shots.
 - **R29. Reading order.** Threats first, then the fighter, cells and scenery. Enemy shots are solid with a dark outline, cells are hollow, local charge cues and active beams are high-contrast, friendly shots are thin. All of it must work in grayscale.
 - **R30. Restraint.** No full-screen flashes and no camera shake while the player is dodging. Nothing large flashes more than three times a second.
 
 ## Sound
 
-- **R31.** Shot sounds follow the gun mode and rank. Spear and Twin keep the rank cues and Slug and Rapid have their own per rank. Add hit, enemy break, sentry lock, lane charge warning, cell, hull hit, clamp break, drive open, sector chime, clear, loss and button.
+- **R31.** Shot sounds follow the gun mode and rank. Spear and Twin keep the rank cues and Slug and Rapid have their own per rank. Add hit, enemy break, sentry lock, lane/bore charge warning, heavy shell discharge, rock shatter, cell, hull hit, clamp break, drive open, sector chime, clear, loss and button.
 - **R32.** One stage track and one boss track. The fighter screen and map have no music.
 - **R33.** Warnings stay audible over continuous fire on a phone speaker. The stage stays fully playable muted.
 
@@ -218,9 +227,9 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 | A1 | One thumb flies the stage on a real phone. Regripping at both edges never moves the fighter | R1 to R5 |
 | A2 | Collecting no cell, only the second, or both gives rank 1, 2 or 3 in either fighter and mode, and the player can see and hear each change | R6 to R9, R50 |
 | A3 | All nine waves play in order. Each warning can be escaped at rank 1 in every fighter and mode, including the new subtypes | R10 to R12, R42, R49 |
-| A4 | Deadbolt can be beaten from either side, at rank 1 and at rank 3, in either fighter and either mode | R13 to R15, R50 |
+| A4 | Deadbolt can be beaten from either side, at rank 1 and at rank 3, in either fighter and either mode, with clamp beams firing from their own muzzles | R13 to R15, R50 |
 | A5 | Loss, retry, clear and replay work in one sitting. Only the fighter choice, gun modes and the reveal carry over | R16 to R19 |
-| A6 | A call, lock or Back during a lane charge warning resumes with the same time left | R20, R21 |
+| A6 | A call, lock or Back during a beam or tower charge warning resumes with the same time left | R20, R21 |
 | A7 | In grayscale and muted, someone new can point out every threat and say who escaped | R22 to R30 |
 | A8 | The stage meets the [frame-rate target](trd.md#performance) on the weakest supported phone | T12 |
 | A9 | Ranks, warnings and endings can be heard on a phone speaker, and a full clear works muted | R31 to R33 |
@@ -233,10 +242,14 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 | A16 | With the briefing text covered, the map shows the convoy, the broken rail and Deadbolt across it, in grayscale | R45 |
 | A17 | The map shows four named sectors and the `~2:00` approach, and the flight backdrop changes at 0:00, 0:20, 1:05 and 1:50. Choosing a sector pin opens the log there | R47, R51 |
 | A18 | The HUD shows the four-segment progress strip through every sector and lights the lock pip at 2:00 without covering Deadbolt, at both screen sizes | R48, T20 |
-| A19 | All four subtypes and the escort skiff play as described inside the T16 ceiling. A rank 1 pilot that dodges enemy bodies and reacts after warnings reaches 2:00 unharmed in every fighter and mode | R49, T16, T21 |
+| A19 | All subtypes, the escort skiff, anchored towers and drifting asteroids play as described inside the T16 ceiling. A rank 1 pilot that reacts only to visible warnings and hazards reaches 2:00 unharmed in every fighter and mode | R49, T16, T21 |
 | A20 | Every fighter and mode deals 10 damage a second at rank 1 and 20 at rank 3, displays its live preview, keeps its mode through Retry and Replay, and wins the boss at rank 1 and 3 from either side | R37, R39, R50, T22 |
 | A21 | The Field Log opens from Log or a sector pin, switches tabs, blocks map actions behind it, and closes with Close or Back. It works muted and stays memory-only | R51, T23 |
 | A22 | Stage 1 Clear shows the epilogue and Scrap Belt card, the post-clear log unlocks the Scrap Belt teaser, and a fresh start resets it. All rule tests pass with no network or storage | R40, R52, T24 |
+| A23 | Every beam, sentry shot, tower shot and tower charge warns, spawns, draws and hits from its exact visible emitter muzzle with its fitted width: a battery at x300 strikes x300 (40-wide), clamps strike from (90, 140) and (270, 140) (48-wide), twin shots leave their two muzzles, and tower shots leave their rotated pixel muzzles. No projected guides, lanes, arrows or gap markers are drawn | R11, R13, T7, T9, T19, T21 |
+| A24 | Rail Turret (12 HP, 3-shot fan) and Siege Tower (22 HP, heavy shell) scroll with the rail at 40 units/s, snap and lock aim while charging, keep firing from their current rotated muzzles, cancel attacks when destroyed, and stay inside the T16 armed/warning ceiling. Small and Large Asteroids drift, crack and split with clean edges, never shoot and never count as armed | R41, R42, R49, T16, T21 |
+| A25 | A Siege Tower's Heavy Siege Shell (radius 9, 180 units/s, 2 damage after 1.3 s local charge) leaves a 3-hull ship at 1 hull with 60 ticks of immunity, breaks 2 or 1 hull with a frozen frame naming the heavy shell as cause, caps same-tick multi-hits at the single highest damage of 2, and is clearly larger and higher contrast than a standard pellet in grayscale | R5, R11, R49, T7, T9, T13 |
+| A26 | Field Log > Threats shows all 15 tiles at once in a 5×3 grid in the specified order, with one selected detail showing live HP, damage, pattern, counter and a short detail from the tuning data. Tiles meet 48 dp at 360×640 and 360×800 including 1.25 scale and cutouts, map inputs stay blocked behind the log, selection survives tab switches within an open log and resets on Close, Back or screen change | R51, T23 |
 
 A15 and A16 are checked in the running game and its captures. They say the opening and map are built as described, not that people understand or enjoy them. Whether players come back is judged only by A11, with five new players.
 
@@ -244,11 +257,13 @@ Five players is enough to find problems. It doesn't prove the game suits a wider
 
 ## Decisions
 
-Naufaldi accepted the first five with the first version of this page. He approved the two about fighters and the full loop on December 23, 2026, and asked for the last one the same day. He also requested more variety, story and a demonstration of the time to Deadbolt. R47 to R52 describe the Stage 1 design for that request. In response to his feedback on missed Slugs and sentry clutter, R50 gives Slug limited aim correction and R11 keeps shot warnings on the guns. Later play feedback on the same day supersedes the harmless-body and tiny-center rules and the remaining projected guides: enemy bodies and active beams damage the solid hull, and every enemy warning stays local to its own emitter (R4, R5, R11, R13, R14, R29, R46, R49).
+Naufaldi accepted the first five with the first version of this page. He approved the two about fighters and the full loop on December 23, 2026, and asked for the last one the same day. He also requested more variety, story and a demonstration of the time to Deadbolt. R47 to R52 describe the Stage 1 design for that request. In response to his feedback on missed Slugs and sentry clutter, R50 gives Slug limited aim correction and R11 keeps shot warnings on the guns. Later play feedback on the same day supersedes the harmless-body and tiny-center rules and the remaining projected guides: enemy bodies and active beams damage the solid hull, and every enemy warning stays local to its own emitter (R4, R5, R11, R13, R14, R29, R46, R49). On December 24, 2026, after a screenshot showed a battery at x300 striking x180 and a request for richer enemy patterns and asteroids, he approved emitter-true attacks, anchored rail towers, a 2-hull heavy threat, drifting shootable asteroids and the illustrated 15-tile selectable Threats roster (R5, R11, R13, R41, R42, R49, R51, A23 to A26).
 
 - **Stage 1 stays the whole game.** The variety pass adds sectors, subtypes, gun modes, the progress strip, the Field Log and the clear epilogue. Scrap Belt stays reveal-only.
 - **No score.** The first question is whether the fight is fun. To add it later, count destroyed targets at the end of a run.
-- **Enemy bodies and active beams are solid.** Enemy ships, shots and active lane beams hurt the fighter's solid central hull. Ramming costs one hull point per continuous contact and leaves the enemy intact; warnings stay local to emitters with no projected lanes, paths or gap markers.
+- **Enemy bodies and active beams are solid.** Enemy ships, shots and active beams hurt the fighter's solid central hull. Ramming costs one hull point per continuous contact and leaves the enemy intact; warnings stay local to emitters with no projected lanes, paths or gap markers.
+- **Attacks come from their own muzzles.** Each charge light, shot, flash, beam and collision uses one unambiguous emitter origin and fitted beam width. The battery on the right fires from its own x, each clamp from its own jaw, twin-arc from two barrels, and towers from their rotated barrel points. No projected guides.
+- **Enemy roster is richer, not just ships.** Anchored Rail Turrets and Siege Towers add swivelling patterns and a 2-hull heavy shell; Small and Large Asteroids add drifting, cracking and splitting hazards. Fairness holds on 3 hull and multi-hit ticks never stack.
 - **Android first.** An iPhone build needs a Mac and is separate work.
 - **No settings or saved data.** Phone volume controls sound. The Scrap Belt reveal follows the same rule.
 - **No radio lines.** Text would weaken the muted-story test.
