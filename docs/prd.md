@@ -141,6 +141,11 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 | Aim for a new player | 1 to 2 tries | 2 to 4 tries | 5 to 10 tries |
 
   Skiffs and asteroids keep their health on every difficulty. The number of tries is an aim for playtests.
+- **R56.** The game moves smoothly from one thing to the next, and the player never waits for it.
+  - A dodge leans the fighter into the turn on the first tick, burns harder on the side that pushes, and leaves a short exhaust trail. Climbing lengthens the flames and falling back shortens them. The fighter itself still moves exactly as the finger does (R1).
+  - **<** and **>** carry one craft out of the bay and the next one in, the way the player tapped. Tapping again or turning back mid-way changes course without a jump.
+  - Pages, bars, launch, Deadbolt, losses and endings move into place. Buttons and map tags appear where they will stay, and work on the first touch while the rest moves.
+  - Motion never hides or fakes a threat. An enemy that has left looks powered down, warnings stay where the attack will start, and nothing flashes or shakes the whole screen.
 
 ### Flight and damage
 
@@ -289,6 +294,7 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 | A29 | Latch, Rail Sweeper and Viper start with 5, 4 and 3 hull points. A quick swipe moves them at no more than 85%, 100% and 120% of the same top speed in every direction. Slower drags follow the finger exactly | R4, R53, T8, T25 |
 | A30 | A Slug hurts at most two different light targets and never passes a bulwark, a tower or Deadbolt. Burst fires four shots and pauses. Spread fires three angled shots at once | R50, T22 |
 | A31 | A pilot limited to 360 units/s with a 0.2 s delay on warnings clears the stage at rank 1 in all 18 combinations of fighter, gun mode and difficulty. Every difficulty stays inside the T16 limits, and Hard puts more pressure on that pilot than Normal, and Normal more than Easy | R42, R55, T16, T25 |
+| A32 | Every craft leans on the first tick of a dodge, reverses through neighboring frames and settles level, with the drawn craft always on its hull. Switching craft follows the tapped side, can be reversed at any tick and ends on the right one after 20 fast taps. Controls hold still and work mid-change, a pause freezes all flight motion, and a new run starts clean. A recorded run plays out the same as before the motion was added | R1, R56, T26 |
 
 A15 and A16 are checked in the running game and its captures. They say the opening and map are built as described, not that people understand or enjoy them. Whether players come back is judged only by A11, with five new players.
 
@@ -301,6 +307,8 @@ Naufaldi accepted the first five with the first version of this page. He approve
 Later on December 24, Naufaldi found that enemies died too fast and their attacks were too easy to dodge, and chose the Arcade pass. Armed enemies and bulwarks after 0:34 have more health, the twin-arc pinches before it spreads, the Rail Turret sweeps, and W4 to W8 have more locks. The opening to 0:34 is unchanged. The aim is a stage that takes most players two to four tries. That is a goal for the step 7 playtest, not something a test here can prove (R10, R12, R41, R49, A23, A24, A27).
 
 The same day he approved a third fighter, different hulls and speeds, a new hangar and three difficulties (R53 to R55, A28 to A31). Normal keeps the Arcade pass exactly as it was.
+
+On December 25 he asked for smooth motion everywhere, naming dodging and changing fighter (R56, A32). It changes only what is drawn. Rules, timings and controls are the same.
 
 - **Stage 1 stays the whole game.** The variety pass adds sectors, subtypes, gun modes, the progress strip, the Field Log and the clear epilogue. Scrap Belt stays reveal-only.
 - **No score.** The first question is whether the fight is fun. To add it later, count destroyed targets at the end of a run.

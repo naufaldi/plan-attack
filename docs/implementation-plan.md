@@ -1,6 +1,6 @@
 # Break Orbit: implementation plan
 
-Eleven steps from an empty project to a finished Stage 1. Build what the [product requirements](prd.md) ask for, the way the [technical requirements](trd.md) describe. Those two are [the agreement](prd.md#the-agreement). This page only sets order and proof. The [build guide](development-guide.md) has the hands-on advice for each part. The prototype in `game/` covers steps 1 through 6 and the step 6b, 6c, 6d and 6e expansions. The step 7 playtest still decides whether to proceed to final sound production beyond the prototype cues.
+Eleven steps from an empty project to a finished Stage 1. Build what the [product requirements](prd.md) ask for, the way the [technical requirements](trd.md) describe. Those two are [the agreement](prd.md#the-agreement). This page only sets order and proof. The [build guide](development-guide.md) has the hands-on advice for each part. The prototype in `game/` covers steps 1 through 6 and the step 6b, 6c, 6d, 6e and 6f expansions. The step 7 playtest still decides whether to proceed to final sound production beyond the prototype cues.
 
 Steps 1 to 6 use plain shapes. Step 4 starts with the first thirty seconds, so they can be tried before the later waves and the boss exist. Step 7 decides whether the whole fight is fun. Only then does anyone draw final art.
 
@@ -212,6 +212,21 @@ The two to four tries goal is for step 7. If a value has to move, change one at 
 - All 18 combinations of craft, gun and difficulty reach 2:00 at rank 1 with the bounded pilot and beat Deadbolt through either clamp.
 - Hits taken without dodging, and the movement needed to dodge, both rise from Easy to Normal to Hard.
 - Captures at 360×640 and 360×800 cover the hangar, map, Field Log, HUD, launch, flight, victory and loss.
+
+### 6f. Motion
+
+**Result:** dodging, changing fighter and every page, launch, boss and ending move smoothly, and the rules don't notice. Covers R56 and A32, with T26. **Needs:** 6e.
+
+**Build:**
+- `motion.gd` holds the curves, spring, glider and flight lean. `ArenaView`, `HUD` and `MenuView` step them from `Main.advance_tick()`.
+- The hangar becomes a turntable that follows the tapped side. Selection marks, bars and pages glide.
+- Flames, exhaust and lean answer all directions. Leaving enemies power down and clear the view. Deadbolt arrives, its rack slides in and its shutters slam.
+
+**Check:**
+- A tick-by-tick record of ship, hull, rank, phase, outcome and shots is identical before and after on all three difficulties.
+- `--only=test_motion_` covers lean, engines, switching, reversing, touch areas, pause, reset, launch, leaving enemies and Deadbolt's arrival.
+- Strips of consecutive moments at 360×640 and 360×800, plus two recorded clips, are looked at by eye. Settled screens match the ones from 6e except where the motion pass lists a change.
+- Frame times on a phone are still part of T12.
 
 ### 7. Decide whether it is fun
 

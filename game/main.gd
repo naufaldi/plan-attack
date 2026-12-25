@@ -96,6 +96,11 @@ func _chosen_fighter() -> Fighter:
 	return FIGHTERS[fighter_index]
 
 
+## The gun a craft in the hangar was last given.
+func gun_of(index: int) -> int:
+	return _fighter_modes[index]
+
+
 ## Tuning the Field Log quotes for the selected difficulty. Read-only.
 func briefing() -> LaunchRail:
 	if _briefings.is_empty():
@@ -120,7 +125,7 @@ func _enter_fighter() -> void:
 	screen = Screen.FIGHTER
 	encounter = null
 	arena.encounter = null
-	arena.reset_effects()
+	arena.enter_screen()
 	_reset_log()
 	paused = false
 	state_ticks = 0
@@ -132,7 +137,7 @@ func _enter_map() -> void:
 	screen = Screen.MAP
 	encounter = null
 	arena.encounter = null
-	arena.reset_effects()
+	arena.enter_screen()
 	_reset_log()
 	paused = false
 	state_ticks = 0
@@ -148,9 +153,12 @@ func _choose() -> void:
 func _select_fighter(index: int) -> void:
 	if screen != Screen.FIGHTER:
 		return
+	var step := index - fighter_index
 	fighter_index = posmod(index, FIGHTERS.size())
 	gun_mode = _fighter_modes[fighter_index]
 	preview_ticks = 0
+	arena.turn_hangar(step)
+	hud.menu.turn(signi(step))
 	sfx.play(&"button")
 	_refresh_view()
 
@@ -160,6 +168,7 @@ func _select_mode(mode: int) -> void:
 		return
 	gun_mode = clampi(mode, 0, 1)
 	_fighter_modes[fighter_index] = gun_mode
+	arena.swap_gun()
 	sfx.play(&"button")
 	_refresh_view()
 
@@ -192,12 +201,12 @@ func _start_run(fighter: Fighter, stage: LaunchRail, rank: int, from_launch: boo
 	encounter = Encounter.new(stage, fighter, chosen_mode)
 	encounter.rank = rank
 	arena.encounter = encounter
-	arena.reset_effects()
 	paused = false
 	state_ticks = 0
 	_forget_touch()
 	sfx.stop_all()
 	screen = Screen.LAUNCH if from_launch else Screen.PLAYING
+	arena.enter_screen()
 	_refresh_view()
 
 
@@ -223,6 +232,7 @@ func _enter_clear() -> void:
 	state_ticks = 0
 	paused = false
 	scrap_belt_revealed = true
+	arena.enter_clear()
 	_forget_touch()
 	_refresh_view()
 
@@ -278,6 +288,8 @@ func advance_tick() -> void:
 				state_ticks += 1
 		_:
 			pass
+	arena.advance_motion()
+	hud.advance_motion()
 	_refresh_view()
 
 
@@ -416,6 +428,7 @@ func _close_log() -> void:
 func _fighter_action(action: StringName) -> void:
 	if screen != Screen.FIGHTER:
 		return
+	hud.menu.press(action)
 	match action:
 		&"prev":
 			_select_fighter(fighter_index - 1)
@@ -442,6 +455,7 @@ func _fighter_action(action: StringName) -> void:
 func _map_action(action: StringName) -> void:
 	if screen != Screen.MAP or action == &"":
 		return
+	hud.menu.press(action)
 	if log_open:
 		match action:
 			&"route":

@@ -5948,3 +5948,326 @@ func test_real_pilot_play_with_splits_stays_inside_t16() -> void:
 			check(enc.hull, 3, label + ": full hull")
 			check(max_enemies <= 6, true, label + ": real play with splits stays <=6 active (saw %d, splits %d)" % [max_enemies, splits])
 			check(max_armed <= 2, true, label + ": <=2 armed")
+
+
+# ---- motion (T26) ----------------------------------------------------------
+
+## A live flight with nothing to hit, so only the craft moves.
+func start_empty_flight(craft: int) -> Node:
+	var main: Node = await start_flight(craft)
+	main.encounter.enemies.clear()
+	main.encounter.next_spawn = 100000
+	main.arena.reset_effects()
+	return main
+
+
+func drag_main(main: Node, by: Vector2, count: int = 1) -> void:
+	for i in count:
+		main._drag = by
+		tick_main(main)
+
+
+func test_motion_lean_answers_the_first_tick_and_never_skips_a_frame() -> void:
+	for craft in 3:
+		var main: Node = await start_empty_flight(craft)
+		var flight = main.arena._flight
+		var label: String = SHIPPED[craft].id
+		drag_main(main, Vector2.ZERO, 40)
+		check([flight.frame, flight.resting()], [0, true], label + ": level at rest")
+		drag_main(main, Vector2(12, 0))
+		check(flight.frame, 1, label + ": leans on the drag tick")
+		var last: int = flight.frame
+		var skipped := 0
+		var adrift := 0
+		var ends: Array[int] = []
+		for leg: Array in [[12, 8], [-12, 10], [12, 10], [0, 40]]:
+			for i in int(leg[1]):
+				drag_main(main, Vector2(leg[0], 0))
+				skipped += int(absi(flight.frame - last) > 1)
+				adrift += int(main.arena._ship_at() != main.encounter.ship)
+				last = flight.frame
+			ends.append(last)
+		check(ends, [2, -2, 2, 0] as Array[int], label + ": right, left, right, level")
+		check([skipped, adrift], [0, 0], label + ": every frame is a neighbor and the drawn craft is the hull")
+		check(flight.resting(), true, label + ": settles after the dodge")
+		main.free()
+
+
+func test_motion_engines_answer_every_direction() -> void:
+	var burns := {}
+	for way: Vector2 in [Vector2(0, -9), Vector2(0, 9), Vector2(9, 0), Vector2(-9, 0), Vector2(7, -7), Vector2.ZERO]:
+		var main: Node = await start_empty_flight(1)
+		if way.y > 0:
+			drag_main(main, Vector2(0, -9), 15)
+			drag_main(main, Vector2.ZERO, 40)
+		drag_main(main, way, 10)
+		var flight = main.arena._flight
+		burns[way] = [main.arena._burn(flight.surge, flight.frame, -1), main.arena._burn(flight.surge, flight.frame, 1)]
+		main.free()
+	check(burns[Vector2.ZERO], [0, 0], "a still craft burns its plain flames")
+	check(burns[Vector2(0, -9)][0] >= 6 and burns[Vector2(0, -9)][1] >= 6, true, "climbing lengthens both flames")
+	check(burns[Vector2(0, 9)][0] <= -6 and burns[Vector2(0, 9)][1] <= -6, true, "falling back shortens both flames")
+	check(burns[Vector2(9, 0)], [4, 0], "moving right burns the left engine")
+	check(burns[Vector2(-9, 0)], [0, 4], "moving left burns the right engine")
+	check(burns[Vector2(7, -7)][0] - burns[Vector2(7, -7)][1], 4, "a diagonal does both")
+	check(burns[Vector2(7, -7)][1] >= 3, true, "a diagonal still climbs")
+
+
+func test_motion_hangar_turns_the_tapped_way_and_reverses_without_a_jump() -> void:
+	for side in [1, -1]:
+		for reverse_at in 16:
+			var main: Node = await start_main()
+			var arena: Node2D = main.arena
+			tick_main(main, 30)
+			var home: float = arena._table.value
+			tap(0, main.hud.menu.hit_rect(&"next" if side == 1 else &"prev").get_center())
+			var label := "side %d reversed at %d" % [side, reverse_at]
+			check(main.hud.menu.selected_fighter, posmod(1 + side, 3), label + ": the name changes on the tap")
+			check(arena._table.value, home, label + ": the craft has not jumped")
+			var biggest := 0.0
+			var last := home
+			var settled := 0
+			for i in 60:
+				if reverse_at > 0 and i == reverse_at:
+					tap(0, main.hud.menu.hit_rect(&"prev" if side == 1 else &"next").get_center())
+				tick_main(main)
+				if i == 0:
+					check(signf(arena._table.value - home), float(side), label + ": moves the tapped way at once")
+				biggest = maxf(biggest, absf(arena._table.value - last))
+				if arena._table.value != last:
+					settled = i + 1
+				last = arena._table.value
+			check(biggest <= 0.2, true, label + ": no jump (largest %.3f of a berth)" % biggest)
+			check(posmod(roundi(last), 3), main.fighter_index, label + ": the chosen craft is on the pad")
+			check([arena._table.resting(), arena._bay_flight.frame], [true, 0], label + ": at rest")
+			check(settled <= reverse_at + 15, true, label + ": settled within 15 ticks of the last tap (tick %d)" % settled)
+			main.free()
+
+
+func test_motion_twenty_fast_taps_end_on_the_right_craft() -> void:
+	var main: Node = await start_main()
+	var next: Vector2 = main.hud.menu.hit_rect(&"next").get_center()
+	for i in 20:
+		tap(0, next)
+		tick_main(main)
+		check(absf(main.arena._table.target - main.arena._table.value) <= 3.0, true, "tap %d leaves no queue" % i)
+	check(main.fighter_index, 0, "20 taps from Rail Sweeper end on Latch")
+	tick_main(main, 24)
+	check(posmod(roundi(main.arena._table.value), 3), 0, "Latch is on the pad 24 ticks later")
+	check_near(main.arena._table.value, main.arena._table.target, 0.02, "and has all but stopped")
+	main.free()
+
+
+func test_motion_controls_hold_still_and_take_the_first_touch() -> void:
+	var main: Node = await start_main()
+	var menu: Control = main.hud.menu
+	var pages := [[&"choose", &"back"], [&"log", &"close"]]
+	for page: Array in pages:
+		for tick in [0, 1, 4, 9]:
+			tap(0, menu.hit_rect(page[0]).get_center())
+			var before := {}
+			for action: StringName in menu._hit:
+				before[action] = menu.hit_rect(action)
+			tick_main(main, tick)
+			for action: StringName in before:
+				check(menu.hit_rect(action), before[action], "%s holds still at tick %d" % [action, tick])
+			tap(0, menu.hit_rect(page[1]).get_center())
+			check([main.screen, main.log_open], [Main.Screen.FIGHTER if page[1] == &"back" else Main.Screen.MAP, false],
+				"%s works at tick %d of the change" % [page[1], tick])
+			tick_main(main, tick)
+		tap(0, menu.hit_rect(&"choose").get_center())
+	tick_main(main, 40)
+	check([menu.position, menu.modulate.a], [Vector2.ZERO, 1.0], "a settled page is exactly in place and opaque")
+	main.free()
+
+
+## Walks every page change by touch. After each tap it steps through the entrance.
+func test_motion_faces_stay_inside_their_touch_areas() -> void:
+	var main: Node = await start_main()
+	var menu: Control = main.hud.menu
+	for action: StringName in [&"next", &"mode_1", &"hard", &"choose", &"back", &"choose", &"sector_3", &"craft",
+			&"threats", &"foe_siege", &"close", &"log", &"close", &"launch", &"retry", &"map", &"launch", &"replay", &"map"]:
+		if action == &"retry":
+			main._enter_lost()
+			tick_main(main, 48)
+		elif action == &"replay":
+			main._enter_victory()
+			main._enter_clear()
+			_check_faces(main, "clear page")
+		if action == &"map" and main.screen == Main.Screen.PLAYING:
+			main._enter_lost()
+			for tick in 60:
+				if tick >= 48:
+					_check_faces(main, "loss page at tick %d" % tick)
+				tick_main(main)
+		check(menu.hit_rect(action).has_area(), true, "%s is on the page" % action)
+		tap(0, menu.hit_rect(action).get_center())
+		for tick in 14:
+			_check_faces(main, "%d ticks after %s" % [tick, action])
+			tick_main(main)
+	main.free()
+
+
+func _check_faces(main: Node, label: String) -> void:
+	var menu: Control = main.hud.menu
+	var loose: Array[StringName] = []
+	for action: StringName in menu._visual:
+		var face: Rect2 = menu.get_global_transform() * menu.face_rect(action)
+		if not menu.hit_rect(action).encloses(face) or face.end != menu.visual_rect(action).end:
+			loose.append(action)
+	check(loose, [] as Array[StringName], label + ": every face lies in its touch area")
+
+
+## The last picture drawn has to be the settled one, with no later redraw to fix it.
+func test_motion_last_draw_of_a_page_is_the_settled_one() -> void:
+	var main: Node = await start_main()
+	var menu: Control = main.hud.menu
+	tick_main(main, 40)
+	var drawn := [Vector2.INF, 0]
+	menu.draw.connect(func() -> void:
+		drawn[0] = menu._drift + menu.position
+		drawn[1] += 1)
+	for action: StringName in [&"choose", &"back", &"choose", &"log", &"close", &"back"]:
+		drawn[1] = 0
+		tap(0, menu.hit_rect(action).get_center())
+		await process_frame
+		check(drawn[0] != Vector2.ZERO, true, "%s: the copy starts out of place" % action)
+		for tick in 20:
+			tick_main(main)
+			await process_frame
+		check(drawn[0], Vector2.ZERO, "%s: the last picture is the settled one" % action)
+		check(drawn[1] <= 18, true, "%s: a settled page stops redrawing (%d)" % [action, drawn[1]])
+	main.free()
+
+
+## Everything that moves only for the eye.
+func _motion_state(main: Node) -> Array:
+	var a: Node2D = main.arena
+	var f = a._flight
+	return [f.frame, f.surge, f._lean, f.jet_ticks, f.wake.duplicate(), a._veil_ticks, a._chips.duplicate(true),
+		a._departures.map(func(gone: Dictionary) -> int: return gone.ttl), a._catch.duplicate(), a._ship_at(),
+		a._course_scroll(), main.hud.menu._drift, main.state_ticks]
+
+
+func test_motion_freezes_while_paused_and_goes_on_from_there() -> void:
+	for state in [Main.Screen.LAUNCH, Main.Screen.PLAYING, Main.Screen.VICTORY]:
+		var main: Node = await start_flight(2)
+		if state == Main.Screen.LAUNCH:
+			main._enter_map()
+			main._launch()
+			tick_main(main, 60)
+		else:
+			drag_main(main, Vector2(9, -4), 4)
+		if state == Main.Screen.VICTORY:
+			main.encounter.outcome = Encounter.Outcome.WON
+			main._enter_victory()
+			tick_main(main, 380)
+		check(main.screen, state, "in state %d" % state)
+		var held := _motion_state(main)
+		main._pause()
+		tick_main(main, 30)
+		check(_motion_state(main), held, "state %d holds every curve while paused" % state)
+		tap(0, main.hud.resume_rect().get_center())
+		check(main.paused, false, "resumed")
+		check(_motion_state(main), held, "state %d resumes from the same picture" % state)
+		tick_main(main)
+		check(_motion_state(main) != held, true, "state %d moves again" % state)
+		main.free()
+
+
+func test_motion_leaves_nothing_behind_on_a_new_run_or_page() -> void:
+	for way: StringName in [&"retry", &"map", &"replay"]:
+		var main: Node = await start_flight(1)
+		drag_main(main, Vector2(12, -3), 6)
+		main.arena._throw_chips(Vector2(90, 90), 3)
+		check([main.arena._flight.frame, main.arena._flight.wake.size() > 2], [2, true], "banked with a wake")
+		if way == &"replay":
+			main.encounter.outcome = Encounter.Outcome.WON
+			main._enter_victory()
+			check(main.arena._flight.frame, 2, "victory keeps the lean, so the craft can settle")
+			main._enter_clear()
+		else:
+			main.encounter.hull = 0
+			main.encounter.outcome = Encounter.Outcome.LOST
+			tick_main(main)
+			check(main.screen, Main.Screen.LOST, "lost")
+			check(main.arena._flight.frame, 2, "a loss holds the last picture")
+			tick_main(main, 47 - main.state_ticks)
+			tap(0, main.hud.menu.hit_rect(way).get_center())
+			check([main.screen, main.state_ticks], [Main.Screen.LOST, 47], "%s waits for tick 48" % way)
+			tick_main(main)
+		tap(0, main.hud.menu.hit_rect(way).get_center())
+		check(main.screen, Main.Screen.MAP if way == &"map" else Main.Screen.PLAYING, "%s acts at once" % way)
+		var arena: Node2D = main.arena
+		check([arena._flight.frame, arena._flight.wake.size(), arena._chips.size(), arena._departures.size(),
+			arena._catch.is_empty(), arena.effects.size()], [0, 0, 0, 0, true, 0], "%s starts clean" % way)
+		main.free()
+
+
+func test_motion_launch_ends_on_the_exact_start() -> void:
+	for craft in 3:
+		var main: Node = await start_main()
+		main._select_fighter(craft)
+		main._choose()
+		main._launch()
+		var at: Vector2 = main.arena._ship_at()
+		var biggest := 0.0
+		for i in 119:
+			tick_main(main)
+			check(main.screen, Main.Screen.LAUNCH, "still launching")
+			biggest = maxf(biggest, main.arena._ship_at().distance_to(at))
+			at = main.arena._ship_at()
+		check(at.distance_to(Vector2(180, 520)) < 0.5, true, "rests at the start one tick early")
+		check(biggest < 8.0, true, "never jumps on the way down (%.2f)" % biggest)
+		check(main.arena._flight.frame, 0, "level")
+		tick_main(main)
+		check([main.screen, main.encounter.ticks, main.arena._ship_at()], [Main.Screen.PLAYING, 0, Vector2(180, 520)],
+			"flight starts on tick 120 from the same spot")
+		main.free()
+
+
+func test_motion_departed_enemies_are_pictures_only() -> void:
+	var main: Node = await start_flight(1)
+	var enc: Encounter = main.encounter
+	enc.enemies.clear()
+	enc.next_spawn = 100000
+	enc.immune_ticks = 100000
+	main.arena.reset_effects()
+	enc._spawn({"tick": 0, "kind": &"sentry", "move": &"hover", "x": 60.0, "y": 150.0, "leave_tick": enc.ticks + 40})
+	while not enc.enemies.is_empty():
+		tick_main(main)
+	check(main.arena._departures.size(), 1, "a hovering gun that leaves lifts away")
+	check([enc.enemies.size(), main.arena._departures[0].lifts], [0, true], "the rules have already let it go")
+	tick_main(main, 24)
+	check(main.arena._departures.size(), 0, "gone after 24 ticks")
+	# A kill explodes. It never also drifts off.
+	enc._spawn({"tick": 0, "kind": &"scout", "move": &"drift", "x": 180.0, "y": 300.0, "vx": 0.0, "vy": 0.0})
+	while not enc.enemies.is_empty():
+		tick_main(main)
+	check([main.arena._departures.size(), main.arena._chips.size()], [0, 6], "a kill throws six splinters and nothing leaves")
+	main.free()
+
+
+func test_motion_deadbolt_is_seated_before_it_matters() -> void:
+	var main: Node = await start_main()
+	main._select_fighter(1)
+	main._choose()
+	main._launch()
+	tick_main(main, 120)
+	var enc: Encounter = main.encounter
+	enc.enemies.clear()
+	enc.next_spawn = 100000
+	enc.immune_ticks = 100000
+	enc.ticks = 6590
+	var last := 0.0
+	var biggest := 0.0
+	while enc.ticks < 6780:
+		tick_main(main)
+		var d: Dictionary = main.arena._deadbolt_state()
+		if enc.ticks > 6602:
+			biggest = maxf(biggest, absf(d.clamps[0].pos.y - last))
+		last = d.clamps[0].pos.y
+	check(biggest < 12.0, true, "it slides in and never appears in one tick (%.2f)" % biggest)
+	var seated: Dictionary = main.arena._deadbolt_state()
+	check([seated.clamps[0].pos, seated.clamps[1].pos], [Vector2(90, 100), Vector2(270, 100)], "both clamps are on their marks at 1:53")
+	main.free()

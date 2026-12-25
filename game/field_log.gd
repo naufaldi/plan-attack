@@ -36,6 +36,7 @@ const ORE: Texture2D = preload("res://art/asteroids.png")
 const MARKS: Texture2D = preload("res://art/boss_marks.png")
 const CLAMPS: Texture2D = preload("res://art/clamps.png")
 const DRIVE: Texture2D = preload("res://art/drive.png")
+const PANEL := Color("071427")
 const ALERT := Color("ff9477")
 const PAPER := Color("102639")
 const GRID := Color("0c2032")
@@ -271,8 +272,10 @@ static func _portrait(canvas: Control, action: StringName, box: Rect2, detailed:
 			Vector2(32, 32), pos, box)
 
 
+## `ring` is the slot the selection mark is passing over, and `fresh` runs to 1 as
+## a newly picked profile comes up. `drift` moves the profile only, never a slot.
 static func draw_threats(canvas: Control, page: Rect2, stage: LaunchRail, selected: StringName,
-		slots: Dictionary) -> void:
+		slots: Dictionary, ring: Rect2, fresh: float, drift: Vector2) -> void:
 	var bottom := page.position.y
 	var ordinal := 0
 	var number := 0
@@ -286,11 +289,15 @@ static func draw_threats(canvas: Control, page: Rect2, stage: LaunchRail, select
 			number = ordinal
 		Art.fill_cut(canvas, tile, 4, Color("174237") if lit else GRID)
 		_portrait(canvas, action, tile.grow(-1), false)
-		Art.stroke_cut(canvas, tile.grow(-1), 4, MINT if lit else LINE, 2 if lit else 1)
-		if lit:
-			canvas.draw_rect(Rect2(tile.get_center().x - 7.0, tile.end.y - 4, 14, 3), MINT)
-	var panel := Rect2(page.position.x + 2, bottom + 9, page.size.x - 4, page.end.y - bottom - 9)
+		if not lit:
+			Art.stroke_cut(canvas, tile.grow(-1), 4, LINE, 1)
+	var mark := ring.grow(-1)
+	Art.stroke_cut(canvas, mark.grow(-1), 4, MINT, 2)
+	canvas.draw_rect(Rect2(mark.get_center().x - 7.0, mark.end.y - 4, 14, 3), MINT)
+	var panel := Rect2(page.position + Vector2(2, bottom + 9 - page.position.y) + drift, Vector2(page.size.x - 4, page.end.y - bottom - 9))
 	_draw_profile(canvas, panel, stage, selected, number)
+	if fresh < 1.0:
+		canvas.draw_rect(panel, Color(PANEL, 0.8 * (1.0 - fresh)))
 
 
 static func _draw_profile(canvas: Control, box: Rect2, stage: LaunchRail, action: StringName,

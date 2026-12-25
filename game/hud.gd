@@ -8,6 +8,11 @@ const CLAMP_TOP := 38.0
 const STATUS_TOP := 0.0
 const STATUS_BOTTOM := 6.0
 const STATUS_HEIGHT := 28.0
+const Motion := preload("res://motion.gd")
+## Ticks a lost hull point and a new gun rank take to cool to their normal color.
+const PIP_COOL_TICKS := 20
+const GUN_COOL_TICKS := 28
+const FADE_TICKS := 12
 const HULL_TEX: Texture2D = preload("res://art/hull.png")
 
 var _min_touch := MIN_TOUCH_DP
@@ -15,6 +20,12 @@ var _area := Rect2(0, 0, 360, 640)
 var _main: Node = null
 var _pip_full: AtlasTexture
 var _pip_empty: AtlasTexture
+## What the bar last showed, so it can tint what changed. A new run starts clean.
+var _shown: Encounter = null
+var _shown_hull := 0
+var _shown_rank := 1
+var _pip_heat := PackedInt32Array([0, 0, 0, 0, 0])
+var _gun_heat := 0
 
 @onready var menu: Control = $Menu
 @onready var safe: Control = $Safe
@@ -57,11 +68,46 @@ func refresh(main: Node) -> void:
 			pips[i].visible = i < encounter.max_hull
 			pips[i].texture = _pip_full if i < encounter.hull else _pip_empty
 		gun_label.text = "GUN %d" % encounter.rank
+	_tint_changes(encounter)
 	pause_button.visible = hud_active and not paused
 	shade.visible = paused
 	resume_button.visible = paused
 	resume_button.set_pressed_no_signal(paused and main._finger != main.NO_FINGER)
 	_sync_menu()
+
+
+## One unpaused tick.
+func advance_motion() -> void:
+	for i in _pip_heat.size():
+		_pip_heat[i] = maxi(_pip_heat[i] - 1, 0)
+	_gun_heat = maxi(_gun_heat - 1, 0)
+	menu.advance_motion()
+
+
+## The numbers change at once. Only their color takes time to settle.
+func _tint_changes(encounter: Encounter) -> void:
+	if encounter != _shown:
+		_shown = encounter
+		_pip_heat.fill(0)
+		_gun_heat = 0
+	elif encounter != null:
+		for i in range(maxi(encounter.hull, 0), mini(_shown_hull, _pip_heat.size())):
+			_pip_heat[i] = PIP_COOL_TICKS
+		if encounter.rank > _shown_rank:
+			_gun_heat = GUN_COOL_TICKS
+	if encounter == null:
+		return
+	_shown_hull = encounter.hull
+	_shown_rank = encounter.rank
+	for i in pips.size():
+		pips[i].modulate = Color.WHITE.lerp(Color(5.0, 1.7, 1.3), float(_pip_heat[i]) / PIP_COOL_TICKS)
+	gun_label.modulate = Color.WHITE.lerp(Color(0.40, 1.05, 0.98), float(_gun_heat) / GUN_COOL_TICKS)
+	var strength := 1.0
+	if _main.screen == Main.Screen.LAUNCH:
+		strength = Motion.unit(_main.state_ticks, FADE_TICKS)
+	elif _main.screen == Main.Screen.VICTORY:
+		strength = Motion.unit(_main.VICTORY_TICKS - _main.state_ticks, FADE_TICKS)
+	status.modulate.a = strength
 
 
 func _sync_menu() -> void:

@@ -1,8 +1,8 @@
 # Break Orbit: technical requirements
 
-How the first playable works. It implements the [product requirements](prd.md) in the order set by the [implementation plan](implementation-plan.md). The playable prototype covers steps 1 through 6, the step 6b variety pass, the step 6c mounted guns, asteroids and Threats roster, the step 6d Arcade pass and the step 6e hangar. Release performance on phones remains unmeasured.
+How the first playable works. It implements the [product requirements](prd.md) in the order set by the [implementation plan](implementation-plan.md). The playable prototype covers steps 1 through 6, the step 6b variety pass, the step 6c mounted guns, asteroids and Threats roster, the step 6d Arcade pass, the step 6e hangar and the step 6f motion pass. Release performance on phones remains unmeasured.
 
-Both specs are [the agreement](prd.md#the-agreement). T1 to T25 are fixed, and so are values marked †. Values marked *tentative* are for playtests to tune. Changing anything fixed needs Naufaldi's agreement, plus a matching update to the spec and its issues.
+Both specs are [the agreement](prd.md#the-agreement). T1 to T26 are fixed, and so are values marked †. Values marked *tentative* are for playtests to tune. Changing anything fixed needs Naufaldi's agreement, plus a matching update to the spec and its issues.
 
 ## Stack
 
@@ -283,7 +283,7 @@ This budget is for Normal and is worked out from the spawn list and health table
 - Draw at one art pixel per unit. Don't rotate, flip or scale sprites at runtime. Draw the frames instead.
 - Back to front: stars, distant structures, rail and parked transports, ship shadows and grounded tower shadows, active beams, enemies, explosions, friendly shots, the fighter, cells, enemy shots, HUD.
 - Background layers scroll at 0.1, 0.4 and 1.0 of rail speed (tentative) and never affect the rules.
-- Each fighter has five banking frames chosen from sideways speed, with separate lit-barrel art for each rank. Its shadow is the same silhouette at a fixed offset.
+- Each fighter has five banking frames. [T26](#motion) picks one from sideways speed. Each has separate lit-barrel art for each rank. Its shadow is the same silhouette at a fixed offset.
 - Tell the fighters apart by outline, not color. Latch is short with a forked nose. The Sweeper is blunt with two barrels set apart. Viper is a narrow dart with a needle nose and forward-swept wings. All share the same bright center and solid-hull capsule.
 - Approximate sizes in units: each fighter 56, scout 28, weave scout 28, bulwark 48×40, sentry 36, twin-arc sentry 36, battery 40, carriage battery 40, skiff 48, escort skiff 48, cell 24, enemy shot 10, heavy siege shell 18 (radius 9), clamp 64×80, drive 72×56, Rail Turret 38, Siege Tower 48, Small Asteroid 24, Large Asteroid 48×44 (tentative).
 - `towers.png` has two rows of 25 five-degree angles. A Rail Turret sits on a steel outrigger and a Siege Tower sits on the track. Each casts a tight two-pixel contact shadow. `pylons.png` supplies the outriggers and burnt sockets that scroll away after a kill. `siege.png` holds the pulsing shell, overcharge rings and launch ports under the drive.
@@ -466,6 +466,31 @@ The hangar is a tall bay over a control panel:
 - Every control reaches 48 dp at 360×640 and 360×800, including 1.25 display scale and cutouts. Nothing overlaps.
 - The map repeats the craft, gun and difficulty before Launch.
 
+### Motion
+
+**T26.** Motion belongs to the view. `Main.advance_tick()` moves it once per unpaused tick, after the rules, and nothing reads it back.
+
+- `motion.gd` holds the shared parts: easing curves, a spring, a glider for selection marks, and `Flight`, which turns distance already moved into lean, throttle and exhaust. There are no tweens, timers or `_process` callbacks, so a pause freezes the picture and the same drags always draw the same frames.
+- Anything the player can interrupt starts again from the value on screen, never from its beginning.
+- During `PLAYING` and `LOST` the craft is drawn at `encounter.ship`. Motion never smooths, delays or offsets it (T8).
+- Sprites still follow T10. Lean steps through the drawn frames one neighbor at a time. A longer flame repeats the straight rows of its neck. Large moves are positions, not scaling or rotation.
+- Touch areas take their final place on the tick a page changes, and every button, tab, tile, map tag and the bay frame is drawn there from that tick. A page fades up while its copy slides 10 to 14 units into place. Markers and light may travel past a control or across its face, but the face stays put. A press lowers only its top edge.
+
+| Motion | Ticks (tentative) |
+| --- | --- |
+| Lean: first frame; full; level again after letting go | 1; 2 or 3; about 16 |
+| Change of craft | Settled within 15 ticks of a single tap or a reversal |
+| Gun mount seats | 6 |
+| Page or panel; log tab or profile; selection mark | 9; 8; 8 |
+| Enemy leaving; one drifting off the side or bottom | 24; until it clears the view |
+| Deadbolt slides onto the rail during the calm | 90, seated 210 before the first rehearsal |
+| Clamp rack in; shutters slam after a wall | 24; 5 |
+| Iri flies out after the convoy | The last 64 of 420 |
+
+- Launch stays 120 ticks, the loss hold 48 and victory 420. The craft settles on the exact start before the clock runs.
+- An enemy that leaves without `enemy_destroyed` powers down and drifts out under every live threat. Its picture has no light or hit area. The view only draws enemies that have already spawned, so taller screens give no extra warning (T2).
+- Exhaust, splinters (at most 48) and leaving enemies are cleared by `enter_screen()`. Victory keeps the lean so the craft can settle, and a loss holds the last picture.
+
 ### Clear epilogue and audio cues
 
 **T24.** Entering `CLEAR` sets `scrap_belt_revealed` as before. `CLEAR` draws the Scrap Belt card and the two-line epilogue dispatch from [break-orbit.md](break-orbit.md). The `MAP` Field Log shows the locked Scrap Belt teaser in its Route tab only while `scrap_belt_revealed` is true. A fresh app start clears it.
@@ -596,6 +621,7 @@ godot --headless --path game --script res://test/run_tests.gd
 - **Rule tests** drive `Encounter` through `step` and read its public state. Expected values are literals from the PRD or this page, not read from the tuning resource. A test about a tentative value passes its own small stage data, so tuning doesn't break it.
 - **One flow test** loads the real `Main` scene and sends touch events and lifecycle notifications: choose, mode toggle, log open, tabs, close and Back, launch, lose, retry, clear, replay, map.
 - **Every fighter and mode.** Tests about damage, aim, or beating a wave or boss run once per fighter and gun mode. Tests about hull, pause and endings run with one, because those rules are shared.
+- **Motion** tests step the real `Main` and read what the view would draw: frames, positions and touch areas. They also check that nothing drawn for effect outlives a run.
 - **Screens** are inspected in the running game at 360×640 and 360×800.
 - **Readability captures** come from the running game at both sizes, in color and in grayscale. Look at them at phone size, not zoomed in. They pass when every row does.
 - **Phone checks** cover what tests can't: thumb feel, readability, sound, heat and frame rate.
