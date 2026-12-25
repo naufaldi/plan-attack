@@ -1,6 +1,6 @@
 # Break Orbit: implementation plan
 
-Eleven steps from an empty project to a finished Stage 1. Build what the [product requirements](prd.md) ask for, the way the [technical requirements](trd.md) describe. Those two are [the agreement](prd.md#the-agreement). This page only sets order and proof. The [build guide](development-guide.md) has the hands-on advice for each part. The prototype in `game/` covers steps 1 through 6 and the expansions in steps 6b through 6f. Steps 6g and 6h add the website and browser build. The step 7 playtest still decides whether to proceed to final sound production beyond the prototype cues.
+Eleven steps from an empty project to a finished Stage 1. Build what the [product requirements](prd.md) ask for, the way the [technical requirements](trd.md) describe. Those two are [the agreement](prd.md#the-agreement). This page only sets order and proof. The [build guide](development-guide.md) has the hands-on advice for each part. The prototype in `game/` covers steps 1 through 6 and the expansions in steps 6b through 6f. Steps 6g to 6i add the website, the browser build and automatic publishing. The step 7 playtest still decides whether to proceed to final sound production beyond the prototype cues.
 
 Steps 1 to 6 use plain shapes. Step 4 starts with the first thirty seconds, so they can be tried before the later waves and the boss exist. Step 7 decides whether the whole fight is fun. Only then does anyone draw final art.
 
@@ -251,6 +251,18 @@ The two to four tries goal is for step 7. If a value has to move, change one at 
 - Hiding the tab, leaving the window and pressing a page button each pause the run.
 - A blocked download and a browser without WebGL 2 each show their message and the APK.
 - **Phone:** open the site in a phone's own browser. Speed, heat and sound there are unknown until then.
+
+### 6i. Publish on every merge
+
+**Result:** a merge to `main` puts that commit's site, web game and APK online without anyone's PC. Follows T29. **Needs:** 6h.
+
+**Build:** `.github/workflows/site.yml`, the locked Netlify tool in `.github/netlify`, and the certificate check in `tools\site.ps1`.
+
+**Proof:**
+- A pull request run passes its tests and build, and skips publishing.
+- A wrong certificate stops the build and leaves the last good site in place.
+- **First merge:** the run's live check passes, and the APK still has the known certificate.
+- **Later:** repeating an older `main` run after a newer one publishes nothing.
 
 ### 7. Decide whether it is fun
 

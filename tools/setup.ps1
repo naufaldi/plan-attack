@@ -1,6 +1,10 @@
 # Installs the pinned Godot, Flutter and Java into .tools in the main checkout.
 # Git worktrees of this repository share that one install.
 # Changes nothing outside .tools: no PATH, registry, profile or global SDK edits.
+#
+#   tools\setup.ps1                install everything
+#   tools\setup.ps1 -SkipFlutter   leave out Flutter, which the game and site never use
+param([switch]$SkipFlutter)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
@@ -32,6 +36,8 @@ $sdks = @(
         Only   = 'templates/android_debug.apk', 'templates/android_release.apk', 'templates/web_nothreads_release.zip', 'templates/version.txt'
     }
 )
+
+if ($SkipFlutter) { $sdks = @($sdks | Where-Object { $_.Name -ne 'flutter' }) }
 
 $gitDir = git -C $PSScriptRoot rev-parse --path-format=absolute --git-common-dir
 if ($LASTEXITCODE -ne 0) { throw 'Run this from a plan-attack checkout.' }

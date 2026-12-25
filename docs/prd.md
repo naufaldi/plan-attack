@@ -332,7 +332,7 @@ On December 25 he asked for smooth motion everywhere, naming dodging and changin
 - **Three difficulties.** This replaces the earlier decision to have one. The player picks Easy, Normal or Hard in the hangar. Each has its own fixed schedule. Nothing scales with the fighter, mode or rank, and nothing is random.
 - **Rail defenses and debris.** Rail Turrets fire a three-shot sweep. A Siege Tower hits for two hull points with a heavy shell. Only the largest hit applies when several threats connect at once. Large asteroids split into two small ones. The Field Log gives each threat a portrait and a counter.
 - **Android first.** An iPhone build needs a Mac and is separate work.
-- **A website with both.** On December 25, 2026, Naufaldi asked for a site where people can download the APK and play in their browser, styled like the game (R57, R58). The site is static and built for Netlify. Publishing it is a separate step.
+- **A website with both.** On December 25, 2026, Naufaldi asked for a site where people can download the APK and play in their browser, styled like the game (R57, R58). The site is static and hosted on Netlify. Every merge to `main` publishes it, once the tests and the build pass.
 - **No settings or saved data.** Phone volume controls sound. The Scrap Belt reveal follows the same rule.
 - **No radio lines.** Text would weaken the muted-story test.
 - **Three fighters, one gun core.** This replaces the earlier decision to have two that differ only in firing pattern. They differ in hull, top speed and guns, and all must clear at rank 1.

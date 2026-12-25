@@ -39,7 +39,7 @@ From Git Bash, write `tools/godot.cmd`.
 - **Location:** everything goes into `.tools` in the main checkout. Git ignores it, and every worktree shares it.
 - **Isolation:** the wrappers keep settings, caches and temporary files in `.tools`, and hide the machine's own SDKs. Never install these tools globally, edit PATH or a shell profile, or touch another project's SDK.
 - **Android SDK:** use the one already installed on this PC, in `%LOCALAPPDATA%\Android\Sdk`. Never add to it, update it or accept a Google license for Naufaldi. `tools\setup-android.ps1` only points Godot at its signing tool. Godot can't start adb, so an export ends with a harmless `adb.exe kill-server` error.
-- **Android builds:** the APK is signed with a debug key that Godot creates in `.tools`. Never commit a key.
+- **Android builds:** the APK is signed with a debug key that Godot creates in `.tools`. Never commit a key. The key on Naufaldi's PC also signs the published APK, and installed test builds can only update to that signature, so never delete or replace it.
 - **Emulator:** `tools\emulator.ps1` runs the exported arm64 APK on the `FlutterPayment_API37_2` emulator. That emulator belongs to another project, so the script starts it read-only and discards everything on close. Don't start it another way, and send any extra adb command to `-s emulator-5580` only while the script's copy is running. Ask Naufaldi before installing on a real phone.
 
 ```powershell
@@ -56,7 +56,14 @@ powershell -NoProfile -File tools\site.ps1            # add -SkipExport to reuse
 python -m http.server 8080 --bind 127.0.0.1 --directory build\site
 ```
 
-It never publishes. When Naufaldi asks for that, use Netlify's command-line tool, because the web interface limits large files: `netlify deploy --no-build --dir build/site`. Afterward, confirm that `index.wasm` arrives as `application/wasm` and compressed.
+The local script never publishes. GitHub Actions handles publishing in `.github/workflows/site.yml`.
+
+- **Pull requests to `main`** run the tests and build the site with a throwaway key. They get neither production credential and publish nothing.
+- **Every push to `main`, including a merge,** runs the same tests, builds with the shared test key, publishes to https://break-orbit.netlify.app/ and checks the live files. A build that is no longer the newest commit on `main` is skipped.
+
+Merging triggers a production deployment. Get Naufaldi's approval before merging. The live check runs after publication, so a failed check leaves the new site online. For recovery, restore the previous deploy in Netlify with Naufaldi's approval. To republish a known good build when requested, run `netlify deploy --prod --no-build --dir build/site --site break-orbit`, then `node .github/netlify/check-live.mjs build/site https://break-orbit.netlify.app/`.
+
+The Netlify tool's version is locked in `.github/netlify`. To change it, edit `package.json` there and run `npm install --package-lock-only --ignore-scripts` in that folder.
 
 Run the check after changing `tools/` or `.agents/skills/`. It is not part of the game's tests.
 

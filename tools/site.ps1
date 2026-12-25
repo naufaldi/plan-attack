@@ -4,10 +4,15 @@
 #   tools\site.ps1               export both builds, then assemble the site
 #   tools\site.ps1 -SkipExport   reuse the last exports in build\
 #   tools\site.ps1 -Apk x -Web y assemble from these files
+#
+# Add -CertSha256 to stop unless the APK is signed with that certificate, because Android
+# only updates an installed app when the signature matches. -AndroidSdk names another SDK.
 param(
     [string]$Apk,
     [string]$Web,
-    [switch]$SkipExport
+    [switch]$SkipExport,
+    [string]$CertSha256,
+    [string]$AndroidSdk = "$env:LOCALAPPDATA\Android\Sdk"
 )
 $ErrorActionPreference = 'Stop'
 
@@ -58,11 +63,15 @@ foreach ($file in $engine) {
 
 $gitDir = git -C $PSScriptRoot rev-parse --path-format=absolute --git-common-dir
 $env:JAVA_HOME = Join-Path (Split-Path $gitDir) '.tools\java'
-$sdk = Get-ChildItem "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.*" -Directory -ErrorAction SilentlyContinue | Select-Object -Last 1
-if (-not $sdk) { throw 'No Android build-tools 36 on this PC. Install it with Android Studio.' }
+$sdk = Get-ChildItem "$AndroidSdk\build-tools\36.*" -Directory -ErrorAction SilentlyContinue | Select-Object -Last 1
+if (-not $sdk) { throw "No build-tools 36 in $AndroidSdk. Install it with Android Studio." }
 
 $signature = & "$($sdk.FullName)\apksigner.bat" verify --print-certs $Apk
 if ($LASTEXITCODE -ne 0) { throw "The APK's signature is not valid: $Apk" }
+if ($PSBoundParameters.ContainsKey('CertSha256')) {
+    $signers = @([regex]::Matches($signature -join "`n", '(?m)certificate SHA-256 digest: ([0-9a-f]{64})\s*$') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
+    if ($signers.Count -ne 1 -or $signers[0] -ne $CertSha256) { throw "The APK is signed with certificate '$($signers -join ', ')', not '$CertSha256'." }
+}
 $badging = (& "$($sdk.FullName)\aapt2.exe" dump badging $Apk) -join "`n"
 if ($LASTEXITCODE -ne 0) { throw "Could not read $Apk" }
 
@@ -140,13 +149,15 @@ foreach ($page in $pages) {
 # ---- refuse a broken or leaky site -----------------------------------------
 
 $problems = New-Object Collections.Generic.List[string]
+# A build machine may keep the checkout outside the usual folders.
+$checkout = '(?i)' + (($repo -split '[\\/]+' | Where-Object { $_ } | ForEach-Object { [regex]::Escape($_) }) -join '[\\/]+')
 foreach ($file in Get-ChildItem $out -Recurse -File) {
     $name = $file.FullName.Substring($out.Length + 1)
     if ($file.Extension -in '.idsig', '.keystore', '.jks', '.import', '.md', '.map') { $problems.Add("$name should not be published") }
     if ($file.Extension -notin '.html', '.css', '.js', '.txt', '.pck', '' ) { continue }
     $text = [IO.File]::ReadAllText($file.FullName, [Text.Encoding]::GetEncoding(28591))
     if ($file.Extension -in '.html', '.css', '' -and $text -match '\{\{.*?\}\}') { $problems.Add("$name still has $($Matches[0])") }
-    foreach ($secret in '(?i)[a-z]:[\\/]+(Users|WebApps)\b', '-----BEGIN', '\.keystore') {
+    foreach ($secret in '(?i)[a-z]:[\\/]+(Users|WebApps)\b', $checkout, '-----BEGIN', '\.keystore') {
         if ($text -cmatch $secret) { $problems.Add("$name contains '$($Matches[0])'") }
     }
     if ($file.Name -eq 'web.css' -or $file.Extension -notin '.html', '.css') { continue }

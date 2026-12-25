@@ -1,0 +1,16 @@
+{
+  "name": "break-orbit-deploy",
+  "private": true,
+  "description": "Locks the Netlify command-line tool used by .github/workflows/site.yml",
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "netlify-cli": "27.16.1"
+  },
+  "overrides": {
+    "glob": "14.0.9",
+    "minimatch": "11.0.23",
+    "tar": "8.2.1"
+  }
+}

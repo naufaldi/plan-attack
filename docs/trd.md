@@ -2,7 +2,7 @@
 
 How the first playable works. It implements the [product requirements](prd.md) in the order set by the [implementation plan](implementation-plan.md). The playable prototype covers steps 1 through 6, the step 6b variety pass, the step 6c mounted guns, asteroids and Threats roster, the step 6d Arcade pass, the step 6e hangar, the step 6f motion pass and the website and web export in steps 6g and 6h. Release performance on phones remains unmeasured.
 
-Both specs are [the agreement](prd.md#the-agreement). T1 to T28 are fixed, and so are values marked †. Values marked *tentative* are for playtests to tune. Changing anything fixed needs Naufaldi's agreement, plus a matching update to the spec and its issues.
+Both specs are [the agreement](prd.md#the-agreement). T1 to T29 are fixed, and so are values marked †. Values marked *tentative* are for playtests to tune. Changing anything fixed needs Naufaldi's agreement, plus a matching update to the spec and its issues.
 
 ## Stack
 
@@ -524,7 +524,7 @@ New shot cues stay below the warning level in amplitude; `warn_heavy` stays audi
 - Interface parts come from UI SDK for the web, pinned to one version. `site/web.css` is its unmodified stylesheet. Its script loads from the pinned CDN address with an integrity hash. Links and buttons still work if that script never arrives.
 - Every address is relative. The APK and the game sit in names that include a hash, so a cached page never pairs with another build's files.
 - A policy in each page limits scripts to the site and the pinned UI SDK path. The play page also allows inline styles, because UI SDK's progress bar sets its width with one. The frame that runs the game loads no outside script. `site/_headers` sets file types, caching and framing rules for Netlify.
-- Netlify's own build machines can't run these Windows tools. `netlify.toml` names the output folder and no build command. Publish the folder with Netlify's command-line tool.
+- Netlify's own build machines can't run these Windows tools. `netlify.toml` names the output folder and no build command. GitHub Actions builds and publishes instead (T29).
 
 **T28.** The browser build is a second export of the same project.
 
@@ -537,6 +537,16 @@ New shot cues stay below the warning level in amplitude; `warn_heavy` stays audi
 - **Pause.** `Main` also pauses on `NOTIFICATION_WM_WINDOW_FOCUS_OUT`, because the web build never sends `APPLICATION_FOCUS_OUT`. When the tab hides, the window loses focus or the frame gets too small, the frame takes focus off the canvas, which sends that notification.
 - **Sound** starts with the player's first press, as browsers require.
 - T12's target is for phones and stays unmeasured there. Report browser measurements with the computer they came from.
+
+**T29.** `.github/workflows/site.yml` tests, builds and publishes the site on GitHub Actions.
+
+- **Pull requests to `main`** run the four test parts and build the whole site on Windows. The APK gets a throwaway key. Nothing is published and no secret is available.
+- **Every push to `main`** does the same with the shared Android test key, then publishes that exact build to https://break-orbit.netlify.app/. A failed test, export or signature check stops it, and the live site stays as it was.
+- **Signing.** `tools\site.ps1 -CertSha256` stops unless the APK carries the known test certificate. Android only updates an installed app when the signature matches.
+- **Secrets.** Two GitHub environments hold them, and only `main` can use either. `android-test-signing` has the key as `ANDROID_DEBUG_KEYSTORE_BASE64`. `netlify-production` has `NETLIFY_AUTH_TOKEN` and the `NETLIFY_SITE_ID` variable. The token reaches only the publish command, in a job that runs none of the game's code.
+- **Order.** Publishing runs one build at a time. A build that is no longer the newest commit on `main` is skipped, so a slow or repeated run can't bring back an older site.
+- **Live check.** After publishing, `.github/netlify/check-live.mjs` compares the page's checksum, the APK and the game files with the build. It also requires `index.wasm` to arrive compressed as `application/wasm`. If this fails, the run turns red but the new site stays up.
+- **Pinned tools.** Actions are pinned by commit and Netlify's tool by a lock file. Its install scripts are off.
 
 ## Audio
 
@@ -675,4 +685,4 @@ Outlines of enemy shots, cells, local charge cues, active beams and the fighter'
 - It prints each event with its tick: first drag, sentry flash, hull hit, each enemy destroyed, cell collected, and Retry. That gives the observer times without a stopwatch.
 - The shortcut and the log are absent from release builds, like the other debug shortcuts.
 
-The repository has no CI. The command above is the gate until one exists.
+GitHub Actions runs the whole suite on every pull request to `main` and every push to it, in four parallel parts (T29). The command above is the same gate on a PC.
