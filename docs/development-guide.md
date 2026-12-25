@@ -1,8 +1,44 @@
 # Break Orbit: build Launch Rail
 
-Build [Stage 1](break-orbit.md) through Deadbolt and stop. A player should choose one of two fighters, start with its basic gun, notice a stronger shot after collecting a cell, fight through tougher waves and free the convoy. Someone who misses both cells should still have a fair shot at the same ending, in either fighter.
+Build [Stage 1](break-orbit.md) through Deadbolt and stop. A player should choose one of three fighters, one of its two gun modes and a difficulty, start at rank 1, notice a stronger shot after collecting a cell, fight through four route sectors with new enemy subtypes and free the convoy. Someone who misses both cells should still have a fair shot at the same ending, in any fighter and mode.
 
 Use the [product requirements](prd.md) and [technical requirements](trd.md) for the rules and wave schedule. [They win](prd.md#the-agreement) where this guide differs. The values below are examples, not measured results. Current starting values are in [one table](trd.md#starting-values), and the [implementation plan](implementation-plan.md) sets the build order and proof.
+
+## Play the prototype
+
+After the [project setup](../AGENTS.md#tools), run these commands from the repository root. Import once in a fresh checkout.
+
+```powershell
+tools\godot.cmd --headless --path game --import
+tools\godot.cmd --path game
+```
+
+In the hangar, use **<** and **>** to change craft, pick one of its two guns and a difficulty, press **Continue**, then **Launch**. The bay fires the gun you picked. On the map, **Field Log** or a sector pin opens the optional Field Log. On **Threats**, tap a portrait for health, damage and a dodge tip. Closing the log resets the selection. Drag with one finger or the left mouse button on Windows. The gun fires automatically. A new touch starts a new drag without moving the ship. Use **Pause** and **Resume** to stop and continue.
+
+For a short debug session, run one of these instead of the second command.
+
+```powershell
+tools\godot.cmd --path game -- --opening --fighter=sweeper --mode=alt
+tools\godot.cmd --path game -- --boss --fighter=viper --rank=3 --mode=alt --difficulty=hard
+```
+
+**F4** runs the 34-second opening. **F3** starts Deadbolt. **F1** cycles the debug fighter, **F2** the boss rank and **F5** the difficulty. The switches take `--fighter=latch|sweeper|viper`, `--difficulty=easy|normal|hard`, and `--mode=alt` for the second gun. The opening always starts at rank 1. The debug console reports how many forward volleys hit Deadbolt with the Sweeper and how many landed both banks.
+
+To run the tests faster, start four copies at once, each with its own part. `--only=` runs the tests whose name contains the text.
+
+```powershell
+tools\godot.cmd --headless --path game --script res://test/run_tests.gd -- --shard=1/4
+tools\godot.cmd --headless --path game --script res://test/run_tests.gd -- --only=hangar
+```
+
+To build the offline Android APK, create the output folder and export with the project wrapper.
+
+```powershell
+New-Item -ItemType Directory -Force build
+tools\godot.cmd --headless --path game --export-debug Android ../build/break-orbit-debug.apk
+```
+
+For T3 testing on this PC, check the shared emulator is free first. Run `powershell -NoProfile -File tools\emulator.ps1 -Panel` to boot the disposable read-only copy and install the APK. Open that running copy in the Device panel, launch Break Orbit there, and shut the copy down through the panel after the check.
 
 ## 1. Try the flight on paper
 
@@ -26,7 +62,7 @@ Start the fighter above the thumb. Track one finger from touch down. Apply each 
 
 Add a stationary square to shoot, one slow incoming bullet and three hull marks. Remove shots on impact or exit. Give enemy bullets solid outlines, friendly shots thin trails and cells hollow centers. Test in grayscale with sound off.
 
-**Check on the phone:** Regrip at either edge without jumping. Clip a wing for no damage. Take two center hits less than a second apart and lose only one hull point. Confirm the thumb doesn't hide the next threat.
+**Check on the phone:** Regrip at either edge without jumping. Graze an outer wing tip safely. Ram a scout and check that the collision costs one point even while you overlap. Swipe through a live shot and confirm that the hit registers. Take two normal hits less than a second apart and lose only one hull point. Take a heavy shell at full hull and check that it costs exactly two points. Confirm the thumb doesn't hide the next threat.
 
 ## 4. Make the second shot worth chasing
 
@@ -34,21 +70,31 @@ Start with one skiff and no hostile fire. Destroying the skiff releases one cell
 
 | Rank | Fire on each cycle | Show the change |
 | --- | --- | --- |
-| 1 | Latch: one forward shot. Sweeper: two parallel shots at half damage each | Light the nose, or both rail barrels. |
-| 2 | Keep the forward fire and add two weaker diagonal shots | Light the side barrels. Place scouts where the diagonals will hit. |
-| 3 | Keep both diagonals and double the forward fire: two shots for Latch, a pair from each Sweeper barrel | Light the extra barrels. Place a wide target where all the forward shots land. |
+| 1 | Spear: one 2-damage shot every 12 ticks. Slug: one 3-damage shot every 18 ticks. Twin: two 1-damage shots every 12 ticks. Rapid: one 1-damage shot every 6 ticks, alternating sides. Burst: four 1-damage shots 3 ticks apart every 24 ticks. Spread: a 2-damage center and two 1-damage sides every 15 ticks | Light the active barrels, or both rail barrels. |
+| 2 | Keep the forward fire and add two weaker diagonal shots on the shared 12-tick side cycle | Light the side barrels. Place scouts where the diagonals will hit. |
+| 3 | Keep both diagonals and double the selected mode's forward fire: Spear two heavy shots, Slug two 3-damage shots, Twin a pair per bank, Rapid two-shot banks alternating sides, Burst pairs, Spread two center shots | Light the extra barrels. Place a wide target where all the forward shots land. |
 
-Keep each pattern in data, not in separate ship code. Show a small spark for every shot that lands, so a Sweeper pilot can see when only one barrel is hitting.
+Keep each mode's pattern in the `Fighter` resource, not in separate ship code. Share the forward/data helpers between the fighter-screen preview and `Encounter` so the preview can't drift from the fight. Show a small spark for every shot that lands, so a Sweeper pilot can see when only one barrel is hitting. Keep diagonal volleys on the 12-tick clock in every mode even when forward fire runs at 6 or 18 ticks. Track Rapid's side parity on the encounter, not the view.
 
-Update the gun number and sound on collection. Keep the stage number at 1. Add the second skiff and try collecting neither cell, only the second, then both. Expect ranks 1, 2 and 3 respectively. Take a hit and confirm the pattern stays the same. Repeat with the other fighter.
+Update the gun number and sound on collection. Keep the stage number at 1. Add the second skiff and try collecting neither cell, only the second, then both. Expect ranks 1, 2 and 3 respectively. Take a hit and confirm the pattern stays the same. Repeat with the other fighters and both modes. Try a cell pickup on a Rapid volley boundary and confirm the next volley is clean.
 
 ## 5. Join the waves
 
-Use the [spawn list](trd.md#spawn-list), not the summary in the design. Keep every change inside the [enemy limits](trd.md#enemy-behavior). Run the clock only during active play. Try each group alone before joining them. In W1, check that a quick Latch pilot can destroy the sentry before it flashes, and that a slow one still has room to step aside. Scroll the rails behind the enemies. Let the sentry lock its aim before firing, and make the battery's striped warning fill for a full second. Destroying a battery cancels its pending strike.
+Use the [spawn list](trd.md#spawn-list), not the summary in the design. Keep every change inside the [enemy limits](trd.md#enemy-behavior). Run the clock only during active play. Try each group alone before joining them. In W1, check that a quick Latch pilot can destroy the sentry before it flashes, and that a slow one still has room to step aside. Scroll the rails behind the enemies. Light the sentry gun when it locks its aim. Charge the battery at its own muzzle for one second. Draw the beam only while it can hurt the fighter. Destroying a battery cancels its pending strike.
 
 Check the second drop with both basic guns. If the skiff leaves before a pilot who lines up immediately can destroy it, slow it down. If the cell lands in an unavoidable strike, offset the warning. Keep the same spawns for every rank.
 
 At 1:50, stop spawning, remove wave enemies, bullets and cells, and cancel pending attacks. Spend ten seconds showing the clamps and harmless warnings. Start the fight at 2:00 with the player's current hull and gun.
+
+Add the four subtypes as variants on the existing base kinds so counts and T16 ceilings stay in one budget. Keep the W1 to W3 entries and W4's first two pairs unchanged. Twin-arc sentries store two aim directions at flash start, light both guns without drawing the paths and fire those same stored directions. The first volley aims each barrel at the fighter, the next spreads around it, and so on in turn. Clamp each angle so both shots point down at lane edges, and clamp the base angle before spreading it so that pair stays symmetric. Carriage batteries lock their x on the warning tick, hold still through warning and strike, then glide on. Give the W7 escort skiff a short pause that still leaves time to break it, collect the cell and clear the screen before 1:38. Put sector boundaries and names in `LaunchRail`, not in the view. Emit a `sector_entered` event only on the boundary ticks and have `sfx.gd` play the chime from that event.
+
+### Match each attack to its gun
+
+Keep the charge light, firing flash and bullet on the same port. Record the release ticks of a twin sentry and a Rail Turret. The twin should show two origins on one tick. The turret should show three, one after another, with the barrels still to fire staying lit. On the Siege Tower, the bright ring marks a heavy shell. Check one hit from full hull and one with only two points left.
+
+Fly down one side as the center battery in W5 fires. The beam should drop directly from its barrel and leave the player unharmed. Move under the gun during a later strike to check the damage area. Repeat for the carriage after it stops. Each boss jaw also fires straight down. Draw only a local glow before discharge.
+
+Break a large asteroid over clear space. Check that the cracks appear first, then two small rocks start where it broke and split to either side. The pieces can be shot or dodged. All remaining debris leaves at 1:50.
 
 ### Check the opening early
 
@@ -70,26 +116,27 @@ This is recommended, not required. The best time is once W1 to W3 and the first 
 | Another go before you speak, after you speak, or none | Only the first counts |
 | Their own words for the flash, the cell and each gun | Later screens can use them |
 
-Write what happened, not what you think they felt. A second go here is a hint, because the opening can't be lost and Retry is the only button. Compare the notes with the [table in step 4a](implementation-plan.md#4a-fly-the-opening), change one thing and test again.
+Write what happened, not what you think they felt. A second go here is a hint, because the practice run ends at 0:34 with Retry as the only button. A pilot who rams several ships can still lose earlier. Compare the notes with the [table in step 4a](implementation-plan.md#4a-fly-the-opening), change one thing and test again.
 
 ## 6. Build Deadbolt one phase at a time
 
 First, give each clamp its own health. Alternate left and right: one second of warning, one strike, two seconds of rest. Destroy either clamp to cancel both guns and expose the drive. Try each side separately. Shooting the drive early should do nothing.
 
-Next, spawn one wall of slow shots. Move the gap between walls, never while a wall is crossing the fighter. When the wall clears the arena, open the drive for two seconds. Show the opening with retracting plates. Close them before firing again. Only an open drive takes damage.
+Light the closed drive housing. After half a second, release slow red shots from its launch ports. Show the same ports across the entire rack so the opening is only visible once the shots leave. Let the player find the gap between pellets. Move it only between walls. When the wall clears the arena, open the drive for two seconds. Show the opening with retracting plates. Close them before firing again. Only an open drive takes damage.
 
-Tune health with rank 1 first, in both fighters. Count how many forward shots land in a good opening. The Sweeper needs both barrels on target to keep up, so also try it off center and see how long the fight gets. Then try rank 3. If the boss dies before the player sees a gap change, adjust the health or firing rate. Aim for roughly a minute across both phases, with no timeout.
+Tune health with rank 1 first, in every fighter. Count how many forward shots land in a good opening. The Sweeper needs both barrels on target to keep up, so also try it off center and see how long the fight gets. Then try rank 3. If the boss dies before the player sees a gap change, adjust the health or firing rate. Aim for roughly a minute across both phases, with no timeout.
 
 ## 7. Connect the endings and reset
 
 Resolve damage together at the end of each simulation tick. Check for a destroyed drive before checking for zero hull so a simultaneous finish awards the clear. Trigger only one ending.
 
-- **Before launch:** Show both fighters firing, then the map with its picture of the blocked rail, the briefing and one launchable stop. Back returns to the fighters.
-- **Win:** Stop attacks, remove shots, release the second clamp and light the rails. Let the transport pass before showing **Stage 1 clear**, the Scrap Belt reveal, **Replay** and **Map**.
+- **Before launch:** Show the selected fighter firing its selected gun in the hangar, with the difficulty picked, then the map with its four-sector picture, the briefing, **Launch**, **Back**, **Field Log** and sector pins. The optional log opens over the map on Route, Craft or Threats. A sector pin opens Route on that sector. Close and Back return to the map, and the log never lets a tap through to Launch or Back behind it. Back on the plain map returns to the fighters.
+- **During flight:** Keep the four-sector backdrop changes and HUD progress strip driven by encounter state. The strip fills over 0:00 to 1:50 and lights the lock pip at 2:00.
+- **Win:** Stop attacks, remove shots, release the second clamp and light the rails. Let the transport pass before showing **Stage 1 clear**, the two-line epilogue, the Scrap Belt reveal, **Replay** and **Map**. Unlock the Scrap Belt teaser in the log until the app closes.
 - **Loss:** Freeze the final hit and show **Retry** and **Map**.
-- **Either restart:** Discard the old encounter, including pending timers and touches. Restore the parked convoy, both clamps, closed drive, two future drops, three hull points and rank 1. Keep the chosen fighter. Start the first wave immediately.
+- **Either restart:** Discard the old encounter, including pending timers and touches. Restore the parked convoy, both clamps, closed drive, two future drops, the fighter's full hull and rank 1. Keep the chosen fighter, gun mode and difficulty. Reset Rapid parity and close the log overlay. Start the first wave immediately.
 
-Lose after collecting both cells, retry, win and replay. Look for stale bullets, missing drops or a rail that lights too soon. Interrupt a lane warning and check that it resumes with the same time left.
+Lose after collecting both cells, retry, win and replay. Look for stale bullets, missing drops or a rail that lights too soon. Interrupt a lane warning and check that it resumes with the same time left. Check the mode switch keeps each craft's choice and that Retry and Replay start the same craft and mode. Open every log tab from both Log and a sector pin, then confirm Launch still works after Close and Back. Check a fresh app start clears the log overlay, mode memory and Scrap Belt teaser.
 
 ## 8. Hand over the phone
 

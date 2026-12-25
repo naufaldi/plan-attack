@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<title>Break Orbit</title>
+<link rel="stylesheet" href="frame.css">
+<script src="game/{{GAME_ID}}/index.js" defer></script>
+<script src="frame.js" defer></script>
+</head>
+<body data-game="game/{{GAME_ID}}/index" data-wasm="{{WASM_BYTES}}" data-pck="{{PCK_BYTES}}">
+<canvas id="canvas" tabindex="0">Break Orbit</canvas>
+</body>
+</html>

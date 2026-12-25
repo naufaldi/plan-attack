@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="Difficulty" format=3]
+
+[ext_resource type="Script" path="res://difficulty.gd" id="1_difficulty"]
+
+[resource]
+script = ExtResource("1_difficulty")
+id = &"hard"
+title = "HARD"
+hint = "FAST SHOTS, TIGHT FORMATIONS"
+level = 2
+health_percent = 115
+shot_speed_percent = 115
+sentry_flash_ticks = 30
+rail_turret_charge_ticks = 36
+rail_turret_alternates = true
+siege_charge_ticks = 66
+stripe_warning_ticks = 50
+clamp_rest_ticks = 84
+drive_warning_ticks = 26
+drive_parting_ticks = 20
+drive_open_ticks = 100

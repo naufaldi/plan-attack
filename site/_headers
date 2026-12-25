@@ -1,0 +1,20 @@
+# Netlify reads this file from the published folder.
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+
+# These names contain a hash, so a new build gets a new address.
+/{{APK_PATH}}
+  Content-Type: application/vnd.android.package-archive
+  Content-Disposition: attachment; filename="{{APK_NAME}}"
+  Cache-Control: public, max-age=31536000, immutable
+/play/game/{{GAME_ID}}/index.wasm
+  Content-Type: application/wasm
+  Cache-Control: public, max-age=31536000, immutable
+/play/game/{{GAME_ID}}/index.pck
+  Content-Type: application/octet-stream
+  Cache-Control: public, max-age=31536000, immutable
+/play/game/{{GAME_ID}}/index.js
+  Cache-Control: public, max-age=31536000, immutable

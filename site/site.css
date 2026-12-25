@@ -1,0 +1,400 @@
+/* Break Orbit site. Every sprite is drawn at a whole number of CSS pixels per
+   art pixel: --px. Positions inside a scene are written in art pixels. */
+
+@font-face {
+  font-family: "Orbit Relay";
+  src: url("art/orbit_relay.ttf") format("truetype");
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --ui-background: #071427;
+  --ui-foreground: #ffeed0;
+  --ui-muted: #0b1d30;
+  --ui-muted-foreground: #b9c7d4;
+  --ui-border: #29455c;
+  --ui-input: #486273;
+  --ui-primary: #ffeed0;
+  --ui-primary-foreground: #03070f;
+  --ui-ring: #64f8cc;
+  --ui-ring-border: #64f8cc;
+  --ui-radius: 0;
+  --ui-font-size: 1rem;
+  --ink: #03070f;
+  --space: #04101e;
+  --mint: #64f8cc;
+  --amber: #f6a938;
+  --lip: #8a5518;
+  --display: "Orbit Relay", ui-monospace, monospace;
+  --gutter: 20px;
+  --px: 2px;
+  --cut: 5px;
+}
+
+* { box-sizing: border-box; }
+html { background: var(--ink); scrollbar-color: var(--ui-input) var(--ink); -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--space);
+  color: var(--ui-foreground);
+  font: 1.0625rem/1.55 var(--ui-font-sans);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+::selection { background: var(--mint); color: var(--ink); }
+h1, h2, h3, dt, time { font-family: var(--display); font-weight: 400; text-transform: uppercase; }
+h1, h2, h3, p, ol, ul, dl, dd { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+h2 { font-size: clamp(1.5rem, 1.1rem + 2vw, 2.5rem); line-height: 1.12; text-wrap: balance; }
+h3 { font-size: 1.25rem; line-height: 1.2; }
+p { max-width: 62ch; text-wrap: pretty; }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--ui-ring); outline-offset: 4px; }
+.wrap { width: min(100% - 2 * var(--gutter), 1200px); margin-inline: auto; }
+
+/* ---- controls: the game's cut-corner slab -------------------------------- */
+
+.slab[data-slot="button"] {
+  --face: var(--ui-primary);
+  --edge: var(--ui-primary);
+  --under: var(--lip);
+  position: relative;
+  isolation: isolate;
+  height: auto;
+  min-height: 56px;
+  gap: 12px;
+  padding: 10px 24px;
+  border: 0;
+  background: none;
+  color: var(--ui-primary-foreground);
+  font: 400 1.125rem/1.1 var(--display);
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.slab[data-slot="button"]:hover:not([data-disabled]) { background: none; }
+.slab::before, .slab::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
+}
+.slab::before {
+  inset: 0 0 -5px;
+  background: linear-gradient(var(--edge) calc(100% - 5px - var(--cut)), var(--under) 0);
+}
+.slab::after {
+  inset: 2px;
+  background:
+    linear-gradient(var(--tick, var(--amber)) 0 0) 8px calc(100% - 5px) / 12px 2px no-repeat,
+    linear-gradient(var(--tick, var(--amber)) 0 0) calc(100% - 8px) calc(100% - 5px) / 12px 2px no-repeat,
+    var(--face);
+}
+.slab:hover { --face: #fff9e8; }
+.slab:active { transform: translateY(3px); }
+.slab:active::before { bottom: -2px; }
+.slab .icon { width: 24px; height: 24px; flex: none; fill: currentColor; shape-rendering: crispEdges; }
+.slab-mint[data-slot="button"] { --face: #0c302f; --edge: var(--mint); --under: #1d7766; --tick: var(--mint); color: var(--mint); }
+.slab-mint:hover { --face: #124240; }
+.slab-steel[data-slot="button"] { --face: var(--ui-muted); --edge: var(--ui-input); --under: #020810; --tick: transparent; color: var(--ui-foreground); }
+.slab-steel:hover { --face: #12304a; }
+.slab-small[data-slot="button"] { min-height: 48px; font-size: 0.9375rem; padding-inline: 18px; }
+.actions { display: flex; flex-wrap: wrap; gap: 18px 16px; }
+
+/* ---- sprites ------------------------------------------------------------- */
+
+.scene i, .pad i, .deadbolt i, .ark, .windows { display: block; image-rendering: pixelated; background-repeat: no-repeat; }
+.scene i, .pad i, .deadbolt i { position: absolute; }
+
+.hull, .hull-shadow {
+  width: calc(224 * var(--px)); height: calc(192 * var(--px));
+  left: calc(-112 * var(--px)); top: calc(-88 * var(--px));
+  background-image: url("art/hero_craft.png");
+  background-size: calc(1120 * var(--px)) auto;
+  background-position: calc(-448 * var(--px)) calc(-192 * var(--px));
+}
+.latch .hull { background-position-y: 0; }
+.viper .hull { background-position-y: calc(-384 * var(--px)); }
+.hull-shadow { filter: brightness(0); opacity: 0.5; transform: translate(calc(14 * var(--px)), calc(18 * var(--px))); }
+
+.flame {
+  --engine: 26;
+  width: calc(80 * var(--px)); height: calc(96 * var(--px));
+  left: calc((-40 + var(--side) * var(--engine)) * var(--px)); top: calc(40 * var(--px));
+  background-image: url("art/hero_flame.png");
+  background-size: calc(320 * var(--px)) auto;
+  animation: four-frames 0.24s steps(4) infinite;
+  --sheet: calc(-320 * var(--px));
+}
+.flame-left { --side: -1; }
+.flame-right { --side: 1; animation-delay: -0.1s; }
+.viper .flame { --engine: 12; }
+@keyframes four-frames { to { background-position-x: var(--sheet); } }
+
+/* ---- hero: leaving the berth --------------------------------------------- */
+
+.hero { position: relative; isolation: isolate; overflow: clip; min-height: 100svh; display: grid; background: var(--space); }
+.scene { position: absolute; inset: 0; z-index: -1; overflow: clip; }
+.scene > * { position: absolute; }
+.sky {
+  inset: 0;
+  image-rendering: pixelated;
+  /* The dark disc keeps stars from shining through the ringed giant. */
+  background:
+    radial-gradient(circle calc(99 * var(--px)) at calc(100% - 48 * var(--px)) calc(116 * var(--px)), var(--space) 99%, transparent),
+    url("art/stars.png") 50% 0 / calc(360 * var(--px)) auto;
+}
+/* Berth Yard's planet, cut along its own limb. */
+.planet {
+  left: 0; bottom: calc(-250 * var(--px));
+  width: calc(170 * var(--px)); height: calc(500 * var(--px));
+  image-rendering: pixelated;
+  background: url("art/horizons.png") 0 calc(-440 * var(--px)) / calc(1440 * var(--px)) auto no-repeat;
+  -webkit-mask: radial-gradient(circle at calc(-82 * var(--px)) calc(250 * var(--px)), #000 calc(208 * var(--px)), transparent calc(244 * var(--px)));
+  mask: radial-gradient(circle at calc(-82 * var(--px)) calc(250 * var(--px)), #000 calc(208 * var(--px)), transparent calc(244 * var(--px)));
+  filter: brightness(1.45) saturate(1.1);
+}
+/* The ringed giant. The filter sinks its own sky to black so it adds cleanly. */
+.ringed {
+  right: 0; top: calc(6 * var(--px));
+  width: calc(280 * var(--px)); height: calc(250 * var(--px));
+  image-rendering: pixelated;
+  background: url("art/horizons.png") calc(-440 * var(--px)) calc(-340 * var(--px)) / calc(1440 * var(--px)) auto no-repeat;
+  filter: contrast(1.35) brightness(1.5);
+  mix-blend-mode: screen;
+}
+.lane { left: var(--lane, 50%); top: 0; bottom: 0; width: 0; }
+.dock { position: absolute; bottom: 0; left: 0; animation: climb 17s linear infinite; }
+.dock-run { position: relative; height: calc(544 * var(--px)); }
+@keyframes climb { from { transform: translateY(0); } to { transform: translateY(calc(544 * var(--px))); } }
+.dock { bottom: 0; margin-bottom: 0; }
+.rail {
+  left: calc(-56 * var(--px)); top: 0;
+  width: calc(112 * var(--px)); height: calc(544 * var(--px));
+  background-image: url("art/rail.png");
+  background-size: calc(224 * var(--px)) auto;
+  background-position: calc(-112 * var(--px)) 0;
+}
+.crane {
+  right: 0; top: calc(250 * var(--px));
+  width: calc(96 * var(--px)); height: calc(288 * var(--px));
+  background-image: url("art/crane.png");
+  background-size: calc(192 * var(--px)) auto;
+  background-position: calc(-96 * var(--px)) 0;
+}
+
+.craft { position: absolute; left: 0; top: var(--craft-y); animation: hover 3.2s steps(8) infinite alternate; }
+@keyframes hover { from { transform: translateY(calc(-3 * var(--px))); } to { transform: translateY(calc(3 * var(--px))); } }
+
+.round {
+  width: calc(96 * var(--px)); height: calc(224 * var(--px));
+  top: calc(var(--craft-y) - 128 * var(--px));
+  background-image: url("art/hero_shots.png");
+  background-size: calc(384 * var(--px)) auto;
+  background-position: 0 calc(-896 * var(--px));
+  transform: translateY(var(--rest, 0));
+  animation: fire 0.9s linear infinite;
+}
+.round-left { left: calc(-74 * var(--px)); }
+.round-right { left: calc(-22 * var(--px)); }
+.round.late { --rest: calc(-90 * var(--px)); animation-delay: -0.45s; }
+@keyframes fire { from { transform: translateY(calc(60 * var(--px))); } to { transform: translateY(calc(-360 * var(--px))); } }
+
+.scout {
+  width: calc(128 * var(--px)); height: calc(128 * var(--px));
+  left: calc(-168 * var(--px)); top: calc(-36 * var(--px));
+  background-image: url("art/hero_scout.png");
+  background-size: 100% auto;
+  animation: drift 5s steps(20) infinite alternate;
+}
+@keyframes drift { from { transform: translateX(calc(-9 * var(--px))); } to { transform: translateX(calc(9 * var(--px))); } }
+
+/* A parked transport slides past the right edge at rail speed. */
+.berth { right: 0; bottom: 0; animation: climb 17s linear infinite; }
+.berth div { position: relative; height: calc(544 * var(--px)); }
+.transport {
+  right: 0; top: 0;
+  width: calc(56 * var(--px)); height: calc(512 * var(--px));
+  background:
+    url("art/carriers.png") calc(-56 * var(--px)) calc(-512 * var(--px)) / calc(112 * var(--px)) auto no-repeat,
+    url("art/carriers.png") calc(-56 * var(--px)) 0 / calc(112 * var(--px)) auto no-repeat;
+}
+
+.hero-copy { position: relative; }
+h1 { font-size: var(--title); line-height: 0.86; letter-spacing: 0; }
+h1 span { position: relative; display: block; width: max-content; }
+/* The letter face steps from ivory to amber on the pixel grid. Its hull and
+   shadow are a second copy behind it. */
+h1 span {
+  background: linear-gradient(#fff9e8 0 34%, #ffeed0 0 58%, #ffca74 0 72%, #f6a938 0);
+  -webkit-background-clip: text; background-clip: text;
+  color: transparent;
+}
+h1 span::before {
+  content: attr(data-word);
+  content: attr(data-word) / "";
+  position: absolute; inset: 0; z-index: -1;
+  color: var(--lip);
+  -webkit-text-stroke: calc(0.06em) var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 0 0.03em 0 #c0561f, 0 0.06em 0 #8a5518, 0 0.09em 0 #8a5518, 0 0.12em 0 #4a2a12, 0.05em 0.17em 0 var(--ink), 0.08em 0.2em 0 var(--ink);
+}
+.premise { font: 400 1.25rem/1.25 var(--display); text-transform: uppercase; color: var(--mint); text-wrap: balance; }
+.pitch { color: var(--ui-foreground); }
+.facts { font-size: 0.9375rem; line-height: 1.45; color: #dbe6ee; }
+.premise, .pitch, .facts { text-shadow: 0 1px 2px var(--ink), 0 0 12px var(--ink); }
+
+/* Phone: title, craft, then both actions within one screen. */
+@media (max-width: 899px) {
+  .hero { --craft-y: calc(50svh + 6px); --title: clamp(3.75rem, 21.5vw, 8rem); min-height: max(100svh, 600px); }
+  .hero-copy { display: grid; grid-template-rows: auto auto 1fr auto auto; justify-items: center; text-align: center; padding: 20px var(--gutter) max(16px, env(safe-area-inset-bottom)); gap: 0; }
+  /* Shots and flames cross these lines, so the text gets its own plate. */
+  .premise, .pitch { background: #04101ef0; padding: 6px 12px; }
+  .premise { margin-top: 22px; font-size: 1.0625rem; max-width: 21.5em; }
+  .pitch { grid-row: 4; font-size: 1rem; line-height: 1.35; margin-bottom: 10px; }
+  .actions { grid-row: 5; display: grid; gap: 15px; width: min(100%, 420px); }
+  .facts { grid-row: 6; margin-top: 14px; font-size: 0.875rem; }
+  .hero::after { content: ""; position: absolute; inset: auto 0 0; height: 300px; z-index: -1; background: linear-gradient(transparent, #04101ee6 45%, var(--space)); }
+  .scene .berth, .scene .scout { display: none; }
+}
+@media (max-width: 599px) and (max-height: 720px) { .hero { --title: 17.5vw; --craft-y: calc(50svh + 14px); } .premise { margin-top: 20px; font-size: 0.9375rem; } }
+@media (max-width: 899px) and (min-width: 600px) and (min-height: 900px) { .hero { --px: 3px; --craft-y: calc(50svh + 40px); } .scene .berth { display: block; } }
+
+@media (min-width: 900px) {
+  :root { --gutter: 40px; }
+  /* Shade behind the words only, so the planet keeps its light. */
+  .premise { position: relative; }
+  .premise::before { content: ""; position: absolute; inset: -4px 0 -250px -60px; z-index: -1; background: #04101e94; filter: blur(22px); pointer-events: none; }
+  .hero { --px: 2px; --lane: 70%; --craft-y: 56svh; --title: clamp(5rem, 11.5vw, 13rem); min-height: max(100svh, 560px); }
+  .hero-copy { align-self: center; padding: 40px 0 48px max(48px, calc(50vw - 760px)); width: min(58vw, 1500px); }
+  .premise { margin-top: 0.36em; margin-top: calc(var(--title) * 0.24); font-size: clamp(1.25rem, 1.9vw, 2rem); max-width: 22em; }
+  .pitch { margin-top: 12px; font-size: clamp(1.0625rem, 1.3vw, 1.375rem); }
+  .actions { margin-top: 30px; }
+  .facts { margin-top: 24px; max-width: 46ch; }
+}
+@media (min-width: 1200px) and (min-height: 640px) { .hero { --px: 3px; } }
+@media (min-width: 2000px) and (min-height: 1000px) { .hero { --px: 4px; } }
+
+/* ---- hangar -------------------------------------------------------------- */
+
+.hangar { position: relative; background: #050e1b; padding-bottom: clamp(56px, 7vw, 104px); }
+.windows {
+  height: 80px;
+  background: url("art/hangar.png") 50% 0 / 640px 80px repeat-x;
+  box-shadow: 0 12px 0 #020810;
+}
+.intro { display: grid; gap: 14px; padding-top: clamp(44px, 6vw, 80px); }
+.intro p { color: var(--ui-muted-foreground); }
+.bays { display: grid; gap: 8px; margin-top: 32px; }
+.bay { display: grid; grid-template-columns: minmax(0, 1fr); }
+/* One bay, shared by all three pads: ribs, a landing ring and its lights. */
+.pad {
+  position: relative; isolation: isolate;
+  height: calc(210 * var(--px));
+  overflow: clip;
+  background: repeating-linear-gradient(90deg, #1d3a52 0 2px, #0c1f32 2px 24px, #071424 24px 44px) 50% 0 / 440px 100%;
+}
+.pad::before {
+  content: ""; position: absolute; z-index: -1; left: 50%; top: calc(26 * var(--px));
+  width: calc(172 * var(--px)); height: calc(140 * var(--px)); margin-left: calc(-86 * var(--px));
+  background: linear-gradient(#0a1c2e 0 0) 50% 50% / calc(100% - 4 * var(--px)) calc(100% - 4 * var(--px)) no-repeat, #2f8f86;
+  clip-path: polygon(16% 0, 84% 0, 100% 20%, 100% 80%, 84% 100%, 16% 100%, 0 80%, 0 20%);
+}
+.pad::after { content: ""; position: absolute; z-index: -2; inset: 0; background: linear-gradient(#050e1bcc, transparent 30% 70%, #050e1b); }
+.pad i { margin-left: 50%; }
+.pad .hull, .pad .flame { transform: translateY(calc(94 * var(--px))); }
+.bay-copy { display: grid; gap: 12px; align-content: start; padding: 20px 0 32px; }
+.bay-copy p { color: var(--ui-muted-foreground); }
+.bay h3 { font-size: 1.5rem; }
+.bay dl { display: grid; margin-top: 4px; }
+.bay dl div { display: grid; grid-template-columns: 5.5rem 1fr; align-items: baseline; padding: 9px 0; border-top: 2px solid #14293d; }
+dt { font-size: 0.875rem; color: var(--mint); }
+.bay dd { font-variant-numeric: tabular-nums; }
+.pips { display: inline-flex; margin-right: 10px; vertical-align: -4px; }
+.pips i { width: 32px; height: 20px; background: url("art/hull.png") 0 0 / 64px 20px; image-rendering: pixelated; }
+.pips .full { background-position-x: -32px; }
+@media (min-width: 900px) {
+  .bays { grid-template-columns: repeat(3, 1fr); gap: 0; }
+  .bay { grid-template-rows: auto 1fr; }
+  .bay-copy { padding: 24px 28px 0 0; }
+  .bay + .bay .bay-copy { padding-left: 28px; }
+}
+
+/* ---- route --------------------------------------------------------------- */
+
+.route { background: var(--space); }
+.sectors { --bolt: 1px; display: grid; margin-top: 36px; }
+.sector {
+  --sky: 0;
+  position: relative; isolation: isolate; overflow: clip;
+  min-height: 300px;
+  display: grid; align-content: end;
+  padding: 24px var(--gutter);
+}
+.sector::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  width: max(100%, calc(360 * var(--px))); left: var(--from, 0); right: var(--to, auto);
+  image-rendering: pixelated;
+  background: url("art/horizons.png") calc(var(--sky) * -360 * var(--px)) calc(var(--y) * -1 * var(--px)) / calc(1440 * var(--px)) auto no-repeat;
+  filter: brightness(1.75) saturate(1.1);
+}
+.sector::after { content: ""; position: absolute; inset: auto 0 0; height: 190px; z-index: -1; background: linear-gradient(transparent, var(--ground) 62%); }
+.sector h3 { font-size: 1.375rem; }
+.sector p { margin-top: 6px; color: #d9e2ea; }
+.sector time { color: var(--amber); font-size: 1rem; margin-right: 6px; }
+.berth-yard { --sky: 0; --y: 520; --ground: #030e1a; }
+.capacitor { --from: auto; --to: 0; --sky: 1; --y: 345; --ground: #140d1f; }
+.lockdown { --sky: 2; --y: 215; --ground: #0d0c22; }
+.clamp-head { --from: calc(50% - 180 * var(--px)); --sky: 3; --y: 325; --ground: #0b0a14; }
+.deadbolt { position: absolute; left: 50%; top: 0; --px: var(--bolt); }
+.deadbolt i { left: 0; top: 0; }
+.crossbar { width: calc(224 * var(--px)); height: calc(72 * var(--px)); margin: calc(74 * var(--px)) 0 0 calc(-112 * var(--px)); background: url("art/crossbar.png") calc(-448 * var(--px)) 0 / calc(1120 * var(--px)) auto; }
+.clamp { width: calc(120 * var(--px)); height: calc(96 * var(--px)); background-image: url("art/clamps.png"); background-size: calc(960 * var(--px)) auto; margin-top: calc(52 * var(--px)); }
+.clamp-left { margin-left: calc(-150 * var(--px)); }
+.clamp-right { margin-left: calc(30 * var(--px)); background-position-y: calc(-96 * var(--px)); }
+.drive { width: calc(96 * var(--px)); height: calc(96 * var(--px)); margin: calc(62 * var(--px)) 0 0 calc(-48 * var(--px)); background: url("art/drive.png") 0 0 / calc(288 * var(--px)) auto; }
+@media (min-width: 600px) { .sectors { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 900px) {
+  .sectors { grid-template-columns: repeat(4, 1fr); }
+  .sector { min-height: 620px; padding: 32px 28px; }
+  .sector p { min-height: 3.1em; }
+  .berth-yard { --y: 440; } .capacitor { --y: 220; } .lockdown { --y: 140; } .clamp-head { --y: 260; }
+}
+@media (min-width: 900px) and (max-width: 1440px) { .sectors { --px: 1px; } }
+@media (min-width: 1441px) { .sectors { --bolt: 2px; } .sector { min-height: 760px; } .berth-yard { --y: 480; } .capacitor { --y: 300; } .lockdown { --y: 190; } .clamp-head { --y: 290; } }
+
+/* ---- install ------------------------------------------------------------- */
+
+.install { position: relative; background: #050e1b; padding-block: clamp(56px, 7vw, 104px); }
+.install .wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; }
+.ark { width: calc(240 * var(--px)); height: calc(128 * var(--px)); max-width: 100%; background: url("art/ark.png") 50% 0 / calc(240 * var(--px)) auto no-repeat; }
+.install-main { display: grid; gap: 22px; align-content: start; }
+.install-main > p, .build > p { color: var(--ui-muted-foreground); }
+.steps { counter-reset: step; display: grid; gap: 14px; }
+.steps li { counter-increment: step; display: grid; grid-template-columns: 2.25rem 1fr; max-width: 52ch; }
+.steps li::before { content: counter(step); font: 400 1.375rem/1.2 var(--display); color: var(--amber); }
+.build { display: grid; gap: 14px; align-content: start; }
+.build dl { display: grid; }
+.build dl div { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); align-items: baseline; padding: 9px 0; border-top: 2px solid #14293d; }
+code { padding: 0; background: none; font-family: var(--ui-font-mono); font-size: 0.9375rem; overflow-wrap: anywhere; }
+.copy { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.copy[hidden] { display: none; }
+@media (min-width: 900px) {
+  .install .wrap { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 72px; }
+  .ark { grid-column: 1; }
+  .install-main { grid-column: 1; }
+  .build { grid-column: 2; grid-row: 1 / span 2; }
+}
+@media (max-width: 519px) {
+  .ark { --px: 1px; }
+  .install .actions { display: grid; }
+  .build dl div { grid-template-columns: 1fr; gap: 2px; }
+}
+
+footer { background: var(--ink); padding: 28px 0 max(28px, env(safe-area-inset-bottom)); color: var(--ui-muted-foreground); font-size: 0.9375rem; }
+footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px; }
+footer a { display: inline-block; min-width: 48px; text-align: center; padding-block: 13px; margin-block: -13px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

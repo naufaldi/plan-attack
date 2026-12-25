@@ -1,0 +1,5 @@
+# The site is built on Windows by tools\site.ps1. Every push to main publishes it
+# through .github/workflows/site.yml.
+# There is no build command, because Netlify's machines can't export the game.
+[build]
+  publish = "build/site"

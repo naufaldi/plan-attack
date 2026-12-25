@@ -1,6 +1,10 @@
 # Installs the pinned Godot, Flutter and Java into .tools in the main checkout.
 # Git worktrees of this repository share that one install.
 # Changes nothing outside .tools: no PATH, registry, profile or global SDK edits.
+#
+#   tools\setup.ps1                install everything
+#   tools\setup.ps1 -SkipFlutter   leave out Flutter, which the game and site never use
+param([switch]$SkipFlutter)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
@@ -29,9 +33,11 @@ $sdks = @(
         Url    = 'https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz'
         Sha256 = 'b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78'
         Inner  = 'templates'
-        Only   = 'templates/android_debug.apk', 'templates/android_release.apk', 'templates/version.txt'
+        Only   = 'templates/android_debug.apk', 'templates/android_release.apk', 'templates/web_nothreads_release.zip', 'templates/version.txt'
     }
 )
+
+if ($SkipFlutter) { $sdks = @($sdks | Where-Object { $_.Name -ne 'flutter' }) }
 
 $gitDir = git -C $PSScriptRoot rev-parse --path-format=absolute --git-common-dir
 if ($LASTEXITCODE -ne 0) { throw 'Run this from a plan-attack checkout.' }
@@ -49,12 +55,21 @@ if (-not (Test-Path $telemetry)) { Set-Content $telemetry 'reporting=0' -Encodin
 foreach ($sdk in $sdks) {
     $target = Join-Path $tools $(if ($sdk.Target) { $sdk.Target } else { $sdk.Name })
     $stamp = Join-Path $target '.plan-attack-sha256'
+    $wanted = $sdk.Only
+    $adding = $false
     if (Test-Path $target) {
         if ((Test-Path $stamp) -and (Get-Content $stamp) -eq $sdk.Sha256) {
-            Write-Host "$($sdk.Name): already installed"
-            continue
+            # An older setup may have unpacked fewer files from the same archive.
+            $wanted = @($sdk.Only | Where-Object { $_ -and -not (Test-Path (Join-Path $target (Split-Path $_ -Leaf))) })
+            if (-not $wanted) {
+                Write-Host "$($sdk.Name): already installed"
+                continue
+            }
+            $adding = $true
         }
-        throw "$target is not the pinned version. Move or delete that folder, then run setup again."
+        else {
+            throw "$target is not the pinned version. Move or delete that folder, then run setup again."
+        }
     }
 
     $archive = Join-Path $tools "downloads\$($sdk.Name).zip"
@@ -71,10 +86,17 @@ foreach ($sdk in $sdks) {
     $unpacked = Join-Path $tools "downloads\$($sdk.Name)"
     if (Test-Path $unpacked) { Remove-Item $unpacked -Recurse -Force }
     New-Item -ItemType Directory $unpacked | Out-Null
-    & "$env:SystemRoot\System32\tar.exe" -xf $archive -C $unpacked $sdk.Only
+    & "$env:SystemRoot\System32\tar.exe" -xf $archive -C $unpacked $wanted
     if ($LASTEXITCODE -ne 0) { throw "Could not unpack $archive" }
 
     $source = (Resolve-Path (Join-Path $unpacked $sdk.Inner)).Path
+    if ($adding) {
+        Get-ChildItem $source -File | Move-Item -Destination $target
+        Remove-Item $archive
+        Remove-Item $unpacked -Recurse -Force
+        Write-Host "$($sdk.Name): added $($wanted -join ', ')"
+        continue
+    }
     # Self-contained mode: Godot keeps editor settings and templates beside the program.
     if ($sdk.Name -eq 'godot') { New-Item -ItemType File (Join-Path $source '_sc_') | Out-Null }
     Set-Content (Join-Path $source '.plan-attack-sha256') $sdk.Sha256 -Encoding Ascii

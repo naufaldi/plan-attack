@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@ui-sdk/web@0.1.0-beta.26/; style-src 'self' 'sha256-cEReegDi9rwqo6z2ihrxKQ8n5PBz6Rqn0LjZkNcUG/8='; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Break Orbit: play in your browser or on Android</title>
+<meta name="description" content="A three-minute pixel-art arcade shooter. Open the launch rail before the fleet runs out of air. Play it in your browser or download the Android test build.">
+<meta name="theme-color" content="#03070f">
+<link rel="icon" href="art/orbit.png" type="image/png">
+<link rel="preload" href="art/orbit_relay.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="web.css">
+<link rel="stylesheet" href="site.css">
+<script type="module" src="https://cdn.jsdelivr.net/npm/@ui-sdk/web@0.1.0-beta.26/browser/web.js" integrity="sha256-a5Ugn198MLe6RPajy7NGJqySt6LCaKaES7qYD5MnSTE=" crossorigin="anonymous"></script>
+<script type="module" src="site.js"></script>
+</head>
+<body>
+<main>
+
+<section class="hero" aria-labelledby="title">
+  <div class="scene" aria-hidden="true">
+    <div class="sky"></div>
+    <div class="ringed"></div>
+    <div class="planet"></div>
+    <div class="lane">
+      <div class="dock">
+        <div class="dock-run"><i class="rail"></i></div>
+        <div class="dock-run"><i class="rail"></i></div>
+      </div>
+      <i class="scout"></i>
+      <i class="round round-left"></i><i class="round round-right"></i>
+      <i class="round round-left late"></i><i class="round round-right late"></i>
+      <div class="craft">
+        <i class="hull-shadow"></i>
+        <i class="flame flame-left"></i><i class="flame flame-right"></i>
+        <i class="hull"></i>
+      </div>
+    </div>
+    <div class="berth"><div><i class="crane"></i><i class="transport"></i></div><div><i class="crane"></i><i class="transport"></i></div></div>
+  </div>
+
+  <div class="hero-copy">
+    <h1 id="title" aria-label="Break Orbit"><span data-word="BREAK">BREAK</span> <span data-word="ORBIT">ORBIT</span></h1>
+    <p class="premise">Open the rail. The fleet is running out of air.</p>
+    <p class="pitch">A three-minute arcade shooter. You steer. The guns never stop.</p>
+    <div class="actions">
+      <ui-button><a class="slab" data-slot="button" data-variant="solid" href="play/">
+        <svg class="icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1h2v10H2zM4 2h2v8H4zM6 3h2v6H6zM8 4h1v4H8zM9 5h1v2H9z"/></svg>
+        Play in browser</a></ui-button>
+      <ui-button><a class="slab slab-mint" data-slot="button" href="{{APK_PATH}}" download="{{APK_NAME}}" aria-describedby="apk-facts">
+        <svg class="icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M5 0h2v5H5zM2 4h8v1H2zM3 5h6v1H3zM4 6h4v1H4zM5 7h2v1H5zM0 8h2v4H0zM10 8h2v4h-2zM2 10h8v2H2z"/></svg>
+        Download APK</a></ui-button>
+    </div>
+    <p class="facts" id="apk-facts">Android test build {{VERSION}}, {{APK_MB}} MB. Needs {{ANDROID}} or later on a {{ABI}} phone.</p>
+  </div>
+</section>
+
+<section class="hangar" aria-labelledby="hangar-title">
+  <div class="windows" aria-hidden="true"></div>
+  <div class="wrap">
+    <div class="intro">
+      <h2 id="hangar-title">Three craft. One gun core.</h2>
+      <p>Iri Vale can arm one fighter. The other two stay docked. Pick a craft, one of its two guns and a difficulty. Everything is open from the start.</p>
+    </div>
+    <ul class="bays">
+      <li class="bay latch">
+        <div class="pad" aria-hidden="true"><i class="flame flame-left"></i><i class="flame flame-right"></i><i class="hull"></i></div>
+        <div class="bay-copy">
+          <h3>Latch</h3>
+          <p>Built to stand between a transport and whatever is coming. It takes the most hits and dodges the slowest.</p>
+          <dl>
+            <div><dt>Hull</dt><dd><span class="pips" aria-hidden="true"><i class="full"></i><i class="full"></i><i class="full"></i><i class="full"></i><i class="full"></i></span>5</dd></div>
+            <div><dt>Speed</dt><dd>85%</dd></div>
+            <div><dt>Spear</dt><dd>One heavy shot. Line it up.</dd></div>
+            <div><dt>Slug</dt><dd>Hits one light target, then the next.</dd></div>
+          </dl>
+        </div>
+      </li>
+      <li class="bay sweeper">
+        <div class="pad" aria-hidden="true"><i class="flame flame-left"></i><i class="flame flame-right"></i><i class="hull"></i></div>
+        <div class="bay-copy">
+          <h3>Rail Sweeper</h3>
+          <p>A maintenance craft that used to clear debris off the rail. Steady, wide and good against crowds.</p>
+          <dl>
+            <div><dt>Hull</dt><dd><span class="pips" aria-hidden="true"><i class="full"></i><i class="full"></i><i class="full"></i><i class="full"></i><i></i></span>4</dd></div>
+            <div><dt>Speed</dt><dd>100%</dd></div>
+            <div><dt>Twin</dt><dd>Two light shots. Land both.</dd></div>
+            <div><dt>Rapid</dt><dd>Fast shots from each side.</dd></div>
+          </dl>
+        </div>
+      </li>
+      <li class="bay viper">
+        <div class="pad" aria-hidden="true"><i class="flame flame-left"></i><i class="flame flame-right"></i><i class="hull"></i></div>
+        <div class="bay-copy">
+          <h3>Viper</h3>
+          <p>A courier racer that carried medicine between the ships. The fastest craft, with the thinnest hull.</p>
+          <dl>
+            <div><dt>Hull</dt><dd><span class="pips" aria-hidden="true"><i class="full"></i><i class="full"></i><i class="full"></i><i></i><i></i></span>3</dd></div>
+            <div><dt>Speed</dt><dd>120%</dd></div>
+            <div><dt>Burst</dt><dd>Four fast shots, then a pause.</dd></div>
+            <div><dt>Spread</dt><dd>Fly close to land all three.</dd></div>
+          </dl>
+        </div>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section class="route" aria-labelledby="route-title">
+  <div class="wrap intro">
+    <h2 id="route-title">Two minutes to Deadbolt</h2>
+    <p>The defense network took an evacuation for an attack. Its siege ship has clamped the only launch rail shut. Fight up four sectors to reach it.</p>
+  </div>
+  <ol class="sectors">
+    <li class="sector berth-yard"><div><h3>Berth Yard</h3><p><time>0:00</time> The transports are parked here, lights still on.</p></div></li>
+    <li class="sector capacitor"><div><h3>Capacitor Spine</h3><p><time>0:20</time> Catch a cell and your gun grows.</p></div></li>
+    <li class="sector lockdown"><div><h3>Lockdown Gate</h3><p><time>1:05</time> Rail turrets, beams and loose rock.</p></div></li>
+    <li class="sector clamp-head">
+      <div class="deadbolt" aria-hidden="true"><i class="crossbar"></i><i class="clamp clamp-left"></i><i class="clamp clamp-right"></i><i class="drive"></i></div>
+      <div><h3>Clamp Head</h3><p><time>1:50</time> Break the clamps. Open the rail.</p></div></li>
+  </ol>
+</section>
+
+<section class="install" aria-labelledby="install-title">
+  <div class="wrap">
+    <div class="ark" aria-hidden="true"></div>
+    <div class="install-main">
+      <h2 id="install-title">Put it on your phone</h2>
+      <ol class="steps">
+        <li>Download the APK on your Android phone.</li>
+        <li>Open the file. If Android asks, allow installs from the app you opened it with.</li>
+        <li>Tap Install, then open Break Orbit.</li>
+      </ol>
+      <div class="actions">
+        <ui-button><a class="slab" data-slot="button" data-variant="solid" href="{{APK_PATH}}" download="{{APK_NAME}}" aria-describedby="build-note">
+          <svg class="icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M5 0h2v5H5zM2 4h8v1H2zM3 5h6v1H3zM4 6h4v1H4zM5 7h2v1H5zM0 8h2v4H0zM10 8h2v4h-2zM2 10h8v2H2z"/></svg>
+          Download APK</a></ui-button>
+        <ui-button><a class="slab slab-steel" data-slot="button" href="play/">
+          <svg class="icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1h2v10H2zM4 2h2v8H4zM6 3h2v6H6zM8 4h1v4H8zM9 5h1v2H9z"/></svg>
+          Play in browser</a></ui-button>
+      </div>
+      <p>On a computer or an iPhone, play in the browser. The APK is for Android only.</p>
+    </div>
+    <div class="build">
+      <h3>This is a test build</h3>
+      <p id="build-note">It has one stage, placeholder sounds, no music and no saved progress. It is signed with a test key, so a later release may ask you to uninstall it first. Its speed has not been measured on phones yet.</p>
+      <dl>
+        <div><dt>Version</dt><dd>{{VERSION}} ({{VERSION_CODE}}), {{BUILD_TYPE}}</dd></div>
+        <div><dt>Runs on</dt><dd>{{ANDROID}} or later, {{ABI}}</dd></div>
+        <div><dt>Permissions</dt><dd>{{PERMISSIONS}}</dd></div>
+        <div><dt>Size</dt><dd>{{APK_BYTES}} bytes</dd></div>
+        <div><dt>SHA-256</dt><dd><code id="checksum">{{APK_SHA256}}</code></dd></div>
+      </dl>
+      <div class="copy" hidden>
+        <ui-button><button class="slab slab-steel slab-small" data-slot="button" id="copy">Copy checksum</button></ui-button>
+        <span role="status" id="copied"></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+<footer>
+  <div class="wrap">
+    <p>Break Orbit is an original game. Build {{BUILD_ID}}.</p>
+    <p>Made with <a href="licenses/godot.txt">Godot Engine</a> and <a href="licenses/ui-sdk.txt">UI SDK</a>.</p>
+  </div>
+</footer>
+</body>
+</html>

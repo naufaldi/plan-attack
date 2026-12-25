@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://main.gd" id="1"]
 [ext_resource type="Script" path="res://arena_view.gd" id="2"]
 [ext_resource type="PackedScene" path="res://hud.tscn" id="3"]
+[ext_resource type="Script" path="res://sfx.gd" id="4"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1")
@@ -11,3 +12,6 @@ script = ExtResource("1")
 script = ExtResource("2")
 
 [node name="HUD" parent="." instance=ExtResource("3")]
+
+[node name="Sfx" type="Node" parent="."]
+script = ExtResource("4")
