@@ -49,6 +49,15 @@ powershell -NoProfile -File tools\emulator.ps1         # start, install and open
 powershell -NoProfile -File tools\emulator.ps1 -Stop
 ```
 
+The website offers that APK and a browser build of the same game. One command exports both and writes the finished site to `build\site`:
+
+```powershell
+powershell -NoProfile -File tools\site.ps1            # add -SkipExport to reuse the last exports
+python -m http.server 8080 --bind 127.0.0.1 --directory build\site
+```
+
+It never publishes. When Naufaldi asks for that, use Netlify's command-line tool, because the web interface limits large files: `netlify deploy --no-build --dir build/site`. Afterward, confirm that `index.wasm` arrives as `application/wasm` and compressed.
+
 Run the check after changing `tools/` or `.agents/skills/`. It is not part of the game's tests.
 
 ## Skills

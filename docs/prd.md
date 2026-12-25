@@ -1,6 +1,6 @@
 # Break Orbit: product requirements
 
-What the first playable must do for the person holding the phone. The [technical requirements](trd.md) say how it works, and the [implementation plan](implementation-plan.md) gives the build order. The playable prototype covers steps 1 through 6, the step 6b variety pass, the step 6c mounted guns, asteroids and Threats roster, the step 6d Arcade pass and the step 6e hangar. The five-player test is still pending.
+What the first playable must do for the person holding the phone. The [technical requirements](trd.md) say how it works, and the [implementation plan](implementation-plan.md) gives the build order. The playable prototype covers steps 1 through 6, the step 6b variety pass, the step 6c mounted guns, asteroids and Threats roster, the step 6d Arcade pass, the step 6e hangar, the step 6f motion pass and the website and web game in steps 6g and 6h. The five-player test is still pending.
 
 ## The agreement
 
@@ -33,6 +33,7 @@ A new player picks up an Android phone, chooses one of three fighters, one of it
 | Scrap Belt reveal and log teaser that last until the app closes | Saved unlocks |
 | Final pixel art, sector backdrops, effects, sound, two music tracks | Radio chatter, voice, cutscenes, mid-flight story text |
 | Android phones, offline | iPhone build, tablets, store release |
+| A website that offers the Android test build and the same game in the browser (R57, R58) | Hosting accounts, a domain, release signing, analytics, keyboard flight |
 | | Settings screen, saved data, accounts, ads |
 
 ## Story
@@ -259,6 +260,18 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 - **R35.** During play the screen shows hull, **GUN 1/2/3**, **STAGE 1**, the slim Rail Progress Strip and Pause. Nothing else.
 - **R36.** Buttons are at least 48 dp, away from cutouts and gesture edges. Text contrast is at least 4.5:1.
 
+## Website
+
+- **R57. One page, two ways to play.** The site opens with a fighter leaving the berth, drawn large in Break Orbit's own pixel art. **PLAY IN BROWSER** and **DOWNLOAD APK** are both visible on the first screen of a phone and a computer, and each does what it says in one press.
+  - The APK is labeled a test build wherever it is offered. Its version, size, Android version, processor and permissions come from the file itself, and the page gives its SHA-256.
+  - The page says what the game is, how the three fighters differ, which four sectors lie ahead and how to install the APK. It makes no claim the game can't back up.
+  - Opening the page downloads neither the game nor the APK. Downloading works without JavaScript.
+  - The site controls work with a keyboard. The landing page fits a 320-pixel screen and holds still when the visitor asks for less motion. Flight uses touch or a mouse.
+- **R58. The same game in the browser.** The browser runs this Godot project, with the same rules, screens and art. A finger or a held mouse button steers.
+  - The game starts loading as soon as the page opens and shows real progress. If it can't load or the browser can't run it, the page says so and offers **TRY AGAIN** and the APK.
+  - Leaving the tab, the window or the game pauses the run (R20). Only Resume continues it.
+  - Fullscreen, Restart and the way back sit outside the playfield. Nothing is saved, as in the app (R21).
+
 ## Acceptance
 
 | ID | The MVP is accepted when | Covers |
@@ -295,6 +308,8 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 | A30 | A Slug hurts at most two different light targets and never passes a bulwark, a tower or Deadbolt. Burst fires four shots and pauses. Spread fires three angled shots at once | R50, T22 |
 | A31 | A pilot limited to 360 units/s with a 0.2 s delay on warnings clears the stage at rank 1 in all 18 combinations of fighter, gun mode and difficulty. Every difficulty stays inside the T16 limits, and Hard puts more pressure on that pilot than Normal, and Normal more than Easy | R42, R55, T16, T25 |
 | A32 | Every craft leans on the first tick of a dodge, reverses through neighboring frames and settles level, with the drawn craft always on its hull. Switching craft follows the tapped side, can be reversed at any tick and ends on the right one after 20 fast taps. Controls hold still and work mid-change, a pause freezes all flight motion, and a new run starts clean. A recorded run plays out the same as before the motion was added | R1, R56, T26 |
+| A33 | On a phone and a computer, a visitor sees both ways to play without scrolling. The downloaded APK matches the published size and SHA-256, with JavaScript off too | R57, T27 |
+| A34 | In a browser, with a mouse and with touch, a player gets from the hangar through flight, loss, Retry and the map. Leaving the tab or window pauses the run until Resume. A failed load offers another try and the APK | R58, T28 |
 
 A15 and A16 are checked in the running game and its captures. They say the opening and map are built as described, not that people understand or enjoy them. Whether players come back is judged only by A11, with five new players.
 
@@ -317,6 +332,7 @@ On December 25 he asked for smooth motion everywhere, naming dodging and changin
 - **Three difficulties.** This replaces the earlier decision to have one. The player picks Easy, Normal or Hard in the hangar. Each has its own fixed schedule. Nothing scales with the fighter, mode or rank, and nothing is random.
 - **Rail defenses and debris.** Rail Turrets fire a three-shot sweep. A Siege Tower hits for two hull points with a heavy shell. Only the largest hit applies when several threats connect at once. Large asteroids split into two small ones. The Field Log gives each threat a portrait and a counter.
 - **Android first.** An iPhone build needs a Mac and is separate work.
+- **A website with both.** On December 25, 2026, Naufaldi asked for a site where people can download the APK and play in their browser, styled like the game (R57, R58). The site is static and built for Netlify. Publishing it is a separate step.
 - **No settings or saved data.** Phone volume controls sound. The Scrap Belt reveal follows the same rule.
 - **No radio lines.** Text would weaken the muted-story test.
 - **Three fighters, one gun core.** This replaces the earlier decision to have two that differ only in firing pattern. They differ in hull, top speed and guns, and all must clear at rank 1.

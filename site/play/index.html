@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@ui-sdk/web@0.1.0-beta.26/; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Play Break Orbit</title>
+<meta name="description" content="Play Break Orbit in your browser. Drag to steer. The guns never stop.">
+<meta name="theme-color" content="#03070f">
+<link rel="icon" href="../art/orbit.png" type="image/png">
+<link rel="stylesheet" href="../web.css">
+<link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="play.css">
+<script type="module" src="https://cdn.jsdelivr.net/npm/@ui-sdk/web@0.1.0-beta.26/browser/web.js" integrity="sha256-a5Ugn198MLe6RPajy7NGJqySt6LCaKaES7qYD5MnSTE=" crossorigin="anonymous"></script>
+<script type="module" src="play.js"></script>
+  <noscript><style>#loading-title, #amount, #restart { display: none; }</style></noscript>
+</head>
+<body class="play">
+<header class="bar">
+  <a class="tool" href="../">
+    <svg class="icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1h2v2H6zM4 3h2v2H4zM2 5h2v2H2zM4 7h2v2H4zM6 9h2v2H6zM4 5h7v2H4z"/></svg>
+    Exit</a>
+  <h1>Break Orbit</h1>
+  <div class="tools">
+    <ui-button><button class="tool" data-slot="button" id="restart">
+      <svg class="icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1h5v2H3zM8 2h2v2H8zM10 4h2v4h-2zM8 8h2v2H8zM3 9h5v2H3zM1 8h2v2H1zM0 5h2v3H0zM0 1h2v4H0zM2 3h3v2H2z"/></svg>
+      <span>Restart</span></button></ui-button>
+    <ui-button><button class="tool" data-slot="button" id="fullscreen" hidden>
+      <svg class="icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M0 0h5v2H2v3H0zM7 0h5v5h-2V2H7zM0 7h2v3h3v2H0zM10 7h2v5H7v-2h3z"/></svg>
+      <span>Fullscreen</span></button></ui-button>
+  </div>
+</header>
+
+<main class="stage" id="stage">
+  <iframe id="game" title="Break Orbit game" allow="autoplay; fullscreen" hidden></iframe>
+
+  <section class="notice" id="loading" aria-labelledby="loading-title">
+    <div class="pad" aria-hidden="true"><i class="flame flame-left"></i><i class="flame flame-right"></i><i class="hull"></i></div>
+    <h2 id="loading-title">Fueling up</h2>
+    <ui-progress id="progress" aria-labelledby="loading-title" max="{{GAME_BYTES}}">
+      <ui-progress-track><ui-progress-indicator></ui-progress-indicator></ui-progress-track>
+    </ui-progress>
+    <p id="amount">{{GAME_MB}} MB to load</p>
+    <p class="how">Drag with a finger, or hold the mouse button and drag. The guns fire by themselves.</p>
+    <p class="slow" id="slow" role="status"></p>
+    <noscript><p>The game needs JavaScript. You can still <a href="../{{APK_PATH}}" download="{{APK_NAME}}">download the Android test build</a>.</p></noscript>
+  </section>
+
+  <section class="notice" id="failure" role="alert" hidden>
+    <h2 id="failure-title"></h2>
+    <p id="failure-text"></p>
+    <div class="actions">
+      <ui-button><button class="slab" data-slot="button" data-variant="solid" id="retry">Try again</button></ui-button>
+      <ui-button><a class="slab slab-mint" data-slot="button" href="../{{APK_PATH}}" download="{{APK_NAME}}">Download APK</a></ui-button>
+    </div>
+    <p>The APK is a test build for Android phones.</p>
+  </section>
+
+  <section class="notice" id="small" role="status" hidden>
+    <h2>Too short to fly</h2>
+    <p>Turn your phone upright, or make this window taller. A run in progress is paused.</p>
+  </section>
+</main>
+</body>
+</html>

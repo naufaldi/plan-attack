@@ -375,7 +375,8 @@ func _input(event: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	match what:
-		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
+		# A browser reports only the window's focus (T28).
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 			_pause()
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 			_back_pressed()

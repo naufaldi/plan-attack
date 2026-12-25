@@ -2130,6 +2130,7 @@ func test_an_interruption_freezes_the_run_until_resume() -> void:
 	tick_main(main, 1)
 	main.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	main.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	main.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
 	var frozen := [main.encounter.ticks, main.encounter.ship]
 	var shot_pos: Vector2 = main.encounter.enemy_shots[0].position
 	main.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
@@ -2372,6 +2373,29 @@ func test_finger_left_on_launch_button_never_steers() -> void:
 	drag_event(4, Vector2(105, 600), Vector2(5, 0))
 	tick_main(main, 1)
 	check(main.encounter.ship, Vector2(185, 520), "a new touch steers")
+	main.free()
+
+
+## A browser sends only the window's focus notifications (T28).
+func test_a_browser_losing_focus_pauses_until_resume() -> void:
+	var main: Node = await start_flight()
+	touch(0, Vector2(100, 600), true)
+	drag_event(0, Vector2(105, 600), Vector2(5, 0))
+	tick_main(main, 1)
+	drag_event(0, Vector2(145, 600), Vector2(40, 0))
+	main.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	check(main.paused, true, "losing the window pauses")
+	var frozen := [main.encounter.ticks, main.encounter.ship]
+	main.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_IN)
+	tick_main(main, 30)
+	check([main.encounter.ticks, main.encounter.ship], frozen, "coming back doesn't resume")
+	var resume: Vector2 = main.hud.resume_rect().get_center()
+	touch(1, resume, true)
+	touch(1, resume, false)
+	tick_main(main, 1)
+	check(main.paused, false, "Resume continues")
+	check(main.encounter.ticks, int(frozen[0]) + 1, "from the same tick")
+	check(main.encounter.ship, frozen[1], "without the unused drag")
 	main.free()
 
 

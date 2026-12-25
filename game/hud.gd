@@ -42,6 +42,9 @@ var _gun_heat := 0
 
 
 func _ready() -> void:
+	if OS.has_feature("web"):
+		# The display font has no comma, plus or percent. A browser lends no system font.
+		menu.FONT.fallbacks = [ThemeDB.fallback_font]
 	band.draw.connect(_draw_rail_progress)
 	_pip_full = AtlasTexture.new()
 	_pip_full.atlas = HULL_TEX
@@ -156,7 +159,16 @@ func _fit_safe_area() -> void:
 	if OS.has_feature("mobile"):
 		area = safe_rect(view, get_viewport().get_final_transform(), DisplayServer.get_display_safe_area())
 		units_per_dp = DisplayServer.screen_get_dpi() / 160.0 / get_viewport().get_final_transform().get_scale().x
+	elif OS.has_feature("web"):
+		units_per_dp = _canvas_pixel_ratio() / get_viewport().get_final_transform().get_scale().x
 	fit(area, units_per_dp)
+
+
+## Canvas pixels in one CSS pixel. The website's frame can draw the canvas larger
+## than it is shown (T28). Any other page uses the browser's own ratio.
+func _canvas_pixel_ratio() -> float:
+	var page: JavaScriptObject = JavaScriptBridge.get_interface("breakOrbitPage")
+	return float(page.pixelRatio) if page != null else DisplayServer.screen_get_scale()
 
 
 ## Lays the HUD out in the area clear of cutouts. On a short phone the cutout

@@ -1,6 +1,6 @@
 # Break Orbit: implementation plan
 
-Eleven steps from an empty project to a finished Stage 1. Build what the [product requirements](prd.md) ask for, the way the [technical requirements](trd.md) describe. Those two are [the agreement](prd.md#the-agreement). This page only sets order and proof. The [build guide](development-guide.md) has the hands-on advice for each part. The prototype in `game/` covers steps 1 through 6 and the step 6b, 6c, 6d, 6e and 6f expansions. The step 7 playtest still decides whether to proceed to final sound production beyond the prototype cues.
+Eleven steps from an empty project to a finished Stage 1. Build what the [product requirements](prd.md) ask for, the way the [technical requirements](trd.md) describe. Those two are [the agreement](prd.md#the-agreement). This page only sets order and proof. The [build guide](development-guide.md) has the hands-on advice for each part. The prototype in `game/` covers steps 1 through 6 and the expansions in steps 6b through 6f. Steps 6g and 6h add the website and browser build. The step 7 playtest still decides whether to proceed to final sound production beyond the prototype cues.
 
 Steps 1 to 6 use plain shapes. Step 4 starts with the first thirty seconds, so they can be tried before the later waves and the boss exist. Step 7 decides whether the whole fight is fun. Only then does anyone draw final art.
 
@@ -227,6 +227,30 @@ The two to four tries goal is for step 7. If a value has to move, change one at 
 - `--only=test_motion_` covers lean, engines, switching, reversing, touch areas, pause, reset, launch, leaving enemies and Deadbolt's arrival.
 - Strips of consecutive moments at 360×640 and 360×800, plus two recorded clips, are looked at by eye. Settled screens match the ones from 6e except where the motion pass lists a change.
 - Frame times on a phone are still part of T12.
+
+### 6g. Download site
+
+**Result:** a visitor sees the game, and can get the Android test build from a static site. Covers R57 and A33, with T27. **Needs:** 6e.
+
+**Build:** `site/`, `tools\site.ps1`, the Netlify settings and the credits for reused art and UI SDK.
+
+**Proof:**
+- The download through the page has the size and SHA-256 the page shows, with JavaScript on, off, and with the CDN blocked.
+- A wrong APK, a missing file and a leftover token each stop the build.
+- Captures from 320 pixels wide to ultrawide. Keyboard focus, contrast, 200% zoom and reduced motion are checked in the running page.
+
+### 6h. Play in the browser
+
+**Result:** the same game runs in a browser from the hangar to Retry. Covers R58 and A34, with T28. **Needs:** 6g.
+
+**Build:** the `Web` preset, the pause and touch-size changes in `game/`, and the play page.
+
+**Proof:**
+- The interruption tests also send the window's focus notification and stop on the same tick.
+- One run with a mouse and one with touch reach flight, loss, Retry and the map. One tap makes one step in the hangar.
+- Hiding the tab, leaving the window and pressing a page button each pause the run.
+- A blocked download and a browser without WebGL 2 each show their message and the APK.
+- **Phone:** open the site in a phone's own browser. Speed, heat and sound there are unknown until then.
 
 ### 7. Decide whether it is fun
 

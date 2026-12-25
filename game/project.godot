@@ -21,6 +21,7 @@ window/handheld/orientation=1
 
 buffering/agile_event_flushing=true
 pointing/emulate_touch_from_mouse.windows=true
+pointing/emulate_touch_from_mouse.web=true
 
 [rendering]
 

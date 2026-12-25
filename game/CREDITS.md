@@ -122,6 +122,19 @@ placeholders; no external recordings or licences apply.
 | `loss` | Fighter lost |
 | `button` | Menu button tapped |
 
+## Website (`site/`)
+
+The website reuses the sheets and font above, copied from `game/art/` when it is
+built. Its layout, icons and other drawings were made for Break Orbit by Claude
+Code at Naufaldi's request.
+
+| File | Creator | Source | Licence |
+| --- | --- | --- | --- |
+| `site/web.css` | UI SDK authors | `@ui-sdk/web` 0.1.0-beta.26, `browser/web.css`, unmodified | Apache-2.0, in `site/licenses/ui-sdk.txt` |
+
+The page also loads that version's script from jsDelivr. The browser build
+contains the Godot Engine, under the MIT licence, in `site/licenses/godot.txt`.
+
 ## Other notes
 
 - Generated Godot `.import` files and `.uid` files are engine metadata, not

@@ -1,12 +1,12 @@
 # Break Orbit: technical requirements
 
-How the first playable works. It implements the [product requirements](prd.md) in the order set by the [implementation plan](implementation-plan.md). The playable prototype covers steps 1 through 6, the step 6b variety pass, the step 6c mounted guns, asteroids and Threats roster, the step 6d Arcade pass, the step 6e hangar and the step 6f motion pass. Release performance on phones remains unmeasured.
+How the first playable works. It implements the [product requirements](prd.md) in the order set by the [implementation plan](implementation-plan.md). The playable prototype covers steps 1 through 6, the step 6b variety pass, the step 6c mounted guns, asteroids and Threats roster, the step 6d Arcade pass, the step 6e hangar, the step 6f motion pass and the website and web export in steps 6g and 6h. Release performance on phones remains unmeasured.
 
-Both specs are [the agreement](prd.md#the-agreement). T1 to T26 are fixed, and so are values marked †. Values marked *tentative* are for playtests to tune. Changing anything fixed needs Naufaldi's agreement, plus a matching update to the spec and its issues.
+Both specs are [the agreement](prd.md#the-agreement). T1 to T28 are fixed, and so are values marked †. Values marked *tentative* are for playtests to tune. Changing anything fixed needs Naufaldi's agreement, plus a matching update to the spec and its issues.
 
 ## Stack
 
-**T1.** Use this stack and no other dependency.
+**T1.** The game uses this stack and no other dependency. The website is separate (T27).
 
 | Choice | Decision | Why |
 | --- | --- | --- |
@@ -513,6 +513,30 @@ Sound cues added to the procedural `sfx.gd` placeholders keep the same event-dri
 | `enemy_destroyed` with `kind == &"asteroid"` | `rock_break` | Short shatter sound in place of the regular explosion |
 
 New shot cues stay below the warning level in amplitude; `warn_heavy` stays audible over fire. The route chime is brief and softer than warnings. Neither feeds back into rules.
+
+## Website
+
+**T27.** The site is static files, built by one command from this repository.
+
+- `site/` holds plain HTML, CSS and JavaScript with no package manager. `tools\site.ps1` exports the APK and the web game from the same checkout, then writes the finished site to `build/site/`. Git ignores it.
+- The script reads the APK's facts with `aapt2` and checks its signature with `apksigner`. It fills them into the page as escaped text. It stops on a wrong package name, a missing file or link, a leftover token, or a local path or key in the output.
+- Art and the display font are copied from `game/art/` at build time, so the site never holds a second copy. Sprites appear at whole-number CSS scales with `image-rendering: pixelated`.
+- Interface parts come from UI SDK for the web, pinned to one version. `site/web.css` is its unmodified stylesheet. Its script loads from the pinned CDN address with an integrity hash. Links and buttons still work if that script never arrives.
+- Every address is relative. The APK and the game sit in names that include a hash, so a cached page never pairs with another build's files.
+- A policy in each page limits scripts to the site and the pinned UI SDK path. The play page also allows inline styles, because UI SDK's progress bar sets its width with one. The frame that runs the game loads no outside script. `site/_headers` sets file types, caching and framing rules for Netlify.
+- Netlify's own build machines can't run these Windows tools. `netlify.toml` names the output folder and no build command. Publish the folder with Netlify's command-line tool.
+
+**T28.** The browser build is a second export of the same project.
+
+- The `Web` preset exports a release build without threads, so the host needs no cross-origin isolation headers. Debug keys and flags are absent, as in any release build. The game needs WebGL 2.
+- `site/play/index.html` owns the loading, error and too-small messages and the buttons. `site/play/frame.html` runs the engine in a same-origin frame, so page controls never share a script or a layer with the game.
+- **Size.** The page sets the canvas size (`canvasResizePolicy` 0), so T2's whole-number scaling still holds. The game renders at a whole-number scale and the browser fits the picture to the frame. That scale is the largest one that fits, or the next one up when the largest would fill less than 85% of the frame, or 97% at a scale of 1. A canvas that isn't an exact multiple of the base size would get a black margin.
+- **Touch size.** `HUD` reads how many canvas pixels make one CSS pixel from the frame, and treats a CSS pixel as 1 dp.
+- **Text.** The display font leaves out a few marks, such as the comma and percent sign. Android supplies them from a system font. A browser doesn't, so the web build falls back to Godot's built-in font.
+- **Input.** `emulate_touch_from_mouse` is on for the web, so a held mouse button is the steering finger. The frame hides key presses from the engine. The game uses none, and the engine would otherwise block Tab and the browser's shortcuts.
+- **Pause.** `Main` also pauses on `NOTIFICATION_WM_WINDOW_FOCUS_OUT`, because the web build never sends `APPLICATION_FOCUS_OUT`. When the tab hides, the window loses focus or the frame gets too small, the frame takes focus off the canvas, which sends that notification.
+- **Sound** starts with the player's first press, as browsers require.
+- T12's target is for phones and stays unmeasured there. Report browser measurements with the computer they came from.
 
 ## Audio
 
