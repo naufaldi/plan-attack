@@ -103,8 +103,8 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ui-ring); outli
 
 /* ---- sprites ------------------------------------------------------------- */
 
-.scene i, .pad i, .deadbolt i, .ark, .windows { display: block; image-rendering: pixelated; background-repeat: no-repeat; }
-.scene i, .pad i, .deadbolt i { position: absolute; }
+.scene i, .pad i, .vista i, .ark, .windows { display: block; image-rendering: pixelated; background-repeat: no-repeat; }
+.scene i, .pad i, .vista i { position: absolute; }
 
 .hull, .hull-shadow {
   width: calc(224 * var(--px)); height: calc(192 * var(--px));
@@ -320,48 +320,88 @@ dt { font-size: 0.875rem; color: var(--mint); }
   .bay + .bay .bay-copy { padding-left: 28px; }
 }
 
-/* ---- route --------------------------------------------------------------- */
+/* ---- the convoy route ---------------------------------------------------- */
 
 .route { background: var(--space); }
-.sectors { --bolt: 1px; display: grid; margin-top: 36px; }
-.sector {
-  --sky: 0;
-  position: relative; isolation: isolate; overflow: clip;
-  min-height: 300px;
-  display: grid; align-content: end;
-  padding: 24px var(--gutter);
-}
-.sector::before {
-  content: ""; position: absolute; inset: 0; z-index: -1;
-  width: max(100%, calc(360 * var(--px))); left: var(--from, 0); right: var(--to, auto);
+.chapters { --bolt: 1px; display: grid; margin-top: 36px; }
+.chapter { position: relative; isolation: isolate; overflow: clip; background: var(--ground); }
+.vista { position: relative; height: clamp(230px, 27vw, 350px); overflow: clip; }
+.vista::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 50%; z-index: -2;
+  width: calc(360 * var(--px)); transform: translateX(-50%);
   image-rendering: pixelated;
   background: url("art/horizons.png") calc(var(--sky) * -360 * var(--px)) calc(var(--y) * -1 * var(--px)) / calc(1440 * var(--px)) auto no-repeat;
   filter: brightness(1.75) saturate(1.1);
 }
-.sector::after { content: ""; position: absolute; inset: auto 0 0; height: 190px; z-index: -1; background: linear-gradient(transparent, var(--ground) 62%); }
-.sector h3 { font-size: 1.375rem; }
-.sector p { margin-top: 6px; color: #d9e2ea; }
-.sector time { color: var(--amber); font-size: 1rem; margin-right: 6px; }
-.berth-yard { --sky: 0; --y: 520; --ground: #030e1a; }
-.capacitor { --from: auto; --to: 0; --sky: 1; --y: 345; --ground: #140d1f; }
-.lockdown { --sky: 2; --y: 215; --ground: #0d0c22; }
-.clamp-head { --from: calc(50% - 180 * var(--px)); --sky: 3; --y: 325; --ground: #0b0a14; }
-.deadbolt { position: absolute; left: 50%; top: 0; --px: var(--bolt); }
+.vista::after { content: ""; position: absolute; inset: auto 0 0; height: 32%; z-index: -1; background: linear-gradient(transparent, var(--ground)); }
+.mission { padding: 0 clamp(20px, 2.6vw, 54px) 40px; }
+.mission h3 { font-size: clamp(1.5rem, 2.4vw, 2.25rem); }
+.mission h3 span { display: block; color: var(--amber); font-size: 1rem; margin-bottom: 10px; }
+.mission p { margin-block: 16px 22px; color: #d9e2ea; max-width: 44ch; }
+.legs {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+  border-top: 2px solid var(--ui-border); padding-top: 16px;
+  color: var(--ui-muted-foreground); font-size: 0.9375rem; counter-reset: leg;
+}
+.legs li { display: flex; align-items: baseline; gap: 8px; counter-increment: leg; }
+.legs li::before { content: counter(leg, decimal-leading-zero); color: var(--mint); font: 0.75rem var(--display); }
+
+.launch-rail { --sky: 0; --y: 525; --ground: #041326; }
+.launch-rail .vista::before { left: 0; transform: none; }
+.scrap-belt { --sky: 2; --y: 284; --ground: #110e24; }
+.relay-crown { --sky: 3; --y: 340; --ground: #110d1d; }
+.relay-crown .vista::before { background-position-y: calc(50% + 236px); }
+.deadbolt { position: absolute; left: 50%; top: calc(48% - 104 * var(--bolt)); --px: var(--bolt); }
 .deadbolt i { left: 0; top: 0; }
 .crossbar { width: calc(224 * var(--px)); height: calc(72 * var(--px)); margin: calc(74 * var(--px)) 0 0 calc(-112 * var(--px)); background: url("art/crossbar.png") calc(-448 * var(--px)) 0 / calc(1120 * var(--px)) auto; }
 .clamp { width: calc(120 * var(--px)); height: calc(96 * var(--px)); background-image: url("art/clamps.png"); background-size: calc(960 * var(--px)) auto; margin-top: calc(52 * var(--px)); }
 .clamp-left { margin-left: calc(-150 * var(--px)); }
 .clamp-right { margin-left: calc(30 * var(--px)); background-position-y: calc(-96 * var(--px)); }
 .drive { width: calc(96 * var(--px)); height: calc(96 * var(--px)); margin: calc(62 * var(--px)) 0 0 calc(-48 * var(--px)); background: url("art/drive.png") 0 0 / calc(288 * var(--px)) auto; }
-@media (min-width: 600px) { .sectors { grid-template-columns: 1fr 1fr; } }
-@media (min-width: 900px) {
-  .sectors { grid-template-columns: repeat(4, 1fr); }
-  .sector { min-height: 620px; padding: 32px 28px; }
-  .sector p { min-height: 3.1em; }
-  .berth-yard { --y: 440; } .capacitor { --y: 220; } .lockdown { --y: 140; } .clamp-head { --y: 260; }
+.ore {
+  --rock: 2px; width: calc(64 * var(--rock)); height: calc(64 * var(--rock));
+  background: url("art/asteroids.png") 0 calc(-64 * var(--rock)) / calc(1024 * var(--rock)) auto no-repeat;
+  animation: tumble 6.4s steps(16) infinite;
 }
-@media (min-width: 900px) and (max-width: 1440px) { .sectors { --px: 1px; } }
-@media (min-width: 1441px) { .sectors { --bolt: 2px; } .sector { min-height: 760px; } .berth-yard { --y: 480; } .capacitor { --y: 300; } .lockdown { --y: 190; } .clamp-head { --y: 290; } }
+.ore:first-child { left: 0; top: 6%; }
+.ore:nth-child(2) { right: 6%; top: 46%; animation-delay: -2s; animation-direction: reverse; --rock: 1px; }
+.ore:nth-child(3) { left: 23%; top: 69%; background-position-y: 0; --rock: 1px; animation-delay: -3.5s; }
+@keyframes tumble { to { background-position-x: calc(-1024 * var(--rock)); } }
+.recorder {
+  --unit: 3px; left: 50%; top: 48%;
+  background: url("art/logbook.png") no-repeat; background-size: calc(448 * var(--unit)) auto;
+  /* Keep only the recorder and its antenna signal from the Field Log portrait. */
+  clip-path: polygon(32% 6%, 67% 6%, 95% 21%, 89% 27%, 77% 23%, 68% 34%, 79% 42%, 79% 88%, 68% 100%, 31% 100%, 21% 91%, 21% 44%, 30% 36%, 23% 26%, 14% 31%, 4% 25%);
+  margin: calc(-20 * var(--unit)) 0 0 calc(-14 * var(--unit));
+  width: calc(31 * var(--unit)); height: calc(40 * var(--unit));
+  background-position: calc(-343 * var(--unit)) 0;
+  animation: hover 2.4s steps(6) infinite alternate;
+}
+.relay {
+  /* Use the transparent antenna from the rail's foreground scenery. */
+  width: 220px; height: 240px; left: calc(50% - 94px); top: calc(47% - 56px);
+  background: url("art/gantries.png") -458px -1690px / 1440px auto no-repeat;
+  filter: brightness(2.2);
+  mask-image: linear-gradient(#000 60%, transparent 92%);
+}
+.beacon {
+  left: calc(50% - 50px); top: calc(47% - 50px); width: 8px; height: 8px;
+  background: var(--ui-primary); box-shadow: 0 0 14px 5px var(--mint);
+  animation: signal 3s steps(1) infinite;
+}
+@keyframes signal { 0%, 9%, 22%, 100% { opacity: 0; } 4%, 17% { opacity: 1; } }
+@media (min-width: 640px) and (max-width: 959px) {
+  .chapter { display: grid; grid-template-columns: 42% 1fr; align-items: center; }
+  .vista { height: 100%; }
+  .mission { padding-block: 36px; }
+}
+@media (min-width: 960px) {
+  .chapters { grid-template-columns: repeat(3, 1fr); }
+  .chapter { display: grid; grid-row: span 2; grid-template-rows: subgrid; }
+  .mission { display: flex; flex-direction: column; }
+  .legs { margin-top: auto; }
+}
+@media (min-width: 1800px) { .chapters { --px: 3px; --bolt: 2px; } }
 
 /* ---- install ------------------------------------------------------------- */
 

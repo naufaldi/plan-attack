@@ -1,15 +1,15 @@
 # Break Orbit
 
-A stalled evacuation fleet has three small craft and one working gun core. You choose which craft carries it and how its gun fires, then drop away from the last lit transport. By the time you reach the front of the convoy, that gun can be firing across three lanes. Ahead, a siege ship has bolted itself to the launch rail. Punch through its armor and watch the transports race past you into orbit.
+Five transports wait under Rail 01. Their windows are going dark one deck at a time. Iri Vale can arm one fighter. Her sister Nell is aboard Sable-4, and the only signal getting through is a cabin lamp blinking twice.
 
-**First playable:** Choose a fighter, gun mode and difficulty, pick *Launch Rail* on the orbital map, and fly one portrait stage from takeoff through the first boss. The map shows four route sectors and an optional Field Log. Aim for a three-minute clear. The [product requirements](prd.md) turn this proposal into rules to build against, the [technical requirements](trd.md) say how they work, and the [implementation plan](implementation-plan.md) sets the order. Where this page differs from those requirements, [they win](prd.md#the-agreement). The [build guide](development-guide.md) has hands-on advice. The playable prototype is built. Playtests are still pending.
+**Play the campaign.** Pick a fighter, gun mode and difficulty, then launch from the orbital map. Follow the fleet from **Launch Rail** through **Scrap Belt** to **Relay Crown**. Each flight has four named sectors and a boss. A clean run takes about three minutes per chapter. [Play in a browser](https://break-orbit.pages.dev/play/) or [download the Android test build](https://break-orbit.pages.dev/#install-title). See the [game rules](prd.md), [technical requirements](trd.md) and [build guide](development-guide.md) for implementation details.
 
 ## What levels up?
 
 | Progress | How it changes | What survives a retry |
 | --- | --- | --- |
-| Stage | Destroy the boss to clear the stage. In a future campaign, each first clear unlocks the next numbered stage. | Future stage unlocks stay open. The prototype only offers Stage 1 and shows Stage 2 (Scrap Belt) as unavailable until the app closes. |
-| Weapon | Pick one of two gun modes in the hangar. Fly over a dropped power cell to raise the gun one rank, up to rank 3. | Nothing. Every launch starts at rank 1, including replays and future stage starts. |
+| Chapter | Defeat Deadbolt to open Scrap Belt and Shear to open Relay Crown. Pick an open chapter on the map. | Earned chapters stay open in this session. Closing the game or reloading the page starts a new one. |
+| Weapon | Pick one of two gun modes in the hangar. Fly over a dropped power cell to raise the gun one rank, up to rank 3. | The gun mode stays selected. Every launch starts at rank 1, including retries, replays and the next chapter. |
 | Opposition | Ships screen the guns bolted to the rail. Broken ore drifts through the shooting lanes. The Siege Tower can take two hull points with one shell. | The same waves return in the same order on each difficulty, regardless of fighter, gun rank or mode. |
 
 No XP, shop or equipment screen. You can see the difference a pickup makes on the next shot. Miss both cells and you can still beat the boss.
@@ -22,7 +22,7 @@ Launch Rail climbs through four named sectors toward Deadbolt. The map is a pict
 
 Sector arrival times are 0:00 Berth Yard, 0:20 Capacitor Spine, 1:05 Lockdown Gate and 1:50 Clamp Head, with Deadbolt active at 2:00. Each pin shows its flight time. The map distinguishes first contact at 1:50 from the first harmful warning at 2:00. From the Launch tap, add two seconds for the drop. During flight a slim four-segment progress strip in the HUD status band shows the ship moving toward a Deadbolt lock pip, which lights at 2:00. There are no countdown digits.
 
-The map stays one tap to launch. The optional **Field Log** button and four tappable sector pins open the Field Log without slowing a fast launch. After a clear, Scrap Belt appears on the clear screen and map as the next destination, not available yet.
+**Launch** always takes one tap on an open route. Tap **Field Log** or one of the four sector pins to inspect the route before takeoff. After the first clear, **Next Chapter** takes you to Scrap Belt.
 
 ### Two blinks
 
@@ -36,7 +36,7 @@ The Field Log lives only on the orbital map. It has three tabs and never opens d
 | --- | --- |
 | Route | The four sectors with their arrival times and short notes on what waits there. A sector pin opens this tab with that sector selected. |
 | Craft | Pilot Iri Vale, the single Mk-IV Gun Core, the two craft left docked, and what each gun mode does. |
-| Threats | Tap any of 15 portraits to see its health, damage, attack pattern, counter and place in the evacuation story. |
+| Threats | Tap a chapter portrait to see its health, damage, attack pattern, counter and place in the evacuation story. |
 
 Route notes:
 - `0:00 · BERTH YARD`: Five transports wait with their lamps on. Nell signals from a cabin aboard Sable-4 and Iri drops away.
@@ -60,7 +60,7 @@ Threat notes:
 - Rail discharges have shaken loose two sizes of asteroid. Hot cracks spread through the big ones. Shoot one early and let its two fragments drift apart.
 - Deadbolt grips Rail 01 with two clamps. Each jaw fires down from its own barrel. After either jaw breaks, a row of launch ports feeds the walls of pellets that guard the drive.
 
-After the first clear, Route adds: `NEXT · SCRAP BELT (LOCKED)`: A recorder aboard the sorting ship Shear has a signed copy of the evacuation order. Someone removed the seal by hand. Who had access to the relay?
+Deadbolt’s clamps come loose, but the defense fleet is still tracking the convoy. A signal leads Iri to Shear, the sorting ship that logged the last signed evacuation order.
 
 ### One gun, three craft
 
@@ -116,16 +116,49 @@ On victory, clear the bullets. The remaining clamp springs loose. Light the coil
 - `TWO BLINKS FROM SABLE-4.`
 - `NELL IS SAFE. IRI BLINKS BACK.`
 
-Then reveal Scrap Belt on the clear screen and map as the next destination, not available yet, and unlock its Field Log teaser. Offer **Replay** and **Map**. On defeat, hold the last hit on screen and offer **Retry**. Retry and Replay keep the same craft, gun mode and difficulty, and restart at the first wave with full hull and rank 1. Go back from the map to change them.
+**Next Chapter** takes Iri to the wrecks. **Replay** starts another attempt with the same loadout. **Map** lets the player choose a route or return to the hangar. On defeat, **Retry** starts the same chapter with full hull and a rank 1 gun.
 
-## Where the campaign could go
+## Stage 2: Scrap Belt
 
-Stop the prototype at the launch. These stages explain what a clear would mean in a longer game.
+Shear once sorted derelict ships into salvage lanes. Its recorder kept the last signed evacuation order. Now its cutters are turning toward the convoy.
 
-| Stage | What changes | Boss and payoff |
-| --- | --- | --- |
-| 2. Scrap Belt | Drifting salvage corridor beyond Rail 01. Weave between drifting hulls while salvage drones and sentries aim through the gaps. | Break the sorting ship *Shear* to open a path through the wreckage. Its recorder holds the relay logs that triggered Directive 4. |
-| 3. Relay Crown | Climb the orbital antenna ring. Staggered pulses force a choice between following a safe gap and crossing for a cell. | Destroy the rotating transmitters on *Choirmaster*. The defense fleet stands down and the convoy leaves under escort. |
+| Sector | What changes for Iri |
+| --- | --- |
+| Outer Drift, 0:00 | Steer behind a drifting wreck to block a shot. Slip out from cover to fire back. |
+| Breaker Lanes, 0:20 | A Magpie races you to the skiff’s cell. Shoot the thief before it carries the cell out of reach. |
+| Magnet Yard, 1:05 | A Winch hauls your cover sideways. Shoot its lit spool before the pull, or follow the wreck to stay behind it. |
+| Sorting Floor, 1:50 | Shear lowers its arms over the belt. Watch the rehearsal before the cutting beam goes live at 2:00. |
+
+### Shear
+
+Keep the slab between your fighter and the cutter as it sweeps. Move out to take down each arm. Once both break, slip under a falling block and let your gun drive it back up the chute. While the hopper is jammed, line up with its exposed core. Another block arrives after a miss.
+
+### The fifth name
+
+The order is genuine. Iri counts the ships on it twice. Four names. No Sable-4.
+
+Nell broke the seal before the fleet could leave without her ship. She expected a delay and a recount. Instead, Directive 4 flagged every launch as hostile. Opening the rail got the transports moving, but the relay is still broadcasting the alert.
+
+## Stage 3: Relay Crown
+
+A new order comes through from Nell. This one names all five ships. Iri needs a gap in Choirmaster’s broadcast to send it to the guards before the convoy arrives.
+
+| Sector | What changes for Iri |
+| --- | --- |
+| Lower Ring, 0:00 | Wait for the arc to go dark before crossing the gate. Holding position is sometimes the best dodge. |
+| Chorus Line, 0:20 | An Echo copies another gun’s shot. Silence the source, or dodge twice as you cross for the cell. |
+| Signal Gate, 1:05 | Take out the Warden protecting the gun. Time the crossing while the gate goes dark. |
+| Crown Mast, 1:50 | Three transmitters circle Choirmaster. Track the one lighting up before the fight begins at 2:00. |
+
+### Choirmaster
+
+Line up with the lit transmitter. Each one you break makes the rest spin faster. Once all three are down, a single blink warns of a ring of shots. Steer through the gap, then look for it in a different place on the next ring. Two short blinks are the signal Iri and Nell used when they repaired the berth lights together. The core is opening. Slip through the last ring as you line up your shot.
+
+### All five
+
+Iri sends the new order as the array falls silent. For the first time since launch, the guard ships turn their guns away from the transports. Two flashes come from Sable-4. A guard ship answers. Then another. Iri counts five transports crossing the ring under escort.
+
+Replay the finale or return to the map and take another fighter through any open route.
 
 ## Reference notes
 

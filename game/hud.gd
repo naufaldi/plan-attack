@@ -71,6 +71,7 @@ func refresh(main: Node) -> void:
 			pips[i].visible = i < encounter.max_hull
 			pips[i].texture = _pip_full if i < encounter.hull else _pip_empty
 		gun_label.text = "GUN %d" % encounter.rank
+		stage_label.text = "STAGE %d" % (encounter.stage.chapter + 1)
 	_tint_changes(encounter)
 	pause_button.visible = hud_active and not paused
 	shade.visible = paused
@@ -122,7 +123,9 @@ func _sync_menu() -> void:
 		"gun_mode": _main.gun_mode,
 		"difficulty_index": _main.difficulty_index,
 		"stage": _main.briefing(),
-		"scrap_belt_revealed": _main.scrap_belt_revealed,
+		"chapter": _main.chapter_index,
+		"run_chapter": _main.run_chapter,
+		"chapters_cleared": _main.chapters_cleared,
 		"log_open": _main.log_open,
 		"log_tab": _main.log_tab,
 		"log_sector": _main.log_sector,
@@ -202,7 +205,7 @@ func _touch_rect(button: Button) -> Rect2:
 	return Rect2((rect.get_center() - size / 2).clamp(screen.position, screen.end - size), size)
 
 
-## Time to Deadbolt, measured from the first interactive tick. Keep the
+## Time to the boss, measured from the first interactive tick. Keep the
 ## lock inside the same 28-unit band so it follows cutout avoidance.
 func _draw_rail_progress() -> void:
 	if _main == null or _main.encounter == null:
@@ -211,7 +214,7 @@ func _draw_rail_progress() -> void:
 	var stage := flight.stage
 	var width := band.size.x - 32.0
 	var arrival := maxi(1, stage.calm_tick)
-	# The fourth short segment is the physical stop at Clamp Head. The
+	# The fourth short segment is the physical stop at the boss. The
 	# separate lock stays hollow through both harmless practice stripes.
 	var travel := width - 18.0
 	var progress := clampf(float(flight.ticks) / arrival, 0.0, 1.0)

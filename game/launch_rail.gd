@@ -6,6 +6,13 @@ extends Resource
 ## Body contact, beams and regular rounds all cost one hull point.
 const STANDARD_DAMAGE := 1
 
+## Which chapter this is, counted from 0, and the boss that ends it. Chapters 2 and
+## 3 extend this class, so every rule and tuning value exists in all three.
+@export var chapter := 0
+@export var boss: StringName = &"deadbolt"
+@export var title := "LAUNCH RAIL"
+@export var boss_title := "DEADBOLT"
+
 @export var start := Vector2(180, 520)
 @export var flight_area := Rect2(28, 220, 304, 350)
 @export var hit_radius := 15.0
@@ -125,6 +132,103 @@ const STANDARD_DAMAGE := 1
 @export var wall_first_x := 10.0
 @export var wall_last_x := 350.0
 
+## Chapter 2, Scrap Belt. A wreck stops every shot and beam and cannot be destroyed.
+@export var wreck_sizes: Dictionary[StringName, Vector2] = {
+	&"slab": Vector2(96, 30), &"hull": Vector2(72, 44), &"girder": Vector2(124, 24), &"block": Vector2(44, 34),
+}
+## Room a row of wrecks always leaves, even while a Winch drags one.
+@export var wreck_gap := 90.0
+@export var winch_health := 16
+@export var winch_size := Vector2(44, 40)
+@export var winch_charge_ticks := 54
+@export var winch_pull_ticks := 80
+@export var winch_pull_speed := 72.0
+@export var magpie_health := 5
+@export var magpie_size := Vector2(36, 28)
+@export var magpie_speed := 230.0
+@export var magpie_climb_speed := 105.0
+@export var magpie_grab_radius := 20.0
+## A Magpie never follows a cell below this line, so it cannot dive onto the player.
+@export var magpie_floor_y := 430.0
+
+## Shear. Two cutter heads on a rail, then the hopper behind them.
+@export var shear_arm_health := 75
+@export var shear_arm_size := Vector2(52, 60)
+@export var shear_arm_xs := PackedFloat32Array([46.0, 314.0])
+@export var shear_arm_y := 102.0
+@export var shear_slab_y := 336.0
+@export var shear_slab_size := Vector2(108, 28)
+@export var shear_slab_xs := PackedFloat32Array([180.0, 102.0, 252.0, 146.0, 270.0, 90.0, 214.0])
+## How far the slab swings during a sweep once one head is gone.
+@export var shear_slab_sway := 38.0
+@export var shear_lower_ticks := 90
+@export var shear_warning_ticks := 60
+@export var shear_beam_width := 26.0
+@export var shear_sweep_speed := 140.0
+@export var shear_rest_ticks := 120
+@export var shear_rest_alone_ticks := 80
+@export var shear_break_ticks := 80
+@export var shear_core_health := 80
+@export var shear_core_position := Vector2(180, 112)
+@export var shear_core_size := Vector2(60, 48)
+@export var hopper_columns := PackedFloat32Array([128.0, 232.0])
+@export var hopper_mouth_y := 150.0
+@export var hopper_chute_ticks := 40
+@export var hopper_feed_ticks := 100
+@export var hopper_loose_y := 222.0
+@export var block_eject_speed := 150.0
+@export var block_fall_speed := 54.0
+## Units one point of damage lifts a block, and the most it can rise in a tick.
+@export var block_push := 13.0
+@export var block_lift_speed := 5.0
+@export var hopper_jam_ticks := 240
+@export var hopper_pair_rest_ticks := 84
+@export var hopper_muzzles := PackedVector2Array([Vector2(74, 128), Vector2(286, 128)])
+
+## Chapter 3, Relay Crown. A gate is an arc between two masts that rides the ring.
+@export var gate_speed := 48.0
+@export var gate_warning_ticks := 45
+@export var gate_live_ticks := 45
+@export var gate_arc_half := 4.0
+@export var gate_mast_size := Vector2(18, 28)
+@export var echo_health := 14
+@export var echo_size := Vector2(38, 36)
+@export var echo_flash_ticks := 42
+@export var echo_fan_deg := 12.0
+@export var warden_health := 10
+@export var warden_size := Vector2(36, 32)
+
+## Choirmaster. Three transmitters circle a mast, then the crown broadcasts.
+@export var choir_position := Vector2(180, 108)
+@export var choir_orbit := Vector2(112, 30)
+@export var transmitter_health := 30
+@export var transmitter_size := Vector2(42, 38)
+@export var transmitter_turn_deg := 0.42
+## How much each lost transmitter speeds up the rest.
+@export var transmitter_haste := 0.35
+@export var transmitter_charge_ticks := 62
+## Ticks a transmitter stays open after it fires.
+@export var transmitter_cool_ticks := 42
+@export var transmitter_rest_ticks := 24
+@export var transmitter_shot_speed := 210.0
+@export var transmitter_fan_deg := 13.0
+@export var choir_break_ticks := 90
+@export var choir_core_health := 75
+@export var choir_core_size := Vector2(56, 48)
+@export var choir_blink_ticks := 34
+@export var choir_ring_ticks := 78
+@export var choir_ring_speed := 135.0
+@export var choir_ring_half_deg := 66.0
+@export var choir_ring_step_deg := 5.5
+@export var choir_gap_half_deg := 15.0
+## Gap of each ring in degrees from straight down, one row for each broadcast.
+@export var choir_gaps: Array[PackedFloat32Array] = [
+	PackedFloat32Array([-15.0, 6.0]), PackedFloat32Array([14.0, -8.0]),
+	PackedFloat32Array([-14.0, 15.0, 0.0]), PackedFloat32Array([15.0, -12.0, 4.0]),
+]
+@export var choir_open_ticks := 150
+@export var choir_close_ticks := 30
+
 ## Route sectors (T20). Boundary ticks, names and display labels.
 @export var sector_ticks := PackedInt32Array([0, 1200, 3900, 6600])
 @export var sector_names := PackedStringArray(["BERTH YARD", "CAPACITOR SPINE", "LOCKDOWN GATE", "CLAMP HEAD"])
@@ -137,7 +241,12 @@ const STANDARD_DAMAGE := 1
 
 func _init() -> void:
 	if spawns.is_empty():
-		spawns = stage_spawns()
+		spawns = schedule(1)
+
+
+## The chapter's own schedule. Chapters 2 and 3 replace this.
+func schedule(level: int) -> Array[Dictionary]:
+	return stage_spawns(level)
 
 
 ## The schedule for a difficulty level: 0 Easy, 1 Normal, 2 Hard. Every call

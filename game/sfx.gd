@@ -50,6 +50,21 @@ func _ready() -> void:
 	_build_stream(&"fan_fire", [[430.0, 0.05, 0.16], [234.0, 0.07, 0.13]])
 	_build_stream(&"heavy_fire", [[174.0, 0.06, 0.28], [92.0, 0.27, 0.26], [61.0, 0.17, 0.14]])
 	_build_stream(&"rock_break", [[346.0, 0.03, 0.17], [109.0, 0.05, 0.21], [235.0, 0.04, 0.13], [83.0, 0.12, 0.16]])
+	# The belt sounds like cable and steel, the crown like bells.
+	_build_stream(&"winch", [[140.0, 0.05, 0.2], [168.0, 0.05, 0.2], [200.0, 0.05, 0.2], [240.0, 0.07, 0.2]])
+	_build_stream(&"clank", [[1700.0, 0.012, 0.09], [610.0, 0.02, 0.07]])
+	_build_stream(&"steal", [[1180.0, 0.05, 0.16], [880.0, 0.05, 0.16], [590.0, 0.09, 0.16]])
+	_build_stream(&"sweep", [[96.0, 0.35, 0.24], [128.0, 0.35, 0.24], [102.0, 0.5, 0.22]])
+	_build_stream(&"chute", [[260.0, 0.05, 0.18], [0.0, 0.03, 0.0], [260.0, 0.05, 0.18]])
+	_build_stream(&"jam", [[88.0, 0.08, 0.3], [230.0, 0.05, 0.24], [70.0, 0.22, 0.28], [520.0, 0.14, 0.18]])
+	_build_stream(&"gate_warn", [[784.0, 0.04, 0.14], [0.0, 0.05, 0.0], [784.0, 0.04, 0.14], [0.0, 0.05, 0.0], [831.0, 0.05, 0.16]])
+	_build_stream(&"gate_live", [[116.0, 0.12, 0.22], [174.0, 0.14, 0.18], [116.0, 0.16, 0.14]])
+	_build_stream(&"echo", [[920.0, 0.06, 0.16], [920.0, 0.06, 0.10], [700.0, 0.06, 0.14], [700.0, 0.06, 0.08]])
+	_build_stream(&"shield", [[1480.0, 0.03, 0.11], [1976.0, 0.05, 0.09]])
+	_build_stream(&"link", [[660.0, 0.06, 0.13], [1320.0, 0.09, 0.11]])
+	_build_stream(&"blink_one", [[330.0, 0.16, 0.26]])
+	_build_stream(&"blink_two", [[660.0, 0.12, 0.22], [0.0, 0.24, 0.0], [880.0, 0.16, 0.22]])
+	_build_stream(&"ring", [[494.0, 0.07, 0.18], [370.0, 0.08, 0.18], [247.0, 0.14, 0.18]])
 	_build_stream(&"sector_chime", [[392.0, 0.07, 0.12], [587.33, 0.14, 0.14]])
 
 
@@ -139,8 +154,42 @@ func play_events(events: Array[Dictionary]) -> void:
 				play(&"clamp_break")
 			&"drive_open":
 				play(&"drive_open")
-			&"drive_broken":
+			&"drive_broken", &"boss_broken":
 				play(&"clear")
+			&"winch_charge", &"winch_pull", &"slab_lowered":
+				play(&"winch")
+			&"shot_blocked", &"shield_block":
+				play(&"shield" if event.type == &"shield_block" else &"clank")
+			&"cell_stolen":
+				play(&"steal")
+			&"warden_linked":
+				play(&"link")
+			&"gate_warning":
+				play(&"gate_warn")
+			&"gate_live":
+				play(&"gate_live")
+			&"echo_flash":
+				play(&"echo")
+			&"echo_fired", &"hopper_fired", &"transmitter_fired":
+				play(&"fan_fire")
+			&"hopper_flash":
+				play(&"warn")
+			&"transmitter_charge":
+				play(&"warn_low")
+			&"sweep_started":
+				play(&"sweep")
+			&"chute_lit":
+				play(&"chute")
+			&"hopper_jammed":
+				play(&"jam")
+			&"arm_broken", &"transmitter_broken":
+				play(&"clamp_break")
+			&"choir_blink":
+				play(&"blink_two" if event.count == 2 else &"blink_one")
+			&"ring_released":
+				play(&"ring")
+			&"choir_open":
+				play(&"drive_open")
 			&"lost":
 				play(&"loss")
 			_:

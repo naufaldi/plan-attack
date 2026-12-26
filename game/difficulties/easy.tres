@@ -19,3 +19,4 @@ clamp_rest_ticks = 165
 drive_warning_ticks = 45
 drive_parting_ticks = 30
 drive_open_ticks = 160
+pace_percent = 128

@@ -1,6 +1,6 @@
 # Break Orbit: product requirements
 
-What the first playable must do for the person holding the phone. The [technical requirements](trd.md) say how it works, and the [implementation plan](implementation-plan.md) gives the build order. The playable prototype covers steps 1 through 6, the step 6b variety pass, the step 6c mounted guns, asteroids and Threats roster, the step 6d Arcade pass, the step 6e hangar, the step 6f motion pass and the website and web game in steps 6g and 6h. The five-player test is still pending.
+Break Orbit is a three-chapter arcade shooter for Android and the browser. The [technical requirements](trd.md) define the simulation and deployment. The [implementation plan](implementation-plan.md) lists the playtest and release gates. The five-player test is still pending.
 
 ## The agreement
 
@@ -14,7 +14,7 @@ This page and the technical requirements are what Naufaldi and everyone building
 
 ## Outcome
 
-A new player picks up an Android phone, chooses one of three fighters, one of its two gun modes and a difficulty, launches from the orbital map and flies one three-minute stage with one thumb. The map shows them who is trapped and what is in the way along four named sectors. They meet mixed enemies from the first seconds, notice a gun upgrade, can read optional lore on the map, beat a two-phase boss, see the convoy escape and learn where the fleet goes next. If they lose, they are flying again one tap later.
+Choose a fighter, gun and difficulty. Fly one-handed through three short missions to get five evacuation ships out of orbit. Each chapter takes about three minutes on a successful run. It has four sectors, two optional power cells and its own boss. A loss costs the current attempt. Retry takes one tap.
 
 **For:** people who like short arcade shooters, on a phone held upright, often muted.
 
@@ -24,16 +24,16 @@ A new player picks up an Android phone, chooses one of three fighters, one of it
 
 | In | Out of this MVP |
 | --- | --- |
-| Launch Rail's four sectors, waves W1 to W9, Deadbolt | Playing stage 2 or 3. Scrap Belt is shown, never launched |
+| Launch Rail, Scrap Belt and Relay Crown, each with four sectors and a boss | A fourth stage, endless play or boss checkpoints |
 | Three fighters with their own hull, top speed and two selectable gun modes | More fighters, locked fighters, mid-flight weapon changes |
 | Three difficulties: Easy, Normal and Hard | Endless mode, random spawns, a difficulty that adapts to the player |
 | Four enemy subtypes, an escort skiff, anchored rail towers and drifting shootable asteroids | Spawns or attacks that scale with the fighter, gun mode or rank |
 | Gun ranks 1 to 3 from two optional cells | Shop, XP, permanent upgrades |
-| Orbital map, briefing, optional Field Log with an illustrated 15-tile selectable Threats roster, clear epilogue, pause, loss, retry, replay | Score, best times, medals, daily missions |
-| Scrap Belt reveal and log teaser that last until the app closes | Saved unlocks |
+| Orbital map, briefing, optional Field Log with a chapter-specific Threats roster, clear epilogue, pause, loss, retry, replay | Score, best times, medals, daily missions |
+| Clear each chapter to open the next one for this session. Replay any open chapter | Saved unlocks |
 | Final pixel art, sector backdrops, effects, sound, two music tracks | Radio chatter, voice, cutscenes, mid-flight story text |
 | Android phones, offline | iPhone build, tablets, store release |
-| A website that offers the Android test build and the same game in the browser (R57, R58) | Hosting accounts, a domain, release signing, analytics, keyboard flight |
+| A website that offers the Android test build and the same game in the browser (R57, R58) | A custom domain, release signing, analytics, keyboard flight |
 | | Settings screen, saved data, accounts, ads |
 
 ## Story
@@ -48,7 +48,7 @@ The fleet has three small craft and one working gun core. Iri chooses which craf
 
 Spotters weave across the tracks, armored salvage barges shield the guns and twin pickets fire in pairs. The skiffs ferry power stolen from the convoy. Directive 4 has turned two kinds of mining equipment against the evacuation. Rail Turrets used to clear loose slag with a sweep of shots. Siege Towers bored holes in the Scrap Belt. Their discharges have shaken rocks loose over the rail. Large rocks split into two smaller ones under fire.
 
-- **R22.** The picture tells the story through these six moments, and a muted player can follow it.
+- **R22.** These six moments tell the Launch Rail story without sound. R59 carries the same signal into the next two chapters.
 
 | Moment | What the player sees | What it means |
 | --- | --- | --- |
@@ -59,10 +59,10 @@ Spotters weave across the tracks, armored salvage barges shield the guns and twi
 | Clamp breaks | Deadbolt tilts, the drive shows and both clamp guns go dark | You have an opening |
 | Clear | The other clamp springs loose, coils light from the bottom up and the lead transport overtakes the fighter, carrying both craft left behind | They got out |
 
-- **R23.** The briefing on the orbital map is **OPEN THE RAIL. THE FLEET IS RUNNING OUT OF AIR.** It doesn't mention cells, because noticing the upgrade is part of the test. Extra story lives only in the optional Field Log on the map and the two-line dispatch on Stage 1 Clear. Flight has no story text. The air shortage never becomes a timer.
+- **R23.** The Launch Rail briefing is **OPEN THE RAIL. THE FLEET IS RUNNING OUT OF AIR.** It doesn't mention cells, because noticing the upgrade is part of the test. Extra story lives only in the optional Field Log on the map and each chapter’s two-line dispatch. Flight has no story text. The air shortage never becomes a timer.
 - **R45.** The map picture says the same thing without the text. It shows Launch Rail's four sectors in the direction the player will fly: Berth Yard at the bottom with the parked transports and their lit windows, then Capacitor Spine, Lockdown Gate and Clamp Head where Deadbolt grips the rail. The rail is dark where Deadbolt grips it. The break in the rail stands out most, then the convoy. **Launch** is the one strong button and works at once. All of this reads in grayscale.
   - The picture gives away no tactics. It never shows the drive, the charge cues, the cells or the enemies in the waves.
-  - After a clear, Launch Rail keeps the same picture, because launching flies the same rescue again. Only the Scrap Belt marker and its unlocked Field Log entry are added (R40).
+  - After a clear, replaying Launch Rail uses the original map. The chapter controls also let the player move on to the next mission (R40).
 
 ## The first thirty seconds
 
@@ -85,13 +85,14 @@ These are aims. No one has played it. Step 4 builds this part first, so it can b
 
 ```mermaid
 flowchart LR
-  Fighter[Hangar: fighter, gun mode and difficulty] --> Map[Orbital map and briefing] -->|Launch| Launch --> Approach[W1 to W9] --> Clamps[Deadbolt: clamps] --> Drive[Deadbolt: drive]
-  Map -.->|LOG or sector pin| Log[Field Log overlay] -.-> Map
-  Drive -->|drive breaks| Victory[Convoy leaves] --> Clear[Stage 1 clear, epilogue, Scrap Belt revealed]
-  Approach -->|hull depleted| Lost[Retry]
-  Clamps -->|hull depleted| Lost
-  Drive -->|hull depleted| Lost
+  Fighter[Choose craft, gun and difficulty] --> Map[Choose a chapter]
+  Map -.->|Log or sector pin| Log[Field Log] -.-> Map
+  Map -->|Launch| Launch --> Approach[Four sectors] --> Boss[Chapter boss]
+  Boss -->|Final hit| Victory[Escape] --> Clear[Chapter dispatch]
+  Approach -->|Hull depleted| Lost[Loss]
+  Boss -->|Hull depleted| Lost
   Lost -->|Retry| Approach
+  Clear -->|Next chapter, after 1 or 2| Map
   Clear -->|Replay| Approach
   Map -->|Back| Fighter
   Lost -->|Map| Map
@@ -104,16 +105,16 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 
 ### Fighter and orbital map
 
-- **R37.** The app opens in the hangar, titled **CHOOSE YOUR FIGHTER**. One craft fills the bay and fires its real rank 1 gun at a crossing scout in the selected mode. Large **<** and **>** controls beside its name step through Latch, Rail Sweeper and Viper, and wrap around. The other two craft wait dark in the background. Under the bay the player reads the craft's role, its strength and weakness, a firing tip and four bars (R54). Two buttons pick the gun mode and three pick the difficulty (R55). **CONTINUE** is the one strong button. The *Rail Sweeper* with **Twin** on **Normal** is selected first. Everything is unlocked. The fighter, each craft's gun mode and the difficulty last until the player changes them or the app closes.
-- **R38.** The orbital map comes next. It shows the four-sector Launch Rail picture, the briefing, **Launch**, **Back** and an optional **Field Log** button, plus tappable sector pins. Launch Rail is the only place the player can launch. **Launch** stays the one strong button and works in one tap without opening the log.
-- **R39.** The fighters differ in hull, top speed and guns (R53). Hit area, cells, ranks and side shots are the same for all three. Enemies never change with the fighter. Every fighter and mode can clear the stage at rank 1 on every difficulty.
-- **R40.** The first clear reveals **SCRAP BELT** on the clear screen and the map, marked **NOT AVAILABLE YET**. It has no Launch button. The same reveal unlocks the Scrap Belt teaser entry in the Field Log. The reveal and teaser last until the app closes.
+- **R37.** The app opens in the hangar, titled **CHOOSE YOUR FIGHTER**. One craft fills the bay and fires its real rank 1 gun at a crossing scout in the selected mode. Large **<** and **>** controls beside its name step through Latch, Rail Sweeper and Viper, and wrap around. The other two craft wait dark in the background. Under the bay the player reads the craft's role, its strength and weakness, a firing tip and four bars (R54). Two buttons pick the gun mode and three pick the difficulty (R55). **CONTINUE** is the one strong button. The *Rail Sweeper* with **Twin** on **Normal** is selected first. All fighters, guns and difficulties start unlocked. The fighter, each craft's gun mode and the difficulty last until the player changes them or the app closes.
+- **R38.** The orbital map opens on Launch Rail in a new session. It shows the selected chapter’s four sectors, briefing, boss and arrival times. One tap on **Launch** starts an open chapter. **Back** returns to the hangar. The Field Log and sector pins are optional.
+- **R39.** The fighters differ in hull, top speed and guns (R53). Hit area, cells, ranks and side shots are the same for all three. Enemies never change with the fighter. Every fighter and mode can clear every chapter at rank 1 on every difficulty.
+- **R40.** Defeating Deadbolt opens **Scrap Belt**. Defeating Shear opens **Relay Crown**. A player cannot launch a locked chapter. Changing fighter, gun or difficulty, losing, or replaying an earlier chapter keeps earned unlocks. Chapter 3 ends the campaign.
 - **R47.** Launch Rail runs through four named sectors in order: **Berth Yard** (0:00), **Capacitor Spine** (0:20), **Lockdown Gate** (1:05) and **Clamp Head** (1:50). The map and Field Log show the four names and arrival times. The map shows first contact at 1:50 and the fight at 2:00. During flight the scenery changes at those same four times to match. Later sectors darken toward Deadbolt's clamp head. All four backdrops stay darker and lower in contrast than threats, shots and cells.
-- **R48.** During launch, flight and victory the HUD adds a slim Rail Progress Strip inside the status band. It shows four sector segments and a Deadbolt lock pip, fills from 0:00 to 1:50 and lights the lock pip at 2:00. It has no digits or countdown. It never covers Deadbolt's clamps or drive, stays inside the safe area, and keeps at least 4.5:1 contrast.
-- **R51.** The **Field Log** opens over the orbital map. Route lists the four sectors and arrival times. A sector pin opens Route at that sector. Craft introduces Iri Vale, the gun core, all three fighters and their modes. **Threats** shows all 15 portraits together in a 5×3 grid. One tap brings up a full profile with health, damage per hit, pattern, a dodge tip and a piece of the story. HP, damage and tips follow the selected difficulty and use the same tuning as combat. The [technical spec](trd.md#field-log-and-map-actions) lists the portraits in order.
+- **R48.** During launch, flight and victory the HUD adds a slim Rail Progress Strip inside the status band. It shows four sector segments and a boss indicator, fills from 0:00 to 1:50 and lights the indicator at 2:00. It has no digits or countdown. It never covers a boss target, stays inside the safe area, and keeps at least 4.5:1 contrast.
+- **R51.** The **Field Log** opens over the orbital map. Route lists the four sectors and arrival times. A sector pin opens Route at that sector. Craft introduces Iri Vale, the gun core, all three fighters and their modes. **Threats** shows the current chapter’s enemies together in a grid of up to 15 portraits. One tap brings up a full profile with health, damage per hit, pattern, a dodge tip and a piece of the story. HP, damage and tips follow the selected difficulty and use the same tuning as combat. The [technical spec](trd.md#field-log-and-map-actions) lists the portraits in order.
   - Keep the selected portrait across tabs. Close and Android Back dismiss the log. Reset the selection on dismissal or a screen change. Map controls under the log cannot be tapped. The log never opens in flight and stores nothing on disk.
   - All buttons and portraits must reach 48 dp at 360×640 and 360×800, including 1.25 display scale and cutouts. Text contrast must reach 4.5:1.
-- **R52.** Stage 1 Clear shows a two-line epilogue dispatch beside the Scrap Belt reveal. After the first clear, the Field Log's Route tab adds the locked Scrap Belt teaser until the app closes. Neither line interrupts flight.
+- **R52.** Each clear delivers a short dispatch. In the first, Nell signals that she is safe. In the second, Shear’s recorder explains the cut seal. The last one confirms what happened to all five transports. Story text stays out of the fight.
 
 - **R53.** Three fighters, all available from the start:
 
@@ -134,7 +135,7 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 | --- | --- | --- | --- |
 | Enemy and boss health | 80% | 100% | 115% |
 | Enemy shot speed | 85% | 100% | 115% |
-| Attacks before 1:50 (tentative) | About 20 | 36 | About 50 |
+| Launch Rail attacks before 1:50 (tentative) | About 20 | 36 | About 50 |
 | Warnings | Longer | As in R49 | Shorter |
 | Formations | Simple | Coordinated | Aggressive |
 | Rail Turret | One sweep each | Three sweeps each | Sweeps change direction each time |
@@ -156,7 +157,7 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 - **R2.** The gun fires by itself. Lifting the finger leaves the fighter in place and firing.
 - **R3.** The fighter stays inside the flight area and above the thumb. Dragging past an edge and back responds at once.
 - **R4.** The fighter has the hull points of its craft: Latch 5, Rail Sweeper 4 and Viper 3. A hit on the bright center, inner armor or nose counts. The outer wing tips and exhaust are safe to graze. A hit costs one point, gives one second of visible immunity and never lowers gun rank.
-- **R5.** Shots, active beams, boss wall pellets, colliding enemy bodies and asteroids hurt. Standard hits cost one hull point, whichever enemy they came from. The Siege Tower's heavy siege shell costs **2 hull points**, clamped at zero, and grants the same one-second (60-tick) immunity; a tick with several hits applies only the single highest damage (at most 2), never their sum. Ramming leaves the enemy intact. A continuous collision costs at most one point. Check the whole path of a drag so a quick swipe still registers a hit.
+- **R5.** Shots, active beams, live relay arcs, boss wall pellets, colliding enemy bodies, wrecks, gate masts and asteroids hurt. Standard hits cost one hull point, whichever enemy they came from. The Siege Tower's heavy siege shell costs **2 hull points**, clamped at zero, and grants the same one-second (60-tick) immunity; a tick with several hits applies only the single highest damage (at most 2), never their sum. Ramming leaves the enemy intact. A continuous collision costs at most one point. Check the whole path of a drag so a quick swipe still registers a hit.
 
 ### Gun and cells
 
@@ -190,6 +191,14 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 | Large Asteroid | Larger drifting debris | Splits when broken; solid body | None; drifts, cracks at half health, then becomes two Small Asteroids | Break it early from a safe column or leave it alone |
 | Skiff | Carries charge to the batteries | Offers a cell | None | Chase it or let it go |
 | Deadbolt | The siege ship clamping the rail | Tests both lessons: leave the emitter, then find the gap | Local clamp beams from each clamp muzzle, then walls of shots with a natural gap | Break either clamp, then hit the open drive |
+| Wreck | Scrap waiting to be sorted | Stops fire in both directions | Drifts across the flight path | Shelter behind it and avoid touching the hull |
+| Winch | Salvage tug | Moves the cover | Lights its spool and pulls a wreck sideways | Break it during the warning or move with the wreck |
+| Magpie | Cell recovery drone | Steals a loose cell | Carries it away | Shoot the carrier to free the cell |
+| Shear | Sorting ship with a copy of the order | Tests cover and positioning | Sweeps a cutter across the belt, then feeds blocks into two chutes | Hide behind a slab, break both arms and shoot a block back into the hopper |
+| Relay gate | Part of the old guidance network | Interrupts a crossing | Masts flash before the arc comes on | Pass between pulses or fly around a short arc |
+| Echo | Repeater | Makes a second attack from a different angle | Flashes and aims at the last target another gun measured | Silence the source before the copy or move again |
+| Warden | Relay escort | Protects one gun | Shields its partner | Destroy the Warden first |
+| Choirmaster | Transmitter array | Tests target choice and timing | Rotates the active transmitter, then sends rings through shifting gaps | Aim at the lit transmitter, dodge on a single blink and move to the core on two |
 
 - **R42.** Pressure has a ceiling on every difficulty. At most two armed enemies are on screen at once, and only one of them warns at a time. Destroying an armed enemy cancels any attack it hasn't fired yet. Asteroids never attack and never count as armed. At most six scheduled enemies are on screen at once; a Large Asteroid's two Small fragments replace its body and never push the active count past eight.
 - **R49.** The original four subtypes and escort are joined by anchored rail towers and drifting shootable asteroids. All keep their rules in every fighter, gun mode and rank. The numbers here are for Normal. R55 lists what Easy and Hard change.
@@ -205,7 +214,7 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 
 ### Waves
 
-- **R10.** The nine waves arrive in the same order, at the same times, every run on one difficulty. The table describes Normal. Later waves use the new subtypes.
+- **R10.** On Launch Rail, the nine waves arrive in the same order, at the same times, every run on one difficulty. The table describes Normal. Later waves use the new subtypes.
 
 | Wave | Starts (tentative, except 0:00 and 1:50) | What it asks of the player |
 | --- | --- | --- |
@@ -231,12 +240,12 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 
 ### Endings and interruption
 
-- **R16.** If the drive breaks on the same tick as the last hull point, the player wins. Only one ending can happen.
+- **R16.** If the chapter boss falls on the same tick as the last hull point, the player wins. Only one ending can happen.
 - **R17.** On a loss, hold the final hit and whatever caused it on screen for under a second, then show **Retry** and a smaller **Map**.
-- **R18.** On a clear, remove every shot, play the convoy escape, then show **Stage 1 clear**, the two-line epilogue dispatch, the Scrap Belt reveal, **Replay** and **Map**.
-- **R19.** Retry and Replay keep the fighter, its selected gun mode and the difficulty, skip the map and start W1 at once with full hull, rank 1, both drops restored and nothing left over from the last run.
+- **R18.** A clear removes every shot, plays the chapter ending and shows a dispatch, **Replay** and **Map**. After Chapter 1 or 2, **Next Chapter** takes the player to the next briefing. The finale offers replay without inventing another destination.
+- **R19.** Retry and Replay keep the chapter, fighter, its selected gun mode and the difficulty, skip the map and start W1 at once with full hull, rank 1, both drops restored and nothing left over from the last run.
 - **R20.** Losing focus, locking the phone, pressing Back or tapping Pause freezes everything. The player resumes on purpose, with every warning at the same point.
-- **R21.** Android may close the app in the background. Reopening it shows the hangar with the *Rail Sweeper*, Twin and Normal selected and Scrap Belt hidden. Losing the run and the reveal is acceptable.
+- **R21.** Unlocks last for one running session. A cold start, tab reload or browser game restart returns to Launch Rail with Rail Sweeper, Twin and Normal. Resuming from pause preserves the session.
 
 ## Look
 
@@ -257,14 +266,20 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 ## Screen and controls
 
 - **R34.** Portrait only. The playfield is the same size on every phone, and extra height shows scenery.
-- **R35.** During play the screen shows hull, **GUN 1/2/3**, **STAGE 1**, the slim Rail Progress Strip and Pause. Nothing else.
+- **R35.** During play the screen shows hull, **GUN 1/2/3**, the current **STAGE 1/2/3**, the slim Rail Progress Strip and Pause. Nothing else.
 - **R36.** Buttons are at least 48 dp, away from cutouts and gesture edges. Text contrast is at least 4.5:1.
+
+## The campaign
+
+- **R59.** Iri and Nell used two short blinks to signal safety while repairing berth lights. After the rail opens, Iri follows a signed copy of the evacuation order into the Scrap Belt. Nell broke its seal when she saw that only four ships were listed. Directive 4 classified the unsealed launch as an attack. Nell writes a new order with all five names. At Relay Crown, two blinks tell Iri when to strike and make room for the corrected transmission. The guards escort the convoy out.
+- **R60. Scrap Belt.** The player learns to use wreckage as cover before facing Shear. Cover changes which attacks connect and can also block the player’s gun. The boss rewards using the wreckage deliberately. No cell or specific loadout is required.
+- **R61. Relay Crown.** The player learns to cross a gate between pulses, then reads the revolving transmitters and Choirmaster’s signal. Movement, automatic fire and the original drag controls are enough to finish the campaign.
 
 ## Website
 
 - **R57. One page, two ways to play.** The site opens with a fighter leaving the berth, drawn large in Break Orbit's own pixel art. **PLAY IN BROWSER** and **DOWNLOAD APK** are both visible on the first screen of a phone and a computer, and each does what it says in one press.
   - The APK is labeled a test build wherever it is offered. Its version, size, Android version, processor and permissions come from the file itself, and the page gives its SHA-256.
-  - The page says what the game is, how the three fighters differ, which four sectors lie ahead and how to install the APK. It makes no claim the game can't back up.
+  - The page says what the game is, how the three fighters differ, what changes across the three chapters and their four sectors and how to install the APK. It makes no claim the game can't back up.
   - Opening the page downloads neither the game nor the APK. Downloading works without JavaScript.
   - The site controls work with a keyboard. The landing page fits a 320-pixel screen and holds still when the visitor asks for less motion. Flight uses touch or a mouse.
 - **R58. The same game in the browser.** The browser runs this Godot project, with the same rules, screens and art. A finger or a held mouse button steers.
@@ -280,7 +295,7 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 | A2 | Collecting no cell, only the second, or both gives rank 1, 2 or 3 in every fighter and mode, and the player can see and hear each change | R6 to R9, R50 |
 | A3 | All nine waves play in order. Each warning can be escaped at rank 1 in every fighter and mode, including the new subtypes | R10 to R12, R42, R49 |
 | A4 | Deadbolt can be beaten from either side, at rank 1 and at rank 3, in every fighter and mode, with clamp beams firing from their own muzzles | R13 to R15, R50 |
-| A5 | Loss, retry, clear and replay work in one sitting. Only the fighter, gun modes, difficulty and the reveal carry over | R16 to R19 |
+| A5 | Loss, Retry, clear and Replay work in one sitting. The current chapter, earned unlocks and equipment selections carry over. Hull, gun rank, skiffs and boss state reset | R16 to R19 |
 | A6 | A call, lock or Back during a beam or tower charge warning resumes with the same time left | R20, R21 |
 | A7 | In grayscale and muted, someone new can point out every threat and say who escaped | R22 to R30 |
 | A8 | The stage meets the [frame-rate target](trd.md#performance) on the weakest supported phone | T12 |
@@ -288,7 +303,7 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 | A10 | The HUD and buttons are readable and reachable on a short and a tall phone | R34 to R36 |
 | A11 | At least four of five new players explain the cell, and at least three choose to retry or replay | Outcome |
 | A12 | After flying all three, at least four of five players can say how the craft differ, muted | R37, R39, R44 |
-| A13 | A player gets from opening the app to flight in either fighter, and after a clear can say that Scrap Belt is next and can't be played yet | R38, R40 |
+| A13 | Start with any of the three fighters. A first clear opens Scrap Belt and its briefing, and an earlier chapter remains available | R38, R40 |
 | A14 | After W1, at least four of five players can describe two enemies that behave differently | R41, R43 |
 | A15 | The opening to 0:34 can be played and retried on its own in plain shapes, in every fighter. In W2 a parked Rail Sweeper with Twin can hit all three scouts and a parked Latch with Spear can't, and a rank 2 gun's side shots reach W4's first pair | R46 |
 | A16 | With the briefing text covered, the map shows the convoy, the broken rail and Deadbolt across it, in grayscale | R45 |
@@ -297,11 +312,11 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 | A19 | All subtypes, the escort skiff, anchored towers and drifting asteroids play as described inside the T16 ceiling. A rank 1 pilot that reacts only to visible warnings and hazards reaches 2:00 unharmed in every fighter and mode | R49, T16, T21 |
 | A20 | Every fighter and mode deals the forward damage in R50, displays its live preview, keeps its mode through Retry and Replay, and wins the boss at rank 1 and 3 from either side | R37, R39, R50, T22 |
 | A21 | The Field Log opens from Log or a sector pin, switches tabs, blocks map actions behind it, and closes with Close or Back. It works muted and stays memory-only | R51, T23 |
-| A22 | Stage 1 Clear shows the epilogue and Scrap Belt card, the post-clear log unlocks the Scrap Belt teaser, and a fresh start resets it. All rule tests pass with no network or storage | R40, R52, T24 |
+| A22 | A player can follow the dispatch through both unlocks to the finale. Starting fresh locks Chapters 2 and 3 again. The simulation needs no network or storage | R40, R52, T24 |
 | A23 | Every beam, sentry shot, tower shot and tower charge warns, spawns, draws and hits from its exact visible emitter muzzle with its fitted width: a battery placed at x300 strikes x300 (40-wide), wherever the stage puts its own, clamps strike from (90, 140) and (270, 140) (48-wide), twin shots leave their two muzzles, and tower shots leave their rotated pixel muzzles. No projected guides, lanes, arrows or gap markers are drawn | R11, R13, T7, T9, T19, T21 |
 | A24 | Rail Turret (18 HP, 3-shot sweep) and Siege Tower (32 HP, heavy shell) scroll with the rail at 40 units/s, snap and lock aim while charging, keep firing from their current rotated muzzles, cancel attacks when destroyed, and stay inside the T16 armed/warning ceiling. Both sizes of asteroid drift and crack under fire. Only large rocks split. Neither counts as armed | R41, R42, R49, T16, T21 |
 | A25 | A Siege Tower's Heavy Siege Shell (radius 9, 180 units/s, 2 damage after 1.3 s local charge) leaves a 3-hull ship at 1 hull with 60 ticks of immunity, breaks 2 or 1 hull with the lethal shell visible on the frozen frame, caps same-tick multi-hits at the single highest damage of 2, and is clearly larger and higher contrast than a standard pellet in grayscale | R5, R11, R49, T7, T9, T13 |
-| A26 | Field Log > Threats shows all 15 tiles at once in a 5×3 grid in the specified order, with one selected detail showing live HP, damage, pattern, counter and a short story detail. Tiles meet 48 dp at 360×640 and 360×800 including 1.25 scale and cutouts, map inputs stay blocked behind the log, selection survives tab switches within an open log and resets on Close, Back or screen change | R51, T23 |
+| A26 | Field Log > Threats shows all 15 Launch Rail tiles at once in a 5×3 grid in the specified order, with one selected detail showing live HP, damage, pattern, counter and a short story detail. Tiles meet 48 dp at 360×640 and 360×800 including 1.25 scale and cutouts, map inputs stay blocked behind the log, selection survives tab switches within an open log and resets on Close, Back or screen change | R51, T23 |
 | A27 | On Normal, in every gun mode, a pilot who chases guns without dodging loses at least three hull points before 1:50. A separate test keeps that pilot alive solely to count attacks from 0:34 to 1:50. At least six attacks fire, counting each sweep once, and at most three of the nine guns break before firing. Parking after 0:34 costs at least three hull points in each of 20 sampled columns at starting ranks 1 and 2. A pilot limited to 360 units/s with a 0.2 s delay on warnings can still reach 2:00 with full hull at rank 1 and beat Deadbolt from either side | R9, R12, R46, R49, T9, T16, T21 |
 | A28 | A cold start shows the Rail Sweeper, Twin and Normal. Every craft, both of its guns and all three difficulties can be reached and told apart at 360×640 and 360×800. The choice survives the map, the log, Back, launch, pause, Retry and Replay, and a restart resets it | R37, R53 to R55, T25 |
 | A29 | Latch, Rail Sweeper and Viper start with 5, 4 and 3 hull points. A quick swipe moves them at no more than 85%, 100% and 120% of the same top speed in every direction. Slower drags follow the finger exactly | R4, R53, T8, T25 |
@@ -310,6 +325,10 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 | A32 | Every craft leans on the first tick of a dodge, reverses through neighboring frames and settles level, with the drawn craft always on its hull. Switching craft follows the tapped side, can be reversed at any tick and ends on the right one after 20 fast taps. Controls hold still and work mid-change, a pause freezes all flight motion, and a new run starts clean. A recorded run plays out the same as before the motion was added | R1, R56, T26 |
 | A33 | On a phone and a computer, a visitor sees both ways to play without scrolling. The downloaded APK matches the published size and SHA-256, with JavaScript off too | R57, T27 |
 | A34 | In a browser, with a mouse and with touch, a player gets from the hangar through flight, loss, Retry and the map. Leaving the tab or window pauses the run until Resume. A failed load offers another try and the APK | R58, T28 |
+| A35 | No locked launch works. Next, Map, Back, Retry, Replay and a loadout change preserve the right chapter and the highest unlock. The third clear ends the story | R18, R19, R21, R40, R59, T5, T15 |
+| A36 | In Scrap Belt, the same attack hits in open space and stops at cover. The player can beat Shear at rank 1 with the two drops missed | R60, T31 |
+| A37 | One crossing is safe while the gate is dark and damaging while live. The player can defeat Choirmaster at rank 1, and a new run starts with no live pulse or residual damage | R61, T31 |
+| A38 | Both builds include the same three chapters and controls. A pull request verifies the packed site without publishing. Only a successful current build of `main` can publish automatically, to Cloudflare Pages | R57, R58, T27 to T30 |
 
 A15 and A16 are checked in the running game and its captures. They say the opening and map are built as described, not that people understand or enjoy them. Whether players come back is judged only by A11, with five new players.
 
@@ -325,15 +344,15 @@ The same day he approved a third fighter, different hulls and speeds, a new hang
 
 On December 25 he asked for smooth motion everywhere, naming dodging and changing fighter (R56, A32). It changes only what is drawn. Rules, timings and controls are the same.
 
-- **Stage 1 stays the whole game.** The variety pass adds sectors, subtypes, gun modes, the progress strip, the Field Log and the clear epilogue. Scrap Belt stays reveal-only.
+- **Three playable chapters.** On December 26, 2026, Naufaldi extended the original Launch Rail prototype through Scrap Belt and Relay Crown, with a connected story and different mechanics (R59 to R61). This replaces the locked preview after Stage 1.
 - **No score.** The first question is whether the fight is fun. To add it later, count destroyed targets at the end of a run.
 - **Enemy bodies and active beams are solid.** Enemy ships, shots and active beams hurt the fighter's solid central hull. Ramming costs one hull point per continuous contact and leaves the enemy intact; warnings stay local to emitters with no projected lanes, paths or gap markers.
 - **Attacks come from their own muzzles.** Each charge light, shot, flash, beam and collision uses one unambiguous emitter origin and fitted beam width. A battery fires from its own x, each clamp from its own jaw, twin-arc from two barrels, and towers from their rotated barrel points. No projected guides.
 - **Three difficulties.** This replaces the earlier decision to have one. The player picks Easy, Normal or Hard in the hangar. Each has its own fixed schedule. Nothing scales with the fighter, mode or rank, and nothing is random.
 - **Rail defenses and debris.** Rail Turrets fire a three-shot sweep. A Siege Tower hits for two hull points with a heavy shell. Only the largest hit applies when several threats connect at once. Large asteroids split into two small ones. The Field Log gives each threat a portrait and a counter.
 - **Android first.** An iPhone build needs a Mac and is separate work.
-- **A website with both.** On December 25, 2026, Naufaldi asked for a site where people can download the APK and play in their browser, styled like the game (R57, R58). The site is static and hosted on Netlify. Every merge to `main` publishes it, once the tests and the build pass. On December 26 he asked for the site on Cloudflare too, with the browser game and the download. That copy is published by hand and has the same files.
-- **No settings or saved data.** Phone volume controls sound. The Scrap Belt reveal follows the same rule.
+- **A website with both builds.** On December 25, 2026, Naufaldi asked for a page styled like the game where players could download the Android test build or play in a browser. On December 26 he chose Cloudflare Pages as the only automatic publishing destination. Netlify retains its earlier build.
+- **No settings or saved data.** Phone volume controls sound. Campaign unlocks stay in memory until the game closes.
 - **No radio lines.** Text would weaken the muted-story test.
 - **Three fighters, one gun core.** This replaces the earlier decision to have two that differ only in firing pattern. They differ in hull, top speed and guns, and all must clear at rank 1.
 - **The full loop.** Choose a fighter, launch from the map, fight mixed waves, upgrade, beat Deadbolt, see the next destination.

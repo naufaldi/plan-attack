@@ -1,7 +1,7 @@
 class_name Main
 extends Node2D
-## Owns the screen state, the chosen fighter and difficulty, the reveal flag, touch ownership,
-## pause, and creating and dropping each Encounter.
+## Owns the screen state, the chosen chapter, fighter and difficulty, which chapters are
+## open, touch ownership, pause, and creating and dropping each Encounter.
 
 enum Screen { FIGHTER, MAP, LAUNCH, PLAYING, VICTORY, LOST, CLEAR }
 
@@ -18,6 +18,7 @@ const DIFFICULTIES: Array[Difficulty] = [
 ]
 const DEFAULT_FIGHTER := 1
 const NORMAL := 1
+const CHAPTERS := 3
 const LAUNCH_TICKS := 120
 const VICTORY_TICKS := 420
 const LOST_HOLD_TICKS := 48
@@ -30,7 +31,11 @@ var gun_mode := 0
 var difficulty_index := NORMAL
 ## The difficulty the current run was launched with. Retry and Replay reuse it.
 var run_difficulty: Difficulty = DIFFICULTIES[NORMAL]
-var scrap_belt_revealed := false
+## Chapter on the map, 0 to 2, and the one being flown. Retry and Replay reuse that one.
+var chapter_index := 0
+var run_chapter := 0
+## Chapters cleared since the app opened. Each clear opens the next one (R21).
+var chapters_cleared := 0
 var encounter: Encounter = null
 var paused := false
 ## Field Log overlay on MAP (0 Route, 1 Craft, 2 Threats, sector 0..3).
@@ -51,9 +56,11 @@ var _debug_fighter := DEFAULT_FIGHTER
 var _debug_rank := 1
 var _debug_mode := 0
 var _debug_difficulty := NORMAL
+var _debug_chapter := 0
 var _fighter_modes := PackedInt32Array([0, 0, 0])
-## One stage per difficulty for the map and Field Log to read. Runs build their own.
-var _briefings: Array[LaunchRail] = []
+## One stage per chapter and difficulty for the map and Field Log to read. Runs build
+## their own.
+var _briefings: Dictionary[Vector2i, LaunchRail] = {}
 var _debug_start_opening := false
 var _debug_start_boss := false
 var _debug_at_boss := false
@@ -101,12 +108,16 @@ func gun_of(index: int) -> int:
 	return _fighter_modes[index]
 
 
-## Tuning the Field Log quotes for the selected difficulty. Read-only.
+## Tuning the Field Log quotes for the selected chapter and difficulty. Read-only.
 func briefing() -> LaunchRail:
-	if _briefings.is_empty():
-		for difficulty in DIFFICULTIES:
-			_briefings.append(difficulty.build_stage())
-	return _briefings[difficulty_index]
+	var key := Vector2i(chapter_index, difficulty_index)
+	if not _briefings.has(key):
+		_briefings[key] = DIFFICULTIES[difficulty_index].build_stage(chapter_index)
+	return _briefings[key]
+
+
+func is_open(chapter: int) -> bool:
+	return chapter <= chapters_cleared
 
 
 func _debug_fighter_resource() -> Fighter:
@@ -181,12 +192,24 @@ func _select_difficulty(index: int) -> void:
 	_refresh_view()
 
 
+## Locked chapters can be looked at but not flown.
+func _select_chapter(index: int) -> void:
+	index = clampi(index, 0, CHAPTERS - 1)
+	if screen != Screen.MAP or log_open or index == chapter_index:
+		return
+	hud.menu.turn(signi(index - chapter_index))
+	chapter_index = index
+	sfx.play(&"button")
+	_refresh_view()
+
+
 func _launch() -> void:
-	if screen != Screen.MAP or log_open:
+	if screen != Screen.MAP or log_open or not is_open(chapter_index):
 		return
 	var rank: int = _debug_rank if OS.is_debug_build() else 1
 	run_difficulty = DIFFICULTIES[difficulty_index]
-	_start_run(_chosen_fighter(), run_difficulty.build_stage(), rank, true, false, gun_mode)
+	run_chapter = chapter_index
+	_start_run(_chosen_fighter(), run_difficulty.build_stage(run_chapter), rank, true, false, gun_mode)
 
 
 ## Creates a fresh encounter and drops the previous one. from_launch starts in
@@ -198,6 +221,7 @@ func _start_run(fighter: Fighter, stage: LaunchRail, rank: int, from_launch: boo
 	_paired_volleys = 0
 	_reset_log()
 	var chosen_mode: int = gun_mode if mode < 0 else clampi(mode, 0, 1)
+	LogBook.Sprites.warm(stage.chapter)
 	encounter = Encounter.new(stage, fighter, chosen_mode)
 	encounter.rank = rank
 	arena.encounter = encounter
@@ -231,7 +255,7 @@ func _enter_clear() -> void:
 	screen = Screen.CLEAR
 	state_ticks = 0
 	paused = false
-	scrap_belt_revealed = true
+	chapters_cleared = maxi(chapters_cleared, run_chapter + 1)
 	arena.enter_clear()
 	_forget_touch()
 	_refresh_view()
@@ -244,14 +268,22 @@ func _retry() -> void:
 	if opening_mode and OS.is_debug_build():
 		print("[opening] tick=%d retry fighter=%s" % [chosen.ticks, chosen.fighter.id])
 	_debug_at_boss = false
-	_start_run(chosen.fighter, run_difficulty.build_stage(), 1, false, opening_mode, chosen.gun_mode)
+	_start_run(chosen.fighter, run_difficulty.build_stage(run_chapter), 1, false, opening_mode, chosen.gun_mode)
 
 
 func _replay() -> void:
 	if screen != Screen.CLEAR:
 		return
 	_debug_at_boss = false
-	_start_run(encounter.fighter, run_difficulty.build_stage(), 1, false, false, encounter.gun_mode)
+	_start_run(encounter.fighter, run_difficulty.build_stage(run_chapter), 1, false, false, encounter.gun_mode)
+
+
+## From a clear to the map of the chapter it opened.
+func _next_chapter() -> void:
+	if screen != Screen.CLEAR or run_chapter + 1 >= CHAPTERS:
+		return
+	chapter_index = run_chapter + 1
+	_enter_map()
 
 
 # ---- tick ------------------------------------------------------------------
@@ -474,18 +506,23 @@ func _map_action(action: StringName) -> void:
 			&"close":
 				_close_log()
 			_:
-				if log_tab == 2 and LogBook.THREATS.has(action) and action != log_threat:
+				if log_tab == 2 and LogBook.roster(chapter_index).has(action) and action != log_threat:
 					log_threat = action
 					sfx.play(&"button")
 					_refresh_view()
 		return
 	match action:
 		&"launch":
-			sfx.play(&"button")
-			_launch()
+			if is_open(chapter_index):
+				sfx.play(&"button")
+				_launch()
 		&"back":
 			sfx.play(&"button")
 			_enter_fighter()
+		&"chapter_prev":
+			_select_chapter(chapter_index - 1)
+		&"chapter_next":
+			_select_chapter(chapter_index + 1)
 		&"log":
 			_open_log(0, 0)
 		&"sector_0", &"sector_1", &"sector_2", &"sector_3":
@@ -541,6 +578,9 @@ func _touch_down(index: int, at: Vector2) -> void:
 			if action == &"replay":
 				sfx.play(&"button")
 				_replay()
+			elif action == &"next":
+				sfx.play(&"button")
+				_next_chapter()
 			elif action == &"map":
 				sfx.play(&"button")
 				_enter_map()
@@ -582,6 +622,11 @@ func _apply_debug_args() -> void:
 		elif arg.begins_with("--difficulty="):
 			var level := ["easy", "normal", "hard"].find(arg.get_slice("=", 1))
 			_debug_difficulty = level if level >= 0 else NORMAL
+		elif arg.begins_with("--chapter="):
+			# Opens the map there, as if the chapters before it were cleared.
+			_debug_chapter = clampi(int(arg.get_slice("=", 1)), 1, CHAPTERS) - 1
+			chapters_cleared = _debug_chapter
+			chapter_index = _debug_chapter
 		elif arg == "--opening":
 			_debug_start_opening = true
 		elif arg == "--boss":
@@ -596,16 +641,18 @@ func start_opening() -> void:
 	_debug_at_boss = false
 	print("[opening] start fighter=%s" % _debug_fighter_resource().id)
 	run_difficulty = DIFFICULTIES[_debug_difficulty]
+	run_chapter = 0
 	_start_run(_debug_fighter_resource(), run_difficulty.build_stage(), 1, false, true, _debug_mode)
 
 
-## Debug shortcut: start directly at Deadbolt at the debug fighter and rank.
+## Debug shortcut: start directly at the debug chapter's boss.
 func start_boss_debug() -> void:
 	if not OS.is_debug_build():
 		return
 	_debug_at_boss = true
 	run_difficulty = DIFFICULTIES[_debug_difficulty]
-	var boss_stage := run_difficulty.build_stage()
+	run_chapter = _debug_chapter
+	var boss_stage := run_difficulty.build_stage(run_chapter)
 	boss_stage.spawns = []
 	boss_stage.calm_tick = 0
 	boss_stage.clamps_tick = 0
@@ -637,5 +684,9 @@ func _debug_key(keycode: int) -> void:
 				start_boss_debug()
 			elif opening_mode:
 				start_opening()
+		KEY_F6:
+			_debug_chapter = (_debug_chapter + 1) % CHAPTERS
+			if _debug_at_boss:
+				start_boss_debug()
 		_:
 			pass

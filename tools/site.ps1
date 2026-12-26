@@ -22,8 +22,8 @@ $source = Join-Path $repo 'site'
 $out = Join-Path $build 'site'
 $utf8 = New-Object Text.UTF8Encoding $false
 
-$art = 'ark', 'carriers', 'clamps', 'crane', 'crossbar', 'drive', 'hangar', 'hero_craft', 'hero_flame',
-'hero_scout', 'hero_shots', 'horizons', 'hull', 'orbit', 'rail', 'stars' | ForEach-Object { "$_.png" }
+$art = 'ark', 'asteroids', 'carriers', 'clamps', 'crane', 'crossbar', 'drive', 'gantries', 'hangar', 'hero_craft', 'hero_flame',
+'hero_scout', 'hero_shots', 'horizons', 'hull', 'logbook', 'orbit', 'rail', 'stars' | ForEach-Object { "$_.png" }
 $engine = 'index.js', 'index.wasm', 'index.pck', 'index.audio.worklet.js', 'index.audio.position.worklet.js'
 $pages = 'index.html', 'play\index.html', 'play\frame.html', '_headers'
 # Only these sources are public. A local draft or .env file must never reach a download.

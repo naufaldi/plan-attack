@@ -4,7 +4,8 @@ extends RefCounted
 ## Every tick resolves in the order set by docs/trd.md T7.
 
 enum Outcome { RUNNING, WON, LOST }
-enum Phase { APPROACH, CALM, CLAMPS, TILT, DRIVE }
+## BOSS is the whole fight of Chapters 2 and 3. Their boss object keeps its own steps.
+enum Phase { APPROACH, CALM, CLAMPS, TILT, DRIVE, BOSS }
 enum DriveStep { NONE, WARNING, WALL, PARTING, OPEN }
 
 const ARENA := Vector2(360, 640)
@@ -54,8 +55,16 @@ class Enemy:
 	## Rounds a tower still has to fire, and the tick its next one is due.
 	var burst_left: int = 0
 	var burst_tick: int = 0
-	## Asteroid drift in units per second.
+	## Asteroid or wreck drift in units per second.
 	var drift: Vector2 = Vector2.ZERO
+	## The wreck a Winch holds, or the gun a Warden covers. -1 when neither.
+	var hold_id: int = -1
+	## Left and right end of a relay gate's arc.
+	var span: Vector2 = Vector2.ZERO
+	## A Magpie with a cell on board.
+	var carrying: bool = false
+	## A practice prop that stops shots but never hurts.
+	var harmless: bool = false
 
 
 class FriendlyShot:
@@ -96,6 +105,11 @@ class LaneStripe:
 	var owner_id: int = -1
 	var harmful: bool = true
 	var immune_marked: bool = false
+	## Set when a beam keeps its own time instead of the stage's stripe timing.
+	var warning_ticks: int = -1
+	var strike_ticks: int = -1
+	## Where a moving beam stood a tick ago.
+	var prev_center_x: float = 180.0
 
 
 var stage: LaunchRail
@@ -136,6 +150,11 @@ var drive_phase_end_tick: int = 0
 var drive_gap_index: int = 0
 var drive_gap_center: float = 0.0
 var drive_openings: int = 0
+
+## Shear or Choirmaster. Null in Chapter 1 and before the boss arrives.
+var boss: BossFight = null
+## What an Echo repeats: the last aimed volley, with the gun that fired it.
+var last_volley: Dictionary = {}
 
 var _spawn_queue: Array[Dictionary] = []
 
@@ -208,6 +227,9 @@ func step(drag: Vector2) -> void:
 	_move_shots()
 	_move_enemies()
 	_advance_attack_timers()
+	if boss != null:
+		boss.move(self)
+	_resolve_cover()
 
 	# 5 and 6. Resolve friendly hits first, then sweep the hull past surviving threats.
 	_resolve_friendly_hits()
@@ -236,10 +258,15 @@ func _advance_phase_and_spawns() -> void:
 	if phase == Phase.APPROACH and ticks >= stage.calm_tick:
 		_enter_calm()
 	if phase == Phase.CALM and ticks >= stage.clamps_tick:
-		_enter_clamps()
+		if stage.boss == &"deadbolt":
+			_enter_clamps()
+		else:
+			_enter_boss()
 	if phase == Phase.TILT and ticks >= tilt_end_tick:
 		_enter_drive()
-	if phase == Phase.CALM:
+	if boss != null:
+		boss.plan(self)
+	elif phase == Phase.CALM:
 		_schedule_calm_previews()
 	if phase == Phase.CLAMPS:
 		_schedule_clamp_warning()
@@ -289,6 +316,30 @@ func _spawn(entry: Dictionary) -> void:
 				enemy.variant = &"small"
 				enemy.size = stage.small_asteroid_size
 				enemy.health = stage.small_asteroid_health
+		&"wreck":
+			if enemy.variant == &"":
+				enemy.variant = &"slab"
+			enemy.size = stage.wreck_sizes[enemy.variant]
+			enemy.health = 1
+		&"winch":
+			enemy.size = stage.winch_size
+			enemy.health = stage.winch_health
+			enemy.warnings = entry.get("warnings", PackedInt32Array())
+		&"magpie":
+			enemy.size = stage.magpie_size
+			enemy.health = stage.magpie_health
+		&"echo":
+			enemy.size = stage.echo_size
+			enemy.health = stage.echo_health
+			enemy.flashes = entry.get("flashes", PackedInt32Array())
+		&"warden":
+			enemy.size = stage.warden_size
+			enemy.health = stage.warden_health
+		&"gate":
+			enemy.size = stage.gate_mast_size
+			enemy.health = 1
+			enemy.warnings = entry.get("warnings", PackedInt32Array())
+			enemy.span = entry.get("span", Vector2(0.0, ARENA.x))
 		_:
 			enemy.size = Vector2(28, 28)
 			enemy.health = 1
@@ -338,6 +389,14 @@ func _spawn(entry: Dictionary) -> void:
 			enemy.drift = Vector2(float(entry.get("vx", 0.0)), float(entry.get("vy", 0.0)))
 			enemy.move_start = Vector2(x, y)
 			enemy.position = enemy.move_start
+		&"wreck":
+			enemy.drift = Vector2(float(entry.get("vx", 0.0)), float(entry.get("vy", 0.0)))
+			enemy.move_start = Vector2(x, -enemy.size.y / 2.0)
+			enemy.position = enemy.move_start
+		&"magpie":
+			enemy.move_start = Vector2(x, 0.0)
+			enemy.hover_target = Vector2(x, y)
+			enemy.position = enemy.move_start
 		_:
 			enemy.move_start = Vector2(x, y)
 			enemy.position = enemy.move_start
@@ -380,6 +439,28 @@ func _enter_calm() -> void:
 	cells.clear()
 	stripes.clear()
 	events.append({"type": &"calm_started", "tick": ticks})
+	_bring_boss()
+
+
+## Shear and Choirmaster arrive with the calm, so they can show their signal first.
+func _bring_boss() -> void:
+	if boss != null:
+		return
+	match stage.boss:
+		&"shear":
+			boss = BossShear.new(stage)
+		&"choirmaster":
+			boss = BossChoirmaster.new(stage)
+
+
+func _enter_boss() -> void:
+	phase = Phase.BOSS
+	stripes.clear()
+	enemies.clear()
+	enemy_shots.clear()
+	_bring_boss()
+	boss.begin(self)
+	events.append({"type": &"boss_started", "boss": stage.boss, "tick": ticks})
 
 
 func _enter_clamps() -> void:
@@ -503,6 +584,11 @@ func enemy_muzzles(enemy: Enemy) -> PackedVector2Array:
 				if enemy.variant == &"siege_tower" else stage.rail_turret_barrel_offsets
 			for offset: Vector2 in offsets:
 				out.append(enemy.position + offset.rotated(-enemy.aim_angle).round())
+		&"echo":
+			out.append(enemy.position + Vector2(0.0, enemy.size.y / 2.0 + 2.0))
+		&"winch":
+			# The spool. It fires nothing, but its lamp is the warning.
+			out.append(enemy.position + Vector2(0.0, 6.0))
 		_:
 			pass
 	return out
@@ -569,6 +655,19 @@ func _schedule_attacks() -> void:
 	for enemy in enemies:
 		if enemy.destroyed:
 			continue
+		match enemy.kind:
+			&"winch":
+				_plan_winch(enemy)
+				continue
+			&"echo":
+				_plan_echo(enemy)
+				continue
+			&"warden":
+				_plan_warden(enemy)
+				continue
+			&"gate":
+				_plan_gate(enemy)
+				continue
 		if enemy.kind == &"sentry":
 			if not enemy.flashing and enemy.next_flash < enemy.flashes.size() and ticks >= enemy.flashes[enemy.next_flash]:
 				enemy.flashing = true
@@ -626,10 +725,161 @@ func _schedule_attacks() -> void:
 			enemy.lock_direction = Vector2(sin(enemy.aim_angle), cos(enemy.aim_angle))
 			enemy.lock_directions = _turret_directions(enemy)
 			enemy.sweep_reversed = stage.rail_turret_alternates and enemy.next_warning % 2 == 1
+			enemy.lock_target = ship
 			enemy.charging = true
 			enemy.charge_start_tick = ticks
 			enemy.charge_total = _turret_charge_ticks(enemy)
 			enemy.next_warning += 1
+
+
+## A Winch lights its spool for the nearest wreck that is still above the fighter.
+## With nothing to hold it stays dark, so a lit spool always means a pull.
+func _plan_winch(enemy: Enemy) -> void:
+	if enemy.charging or enemy.burst_left > 0 or enemy.next_warning >= enemy.warnings.size() \
+			or ticks < enemy.warnings[enemy.next_warning]:
+		return
+	enemy.next_warning += 1
+	var best: Enemy = null
+	for wreck in enemies:
+		if wreck.kind != &"wreck" or wreck.position.y < 30.0 or wreck.position.y > 400.0:
+			continue
+		if absf(wreck.position.x - enemy.position.x) < 24.0:
+			continue
+		if best == null or wreck.position.distance_squared_to(enemy.position) < best.position.distance_squared_to(enemy.position):
+			best = wreck
+	if best == null:
+		return
+	enemy.hold_id = best.id
+	enemy.charging = true
+	enemy.charge_start_tick = ticks
+	enemy.charge_total = stage.winch_charge_ticks
+	events.append({
+		"type": &"winch_charge", "enemy_id": enemy.id, "target_id": best.id,
+		"at": enemy_muzzles(enemy)[0], "muzzles": enemy_muzzles(enemy), "fires_tick": ticks + enemy.charge_total,
+		"charge_ticks": enemy.charge_total + stage.winch_pull_ticks,
+	})
+
+
+func enemy_by_id(id: int) -> Enemy:
+	for enemy in enemies:
+		if enemy.id == id and not enemy.destroyed:
+			return enemy
+	return null
+
+
+## Drags the wreck toward the Winch. It lets go early rather than close a row.
+func _pull_wreck(enemy: Enemy) -> void:
+	enemy.burst_left -= 1
+	var wreck := enemy_by_id(enemy.hold_id)
+	if wreck == null:
+		enemy.burst_left = 0
+	else:
+		var half := wreck.size.x / 2.0
+		var goal := clampf(enemy.position.x, half, ARENA.x - half)
+		var x := move_toward(wreck.position.x, goal, stage.winch_pull_speed / TICKS_PER_SECOND)
+		if x == wreck.position.x or not _row_stays_open(wreck, x):
+			enemy.burst_left = 0
+		else:
+			wreck.position.x = x
+	if enemy.burst_left == 0:
+		enemy.hold_id = -1
+
+
+func _row_stays_open(wreck: Enemy, x: float) -> bool:
+	for other in enemies:
+		if other == wreck or other.kind != &"wreck" or absf(other.position.y - wreck.position.y) > 90.0:
+			continue
+		var gap := absf(other.position.x - x) - (other.size.x + wreck.size.x) / 2.0
+		if gap < stage.wreck_gap and absf(other.position.x - x) < absf(other.position.x - wreck.position.x):
+			return false
+	return true
+
+
+## An Echo aims at the spot the last gun aimed for. A destroyed gun can't be echoed.
+func _plan_echo(enemy: Enemy) -> void:
+	if enemy.flashing or enemy.next_flash >= enemy.flashes.size() or ticks < enemy.flashes[enemy.next_flash]:
+		return
+	enemy.next_flash += 1
+	if last_volley.is_empty() or enemy_by_id(last_volley.source_id) == null:
+		events.append({"type": &"echo_silent", "enemy_id": enemy.id, "at": enemy.position})
+		return
+	var muzzle := enemy_muzzles(enemy)[0]
+	enemy.lock_target = last_volley.target
+	var aim: Vector2 = enemy.lock_target - muzzle
+	enemy.aim_angle = atan2(aim.x, maxf(aim.y, 1.0))
+	enemy.lock_direction = Vector2(sin(enemy.aim_angle), cos(enemy.aim_angle))
+	enemy.lock_directions = PackedVector2Array()
+	var count: int = last_volley.count
+	for i in count:
+		var angle: float = enemy.aim_angle + deg_to_rad(stage.echo_fan_deg) * (i - (count - 1) / 2.0)
+		enemy.lock_directions.append(Vector2(sin(angle), cos(angle)))
+	enemy.flashing = true
+	enemy.flash_start_tick = ticks
+	events.append({
+		"type": &"echo_flash", "enemy_id": enemy.id, "source_id": last_volley.source_id, "at": muzzle,
+		"muzzles": PackedVector2Array([muzzle]), "target": enemy.lock_target,
+		"fires_tick": ticks + stage.echo_flash_ticks, "directions": enemy.lock_directions.duplicate(),
+	})
+
+
+func _note_volley(enemy: Enemy, target: Vector2, count: int) -> void:
+	last_volley = {"source_id": enemy.id, "target": target, "count": count}
+
+
+## A Warden covers the nearest gun and moves on when that gun is gone.
+func _plan_warden(enemy: Enemy) -> void:
+	if enemy.hold_id >= 0 and enemy_by_id(enemy.hold_id) != null:
+		return
+	enemy.hold_id = -1
+	var best: Enemy = null
+	for gun in enemies:
+		if gun.destroyed or not is_armed(gun) or is_shielded(gun) or not _enemy_hittable(gun):
+			continue
+		if best == null or gun.position.distance_squared_to(enemy.position) < best.position.distance_squared_to(enemy.position):
+			best = gun
+	if best != null and _enemy_hittable(enemy):
+		enemy.hold_id = best.id
+		events.append({"type": &"warden_linked", "enemy_id": enemy.id, "target_id": best.id, "at": best.position})
+
+
+func is_shielded(enemy: Enemy) -> bool:
+	for warden in enemies:
+		if warden.kind == &"warden" and warden.hold_id == enemy.id and not warden.destroyed:
+			return true
+	return false
+
+
+## The Winch and the Echo count toward the two armed enemies of T16.
+static func is_armed(enemy: Enemy) -> bool:
+	return enemy.kind in [&"sentry", &"battery", &"turret", &"echo", &"winch"]
+
+
+## Wrecks and gate masts. Nothing destroys them.
+static func is_solid(enemy: Enemy) -> bool:
+	return enemy.kind == &"wreck" or enemy.kind == &"gate"
+
+
+func _plan_gate(enemy: Enemy) -> void:
+	if enemy.next_warning < enemy.warnings.size() and ticks >= enemy.warnings[enemy.next_warning]:
+		enemy.next_warning += 1
+		enemy.charging = true
+		enemy.charge_start_tick = ticks
+		enemy.charge_total = stage.gate_warning_ticks
+		events.append({
+			"type": &"gate_warning", "enemy_id": enemy.id, "at": gate_masts(enemy)[0],
+			"muzzles": gate_masts(enemy), "live_tick": ticks + stage.gate_warning_ticks,
+			"charge_ticks": stage.gate_warning_ticks + stage.gate_live_ticks,
+		})
+
+
+## Both ends of a gate's arc.
+func gate_masts(enemy: Enemy) -> PackedVector2Array:
+	return PackedVector2Array([Vector2(enemy.span.x, enemy.position.y), Vector2(enemy.span.y, enemy.position.y)])
+
+
+func gate_is_live(enemy: Enemy) -> bool:
+	var age := ticks - enemy.charge_start_tick - stage.gate_warning_ticks
+	return enemy.charging and age >= 0 and age < stage.gate_live_ticks
 
 
 func _start_battery_warning(enemy: Enemy) -> void:
@@ -655,6 +905,7 @@ func _start_stripe(source: StringName, owner_id: int, muzzle: Vector2, width: fl
 	stripe.center_x = muzzle.x
 	stripe.top = muzzle.y
 	stripe.width = width
+	stripe.prev_center_x = muzzle.x
 	stripe.start_tick = ticks
 	stripe.source = source
 	stripe.owner_id = owner_id
@@ -687,7 +938,7 @@ func _forward_velocity() -> Vector2:
 	var direction := Vector2.UP
 	for enemy in enemies:
 		var distance := ship.y - enemy.position.y
-		if distance <= 0.0 or not _enemy_hittable(enemy):
+		if distance <= 0.0 or not _enemy_hittable(enemy) or is_solid(enemy):
 			continue
 		var dx := enemy.position.x - ship.x
 		# Lead a straight crossing. Weavers can still evade by changing course.
@@ -840,8 +1091,31 @@ func _move_enemies() -> void:
 					enemy.move_start.y + m * stage.rail_speed / TICKS_PER_SECOND)
 			&"drift":
 				enemy.position = enemy.move_start + enemy.drift * (m / TICKS_PER_SECOND)
+			&"wreck":
+				# Step by step, because a Winch can drag it off its course.
+				enemy.position += enemy.drift / TICKS_PER_SECOND
+				enemy.position.x = clampf(enemy.position.x, enemy.size.x / 2.0, ARENA.x - enemy.size.x / 2.0)
+			&"gate":
+				enemy.position = enemy.move_start + Vector2(0.0, m * stage.gate_speed / TICKS_PER_SECOND)
+			&"magpie":
+				_move_magpie(enemy)
 			_:
 				pass
+
+
+## Waits for a loose cell, chases it, then climbs away with it.
+func _move_magpie(enemy: Enemy) -> void:
+	if enemy.carrying or (enemy.leave_tick >= 0 and ticks >= enemy.leave_tick):
+		enemy.position.y -= stage.magpie_climb_speed / TICKS_PER_SECOND
+		return
+	var goal := enemy.hover_target
+	var speed := stage.magpie_speed * 0.5
+	for cell in cells:
+		if cell.position.y < stage.magpie_floor_y:
+			goal = cell.position + Vector2(0.0, stage.cell_fall_speed / TICKS_PER_SECOND)
+			speed = stage.magpie_speed
+			break
+	enemy.position = enemy.position.move_toward(goal, speed / TICKS_PER_SECOND)
 
 
 func _advance_attack_timers() -> void:
@@ -854,6 +1128,7 @@ func _advance_attack_timers() -> void:
 			var dirs: PackedVector2Array = enemy.lock_directions
 			if dirs.is_empty():
 				dirs = PackedVector2Array([enemy.lock_direction])
+			_note_volley(enemy, enemy.lock_target, dirs.size())
 			for i in dirs.size():
 				var muzzle: Vector2 = muzzles[mini(i, muzzles.size() - 1)] if not muzzles.is_empty() else enemy.position
 				var shot := EnemyShot.new()
@@ -869,6 +1144,34 @@ func _advance_attack_timers() -> void:
 				"muzzles": muzzles, "variant": enemy.variant,
 				"directions": dirs.duplicate(), "count": dirs.size(),
 			})
+		elif enemy.kind == &"echo" and enemy.flashing and ticks >= enemy.flash_start_tick + stage.echo_flash_ticks:
+			enemy.flashing = false
+			var muzzle := enemy_muzzles(enemy)[0]
+			for direction in enemy.lock_directions:
+				var shot := EnemyShot.new()
+				shot.position = muzzle
+				shot.prev_position = muzzle
+				shot.velocity = direction * stage.sentry_shot_speed
+				shot.radius = stage.enemy_shot_radius
+				shot.kind = &"echo"
+				enemy_shots.append(shot)
+			events.append({
+				"type": &"echo_fired", "enemy_id": enemy.id, "at": muzzle, "muzzles": PackedVector2Array([muzzle]),
+				"directions": enemy.lock_directions.duplicate(), "count": enemy.lock_directions.size(),
+			})
+		elif enemy.kind == &"winch":
+			if enemy.charging and ticks >= enemy.charge_start_tick + enemy.charge_total:
+				enemy.charging = false
+				enemy.burst_left = stage.winch_pull_ticks
+				events.append({"type": &"winch_pull", "enemy_id": enemy.id, "target_id": enemy.hold_id, "at": enemy.position})
+			if enemy.burst_left > 0:
+				_pull_wreck(enemy)
+		elif enemy.kind == &"gate" and enemy.charging:
+			var age := ticks - enemy.charge_start_tick - stage.gate_warning_ticks
+			if age == 0:
+				events.append({"type": &"gate_live", "enemy_id": enemy.id, "at": gate_masts(enemy)[0]})
+			elif age >= stage.gate_live_ticks:
+				enemy.charging = false
 		elif enemy.kind == &"turret":
 			if enemy.charging and ticks == enemy.charge_start_tick:
 				var charge_muzzles: PackedVector2Array = enemy_muzzles(enemy)
@@ -886,7 +1189,7 @@ func _advance_attack_timers() -> void:
 			if enemy.burst_left > 0 and ticks >= enemy.burst_tick:
 				_release_tower_round(enemy)
 	for stripe in stripes:
-		if ticks == stripe.start_tick + stage.stripe_warning_ticks:
+		if ticks == stripe.start_tick + stripe_warning(stripe):
 			events.append({
 				"type": &"stripe_strike", "center_x": stripe.center_x, "top": stripe.top,
 				"width": stripe.width, "source": stripe.source, "owner_id": stripe.owner_id,
@@ -907,6 +1210,8 @@ func _release_tower_round(enemy: Enemy) -> void:
 	shot.kind = &"heavy_shell" if siege else &"turret"
 	shot.damage = stage.heavy_shell_damage if siege else LaunchRail.STANDARD_DAMAGE
 	enemy_shots.append(shot)
+	if enemy.burst_left == enemy.lock_directions.size():
+		_note_volley(enemy, enemy.lock_target, enemy.burst_left)
 	events.append({
 		"type": &"turret_fired", "enemy_id": enemy.id,
 		"kind": enemy.kind, "variant": enemy.variant, "at": shot.position,
@@ -932,12 +1237,52 @@ func _is_armored(enemy: Enemy) -> bool:
 	return enemy.kind == &"turret" or enemy.variant == &"bulwark"
 
 
+## Shots stop at the first wreck, block or gate mast on their path this tick. This
+## runs before any hit, so cover works on the tick it starts to matter.
+func _resolve_cover() -> void:
+	var covers: Array[Enemy] = []
+	for enemy in enemies:
+		if is_solid(enemy) and not enemy.destroyed:
+			covers.append(enemy)
+	if covers.is_empty():
+		return
+	var open_friendly: Array[FriendlyShot] = []
+	for shot in friendly_shots:
+		var cover := _cover_on_path(covers, shot.position - shot.velocity / TICKS_PER_SECOND, shot.position)
+		if cover == null:
+			open_friendly.append(shot)
+			continue
+		if boss != null:
+			boss.push_block(cover, shot.damage)
+		events.append({"type": &"shot_blocked", "friendly": true, "target_id": cover.id,
+			"at": Vector2(shot.position.x, minf(shot.position.y, cover.position.y + cover.size.y / 2.0))})
+	friendly_shots = open_friendly
+	var open_enemy: Array[EnemyShot] = []
+	for shot in enemy_shots:
+		var cover := _cover_on_path(covers, shot.prev_position, shot.position)
+		if cover == null:
+			open_enemy.append(shot)
+		else:
+			events.append({"type": &"shot_blocked", "friendly": false, "target_id": cover.id, "at": shot.position})
+	enemy_shots = open_enemy
+
+
+func _cover_on_path(covers: Array[Enemy], from: Vector2, to: Vector2) -> Enemy:
+	var best: Enemy = null
+	for cover in covers:
+		var half := cover.size / 2.0
+		if _segment_intersects_rect(from, to, cover.position - half, cover.position + half) \
+				and (best == null or cover.position.distance_squared_to(from) < best.position.distance_squared_to(from)):
+			best = cover
+	return best
+
+
 func _resolve_friendly_hits() -> void:
 	if friendly_shots.is_empty():
 		return
 	var candidates: Array[Dictionary] = []
 	for enemy in enemies:
-		if _enemy_hittable(enemy):
+		if _enemy_hittable(enemy) and not is_solid(enemy):
 			candidates.append({"target": &"enemy", "enemy": enemy, "id": enemy.id, "pos": enemy.position, "size": enemy.size})
 	# Boss targets are filled in by the boss phase (step 5).
 	_collect_boss_targets(candidates)
@@ -969,6 +1314,9 @@ func _resolve_friendly_hits() -> void:
 	for hit: Dictionary in hits:
 		var shot: FriendlyShot = hit.shot
 		var candidate: Dictionary = hit.candidate
+		if candidate.target == &"enemy" and is_shielded(candidate.enemy):
+			events.append({"type": &"shield_block", "target_id": candidate.id, "at": shot.position})
+			continue
 		events.append({
 			"type": &"shot_hit", "target": candidate.target, "target_id": candidate.id,
 			"enemy_id": candidate.id if candidate.target == &"enemy" else 0,
@@ -1004,6 +1352,8 @@ func _collect_boss_targets(candidates: Array[Dictionary]) -> void:
 		candidates.append({
 			"target": &"drive", "id": -3, "pos": stage.drive_position, "size": stage.drive_size,
 		})
+	elif phase == Phase.BOSS:
+		candidates.append_array(boss.targets(self))
 
 
 func _damage_boss_target(target: StringName, damage: int) -> void:
@@ -1015,7 +1365,8 @@ func _damage_boss_target(target: StringName, damage: int) -> void:
 		&"drive":
 			drive_health = maxi(drive_health - damage, 0)
 		_:
-			pass
+			if boss != null:
+				boss.hurt(target, damage, self)
 
 
 func _finish_target_phase_changes() -> void:
@@ -1039,16 +1390,66 @@ func _begin_tilt(clamp_index: int) -> void:
 
 func _stripe_is_striking(stripe: LaneStripe) -> bool:
 	var age: int = ticks - stripe.start_tick
-	return age >= stage.stripe_warning_ticks and age < stage.stripe_warning_ticks + stage.stripe_strike_ticks
+	return age >= stripe_warning(stripe) and age < stripe_life(stripe)
+
+
+func stripe_warning(stripe: LaneStripe) -> int:
+	return stripe.warning_ticks if stripe.warning_ticks >= 0 else stage.stripe_warning_ticks
+
+
+## Ticks from a beam's first lamp to its last light.
+func stripe_life(stripe: LaneStripe) -> int:
+	return stripe_warning(stripe) + (stripe.strike_ticks if stripe.strike_ticks >= 0 else stage.stripe_strike_ticks)
+
+
+## The lit parts of a beam. A wreck under the muzzle cuts the light that would pass
+## through it. Drawing and collision both read this, so a shadow is what it looks like.
+func stripe_rects(stripe: LaneStripe) -> Array[Rect2]:
+	var left := stripe.center_x - stripe.width * 0.5
+	var right := stripe.center_x + stripe.width * 0.5
+	var edges: Array[float] = [left, right]
+	var covers: Array[Rect2] = []
+	for enemy in enemies:
+		if not is_solid(enemy):
+			continue
+		var body := Rect2(enemy.position - enemy.size / 2.0, enemy.size)
+		if body.end.x <= left or body.position.x >= right or body.end.y <= stripe.top:
+			continue
+		covers.append(body)
+		for x: float in [body.position.x, body.end.x]:
+			if x > left and x < right:
+				edges.append(x)
+	var out: Array[Rect2] = []
+	edges.sort()
+	for i in edges.size() - 1:
+		var middle := (edges[i] + edges[i + 1]) / 2.0
+		var bottom := ARENA.y
+		for body in covers:
+			if middle > body.position.x and middle < body.end.x:
+				bottom = minf(bottom, maxf(body.position.y, stripe.top))
+		if edges[i + 1] > edges[i] and bottom > stripe.top:
+			out.append(Rect2(edges[i], stripe.top, edges[i + 1] - edges[i], bottom - stripe.top))
+	return out
 
 
 ## Sweeping the core against a beam extended by the nose offset is equivalent
 ## to sweeping the full capsule. Test the path, including the beam's corners.
 func _ship_swept_in_stripe(stripe: LaneStripe) -> bool:
-	var half := stripe.width * 0.5
-	var start := Vector2(stripe.center_x - half, stripe.top)
-	var end := Vector2(stripe.center_x + half, ARENA.y + stage.nose_offset)
-	return _segment_rect_dist_sq(prev_ship, ship, start, end) < stage.hit_radius * stage.hit_radius
+	# A moving beam meets the ship halfway.
+	var from := prev_ship + Vector2(stripe.center_x - stripe.prev_center_x, 0.0)
+	for lit in stripe_rects(stripe):
+		if _segment_rect_dist_sq(from, ship, lit.position, lit.end + Vector2(0.0, stage.nose_offset)) \
+				< stage.hit_radius * stage.hit_radius:
+			return true
+	return false
+
+
+## The live arc of a gate against the ship's whole path this tick.
+func _ship_swept_in_gate(enemy: Enemy) -> bool:
+	var start := Vector2(enemy.span.x, -stage.gate_arc_half)
+	var end := Vector2(enemy.span.y, stage.gate_arc_half + stage.nose_offset)
+	return _segment_rect_dist_sq(prev_ship - Vector2(0.0, enemy.prev_position.y), ship - Vector2(0.0, enemy.position.y),
+		start, end) < stage.hit_radius * stage.hit_radius
 
 
 ## Relative shot path against the ship's fixed hull capsule.
@@ -1117,7 +1518,7 @@ func _resolve_ship_hits() -> void:
 	enemy_shots = kept
 
 	for enemy in enemies:
-		if not _enemy_hittable(enemy):
+		if not _enemy_hittable(enemy) or enemy.harmless:
 			enemy.in_body_contact = false
 			continue
 		var overlaps_now: bool = _body_at_position_overlaps(enemy)
@@ -1157,6 +1558,21 @@ func _resolve_ship_hits() -> void:
 			hit_stripe = stripe
 			hit_shot = null
 			hit_enemy = null
+	for enemy in enemies:
+		if enemy.kind != &"gate" or not gate_is_live(enemy) or not _ship_swept_in_gate(enemy):
+			continue
+		var contact := Vector2(clampf(ship.x, enemy.span.x, enemy.span.y),
+			clampf(enemy.position.y, ship.y - stage.nose_offset, ship.y))
+		if was_immune:
+			if ticks % 12 == 0:
+				events.append({"type": &"immune_block", "cause": &"gate", "at": contact})
+		elif hit_damage < LaunchRail.STANDARD_DAMAGE:
+			hit_damage = LaunchRail.STANDARD_DAMAGE
+			hit_cause = &"gate"
+			hit_at = contact
+			hit_shot = null
+			hit_enemy = null
+			hit_stripe = null
 	# Do not suggest a block the tick after this same strike dealt damage.
 	if not was_immune and hit_damage > 0:
 		for stripe in overlapping_stripes:
@@ -1276,7 +1692,15 @@ func _resolve_destroyed_enemies() -> void:
 				if not (stripe.source == &"battery" and stripe.owner_id == enemy.id):
 					remaining.append(stripe)
 			stripes = remaining
-		elif enemy.kind == &"sentry":
+		elif enemy.kind == &"magpie" and enemy.carrying:
+			var cell := Cell.new()
+			cell.born_tick = ticks
+			cell.position = Vector2(
+				clampf(enemy.position.x, stage.flight_area.position.x, stage.flight_area.end.x),
+				enemy.position.y)
+			cells.append(cell)
+			events.append({"type": &"cell_dropped", "position": cell.position, "enemy_id": enemy.id})
+		elif enemy.kind == &"sentry" or enemy.kind == &"echo":
 			enemy.flashing = false
 			enemy.lock_directions = PackedVector2Array()
 		elif enemy.kind == &"turret":
@@ -1285,7 +1709,7 @@ func _resolve_destroyed_enemies() -> void:
 			enemy.lock_directions = PackedVector2Array()
 		events.append({
 			"type": &"enemy_destroyed", "kind": enemy.kind, "variant": enemy.variant,
-			"enemy_id": enemy.id, "at": enemy.position, "drops_cell": enemy.kind == &"skiff",
+			"enemy_id": enemy.id, "at": enemy.position, "drops_cell": enemy.kind == &"skiff" or enemy.carrying,
 		})
 		if enemy.kind == &"asteroid" and enemy.variant == &"large":
 			var ids := PackedInt32Array()
@@ -1332,9 +1756,21 @@ func _resolve_cells() -> void:
 		if ready and cell.position.distance_to(ship) <= stage.cell_collect_radius:
 			rank = mini(rank + 1, 3)
 			events.append({"type": &"cell_collected", "rank": rank, "position": cell.position})
+		elif ready and _magpie_takes(cell):
+			pass
 		else:
 			kept.append(cell)
 	cells = kept
+
+
+func _magpie_takes(cell: Cell) -> bool:
+	for enemy in enemies:
+		if enemy.kind == &"magpie" and not enemy.carrying \
+				and enemy.position.distance_to(cell.position) <= stage.magpie_grab_radius:
+			enemy.carrying = true
+			events.append({"type": &"cell_stolen", "enemy_id": enemy.id, "position": cell.position})
+			return true
+	return false
 
 
 func _decide_outcome() -> void:
@@ -1345,6 +1781,13 @@ func _decide_outcome() -> void:
 		enemy_shots.clear()
 		stripes.clear()
 		events.append({"type": &"drive_broken", "tick": ticks, "at": stage.drive_position})
+	elif phase == Phase.BOSS and boss.defeated:
+		outcome = Outcome.WON
+		friendly_shots.clear()
+		enemy_shots.clear()
+		stripes.clear()
+		enemies.clear()
+		events.append({"type": &"boss_broken", "boss": stage.boss, "tick": ticks, "at": boss.core_position(stage)})
 	elif hull <= 0:
 		hull = 0
 		outcome = Outcome.LOST
@@ -1367,7 +1810,7 @@ func _remove_departed() -> void:
 
 	var kept_stripes: Array[LaneStripe] = []
 	for stripe in stripes:
-		if ticks - stripe.start_tick < stage.stripe_warning_ticks + stage.stripe_strike_ticks:
+		if ticks - stripe.start_tick < stripe_life(stripe):
 			kept_stripes.append(stripe)
 	stripes = kept_stripes
 
@@ -1409,6 +1852,10 @@ func _enemy_left(enemy: Enemy) -> bool:
 			return enemy.position.y >= ARENA.y or enemy.position.x <= 0.0 or enemy.position.x >= ARENA.x
 		&"rail_anchor":
 			return enemy.position.y >= ARENA.y
+		&"wreck", &"gate":
+			return enemy.position.y - enemy.size.y / 2.0 >= ARENA.y
+		&"magpie":
+			return enemy.move_ticks > 60 and enemy.position.y <= 0.0
 		&"drift":
 			return enemy.position.y >= ARENA.y or enemy.position.x <= 0.0 or enemy.position.x >= ARENA.x
 		_:

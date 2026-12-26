@@ -79,6 +79,24 @@ game. Licence: project-original work; no outside licence applies.
 | `viper_mounts.png` | 192x144 | Spread barrels and their reload lights |
 | `viper_shots.png` | 192x560 | Burst and Spread rounds, straight and angled |
 
+### Scrap Belt and Relay Crown (`game/campaign_art.gd`)
+
+Creator: Claude Code, at Naufaldi's request. These have no image files. The game
+paints each one into a small texture from shapes and palettes in
+`campaign_art.gd`, and `campaign_view.gd` places and animates them. No image is
+traced, downloaded or taken from another game. Licence: project-original work;
+no outside licence applies.
+
+| Drawn in code | Used for |
+| --- | --- |
+| Belt skies, murals and map | Outer Drift, Breaker Lanes, Magnet Yard and Sorting Floor |
+| Hull, pod and slab wrecks, Winch, Magpie | Scrap Belt cover and enemies |
+| Shear's body, cutting arms, chutes and hopper | The Chapter 2 boss |
+| Crown skies, murals and map | Lower Ring, Chorus Line, Signal Gate and Crown Mast |
+| Echo, Warden, gate posts | Relay Crown enemies and gates |
+| Choirmaster's mast, transmitters and core | The Chapter 3 boss |
+| Seal recorder, guard ships, convoy | The two endings |
+
 ## Font (`game/art/`)
 
 | File | Creator | Source | Licence |
@@ -118,7 +136,21 @@ placeholders; no external recordings or licences apply.
 | `hull` | Fighter takes a hull hit |
 | `clamp_break` | Deadbolt clamp breaks |
 | `drive_open` | Deadbolt drive opens |
-| `clear` | Drive destroyed |
+| `clear` | Any boss destroyed |
+| `winch` | A Winch's spool starts to glow |
+| `clank` | A shot stops on a wreck |
+| `steal` | A Magpie takes a loose cell |
+| `sweep` | Shear's arm starts a cutting sweep |
+| `chute` | Shear marks where a block will fall |
+| `jam` | A block jams Shear's hopper |
+| `gate_warn` | A gate starts to light |
+| `gate_live` | A gate's beam goes live |
+| `echo` | An Echo starts to repeat a gun |
+| `link` | A Warden's line reaches a gun |
+| `shield` | A shot stops on a Warden's shield |
+| `blink_one` | Choirmaster blinks once: a ring follows |
+| `blink_two` | Choirmaster blinks twice: its core opens |
+| `ring` | A ring of shots leaves the core |
 | `loss` | Fighter lost |
 | `button` | Menu button tapped |
 

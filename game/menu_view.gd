@@ -13,6 +13,7 @@ const LOG_ACTIONS := [&"route", &"craft", &"threats"]
 const PIN_ANCHORS := [Vector2(-111, 62), Vector2(111, 19), Vector2(-111, -48), Vector2(116, -101)]
 
 const Art := preload("res://pixel_art.gd")
+const ChapterArt := preload("res://campaign_art.gd")
 const Motion := preload("res://motion.gd")
 
 # Motion (T26). Every action and touch rect is final on the tap, and so is the face
@@ -55,7 +56,10 @@ var _layout_key: Array = []
 
 var screen: int = 0
 var selected_fighter: int = 0
-var scrap_belt_revealed: bool = false
+## Chapter on the map, chapter of the last run, and how many are cleared.
+var chapter := 0
+var run_chapter := 0
+var chapters_cleared := 0
 var lost_ready: bool = false
 var opening_mode: bool = false
 var state_ticks: int = 0
@@ -109,7 +113,7 @@ func update(state: Dictionary) -> void:
 	# The shooting previews live in ArenaView. Static log text needs layout only
 	# on a page, selection or viewport change, never for every physics tick.
 	var key: Array = [
-		state.screen, state.fighter_index, state.scrap_belt_revealed,
+		state.screen, state.fighter_index, state.chapter, state.run_chapter, state.chapters_cleared,
 		state.state_ticks >= lost_hold_ticks, state.opening_mode, state.visible_size,
 		state.area, state.min_touch, state.gun_mode, state.difficulty_index, state.log_open, state.log_tab, state.log_sector, state.log_threat,
 	]
@@ -128,7 +132,9 @@ func update(state: Dictionary) -> void:
 	log_threat = state.log_threat
 	screen = int(state.screen)
 	selected_fighter = int(state.fighter_index)
-	scrap_belt_revealed = bool(state.scrap_belt_revealed)
+	chapter = int(state.chapter)
+	run_chapter = int(state.run_chapter)
+	chapters_cleared = int(state.chapters_cleared)
 	state_ticks = int(state.state_ticks)
 	lost_ready = state_ticks >= lost_hold_ticks
 	opening_mode = bool(state.opening_mode)
@@ -331,14 +337,19 @@ func _layout_fighter() -> void:
 	bay_rect = Rect2(left, top, width, y - 5.0 - top)
 
 
+## Launch stays above the Choose button of the hangar before it, and Map on the clear
+## screen stays above Launch, so a double tap on either cannot start a flight.
+func _launch_top() -> float:
+	return _menu_bounds().end.y - maxf(min_touch, 56.0) - 101.0
+
+
 func _layout_map() -> void:
 	var frame := _menu_bounds()
 	var y := frame.position.y
 	var edge := frame.position.x + 12.0
 	var width := frame.size.x - 24.0
 	var h := maxf(min_touch, 56.0)
-	# Keep Launch above the previous Choose target so a double tap cannot launch.
-	var actions_y := frame.end.y - h - 101.0
+	var actions_y := _launch_top()
 	var top := y + (124.0 if frame.size.y > 600 else 108.0)
 	_brief = Rect2(edge, y + 61.0, width, top - y - 64.0)
 	map_scope = Rect2(frame.position.x, top, frame.size.x, actions_y - top - 34.0)
@@ -346,6 +357,13 @@ func _layout_map() -> void:
 		_layout_log(frame)
 		return
 	_register(&"back", Rect2(edge, y + 10.0, 74.0, 42.0))
+	var arrow := maxf(ceilf(min_touch), 48.0)
+	var arrow_y := y + 31.0 - arrow / 2.0
+	_register(&"chapter_next", Rect2(edge + width - arrow, arrow_y + 3.0, arrow, arrow - 6.0))
+	_register(&"chapter_prev", Rect2(edge + 80.0, arrow_y + 3.0, arrow, arrow - 6.0))
+	if not is_open():
+		_register(&"launch", Rect2(edge, actions_y, width, h))
+		return
 	var log_w := floorf(width * 0.32)
 	_register(&"log", Rect2(edge, actions_y, log_w, h))
 	_register(&"launch", Rect2(edge + log_w + 10, actions_y, width - log_w - 10, h))
@@ -353,6 +371,10 @@ func _layout_map() -> void:
 		var pin: Vector2 = map_scope.get_center().round() + PIN_ANCHORS[i]
 		var size := Vector2(84 if i < 3 else 76, 44)
 		_register(PIN_ACTIONS[i], Rect2(pin - size * 0.5, size))
+
+
+func is_open() -> bool:
+	return chapter <= chapters_cleared
 
 
 func _layout_log(frame: Rect2) -> void:
@@ -367,14 +389,9 @@ func _layout_log(frame: Rect2) -> void:
 	var content_y := top + tab_h + 10.0
 	_page = Rect2(edge.x, content_y, _log_box.size.x - 20, _log_box.end.y - content_y - 9)
 	if log_tab == 2:
-		var slots := LogBook.threat_rects(_page, min_touch)
+		var slots := LogBook.threat_rects(_page, min_touch, chapter)
 		for action: StringName in slots:
 			_register(action, slots[action])
-
-
-func scrap_tag_rect() -> Rect2:
-	var frame := _menu_bounds()
-	return Rect2(frame.end.x - 150.0, frame.position.y + 10.0, 138.0, 42.0)
 
 
 func _layout_lost() -> void:
@@ -393,11 +410,21 @@ func _layout_clear() -> void:
 	var panel_w: float = minf(304.0, area.size.x - 28.0)
 	var panel_h: float = 416.0
 	var cy: float = area.position.y + area.size.y * 0.5
-	var top: float = clampf(cy - panel_h / 2.0, area.position.y + 12.0, maxf(area.position.y + 12.0, area.end.y - panel_h - 12.0))
+	# The lower row leads back to the map. Keep its whole touch area above Launch.
+	var row_end := 362.0 + maxf(min_touch, 56.0) / 2.0
+	var top: float = maxf(area.position.y + 12.0, minf(cy - panel_h / 2.0, _launch_top() - row_end))
 	var panel := Rect2(area.position.x + (area.size.x - panel_w) / 2.0, top, panel_w, panel_h)
 	_hit[&"_panel"] = panel
-	_register(&"replay", Rect2(panel.position.x + (panel_w - 220.0) / 2.0, panel.position.y + 254.0, 220.0, 56.0))
-	_register(&"map", Rect2(panel.position.x + (panel_w - 120.0) / 2.0, panel.position.y + 328.0, 120.0, 46.0))
+	var x := panel.position.x + (panel_w - 220.0) / 2.0
+	var y := panel.position.y + 258.0
+	if run_chapter + 1 < Main.CHAPTERS:
+		# A second tap on Next must also miss the pins on both sides of the new map.
+		_register(&"replay", Rect2(x - 12.0, y + 14.0, 116.0, 48.0))
+		_register(&"map", Rect2(x + 116.0, y + 14.0, 116.0, 48.0))
+		_register(&"next", Rect2(x, y + 76.0, 220.0, 56.0))
+	else:
+		_register(&"replay", Rect2(x, y, 220.0, 56.0))
+		_register(&"map", Rect2(x + 50.0, y + 80.0, 120.0, 48.0))
 
 
 ## Returns the action whose touch rect contains at (viewport units), or &"".
@@ -519,17 +546,8 @@ func _draw_fighter() -> void:
 	_draw_caption(Main.DIFFICULTIES[difficulty_index].hint, _level_copy)
 	_hold()
 
-	for action: StringName in [&"prev", &"next"]:
-		var r := face_rect(action)
-		Art.fill_cut(self, Rect2(visual_rect(action).position + Vector2(0, 3), visual_rect(action).size), 6.0, DEEP_SHADOW)
-		Art.fill_cut(self, r, 6.0, PANEL_DARK)
-		Art.stroke_cut(self, r, 6.0, STEEL, 2.0)
-		# A stepped arrow, drawn on the pixel grid.
-		var side := -1 if action == &"prev" else 1
-		var tip := r.get_center().round() + Vector2(6 * side, 0)
-		for k in 9:
-			for v in [-k, k]:
-				draw_rect(Rect2(tip + Vector2(-k * side - 2, v - 1), Vector2(5, 3)), IVORY)
+	_draw_arrow(&"prev", -1, true)
+	_draw_arrow(&"next", 1, true)
 	for mode in MODE_ACTIONS.size():
 		var r := _draw_choice(MODE_ACTIONS[mode], mode == gun_mode, MINT, Color("0b3437"))
 		var icons := VIPER_ICONS if selected_fighter == 2 else MODE_ICONS
@@ -543,6 +561,20 @@ func _draw_fighter() -> void:
 		_text_in(Main.DIFFICULTIES[level].title, r, 15, Color("ffd68c") if level == difficulty_index else IVORY)
 	draw_rect(_marks.level.now(), AMBER)
 	_draw_button(&"choose", "CONTINUE", true, 20)
+
+
+## A stepped arrow on a dark slab, drawn on the pixel grid. An arrow with nowhere to
+## go is dim.
+func _draw_arrow(action: StringName, side: int, live: bool) -> void:
+	var r := face_rect(action) if live else visual_rect(action)
+	if live:
+		Art.fill_cut(self, Rect2(visual_rect(action).position + Vector2(0, 3), visual_rect(action).size), 6.0, DEEP_SHADOW)
+	Art.fill_cut(self, r, 6.0, PANEL_DARK if live else Color(PANEL_DARK, 0.55))
+	Art.stroke_cut(self, r, 6.0, STEEL if live else STEEL_LINE, 2.0)
+	var tip := r.get_center().round() + Vector2(6 * side, 0)
+	for k in 9:
+		for v in [-k, k]:
+			draw_rect(Rect2(tip + Vector2(-k * side - 2, v - 1), Vector2(5, 3)), IVORY if live else STEEL_LINE)
 
 
 ## A selector button. The chosen one is filled, bright-edged and tabbed, so it
@@ -585,22 +617,27 @@ func _draw_map() -> void:
 		return
 	var frame := _menu_bounds()
 	_ride()
-	var title_x := frame.position.x + 94.0
-	var title_right := scrap_tag_rect().position.x - 8.0 if scrap_belt_revealed else frame.end.x - 12.0
-	var title := Rect2(title_x, frame.position.y + 12.0, title_right - title_x, 40.0)
-	_text_in("LAUNCH RAIL", title, Art.fit_size(FONT, "LAUNCH RAIL", 17, title.size.x), IVORY, false)
-	if scrap_belt_revealed:
-		_draw_scrap_belt_tag(scrap_tag_rect())
+	var story: Dictionary = LogBook.STORY[chapter]
+	var open := is_open()
+	var prev := visual_rect(&"chapter_prev")
+	var title := Rect2(prev.end.x + 3.0, frame.position.y + 12.0,
+		visual_rect(&"chapter_next").position.x - prev.end.x - 6.0, 22.0)
+	var slide := roundf(_name_side * 10.0 * (1.0 - Motion.ease_out(Motion.unit(_name_tick, NAME_TICKS))))
+	_text_in(_stage.title, Rect2(title.position + Vector2(slide, 0), title.size),
+		Art.fit_size(FONT, _stage.title, 17, title.size.x), IVORY)
+	_text_in("STAGE %d OF %d" % [chapter + 1, Main.CHAPTERS], Rect2(title.position + Vector2(0, 22), Vector2(title.size.x, 14)), 10, AMBER)
 	_draw_panel(_brief, 6.0, STEEL)
-	var line := "THE FLEET IS RUNNING OUT OF AIR."
+	var order: String = story.order if open else "NO SIGNAL YET."
+	var line: String = story.need if open else "CLEAR %s TO OPEN." % LogBook.STORY[chapter - 1].title
 	var size := Art.fit_size(FONT, line, 14, _brief.size.x - 26.0)
 	var y := _brief.get_center().y
-	_text_in("OPEN THE RAIL.", Rect2(_brief.position.x, y - 20, _brief.size.x, 19), size, MINT)
+	_text_in(order, Rect2(_brief.position.x, y - 20, _brief.size.x, 19), size, MINT if open else AMBER)
 	_text_in(line, Rect2(_brief.position.x, y, _brief.size.x, 19), size, IVORY)
 
 	var mid := frame.get_center().x
 	var eta_y := visual_rect(&"launch").position.y - 29
-	_text_in("DEADBOLT " + _stage.sector_labels[3], Rect2(mid - 157, eta_y, 144, 21), 13, MUTED)
+	var arrival := _stage.boss_title + " " + _stage.sector_labels[3] if open else "SOMEONE IS OUT THERE"
+	_text_in(arrival, Rect2(mid - 159, eta_y, 150, 21), Art.fit_size(FONT, arrival, 13, 148), MUTED)
 	draw_rect(Rect2(mid - 2, eta_y + 9, 4, 4), STEEL)
 	_text_in("FIGHT %d:%02d" % [_stage.clamps_tick / 3600, _stage.clamps_tick / 60 % 60], Rect2(mid + 13, eta_y, 144, 21), 13, AMBER)
 
@@ -613,10 +650,17 @@ func _draw_map() -> void:
 	var width := frame.size.x - 104
 	_text_in("IRI VALE  /  PILOT", Rect2(x + 74, row_y + 2, width, 17), 12, MINT, false)
 	_text_in(loadout, Rect2(x + 74, row_y + 22, width, 19), Art.fit_size(FONT, loadout, 15, width), IVORY, false)
-	_text_in("MY SISTER NELL IS ON SABLE-4.", Rect2(x + 74, row_y + 44, width, 16), 11, MUTED, false)
+	# A locked preview must not give away the next dispatch.
+	var pilot_line: String = LogBook.STORY[mini(chapter, chapters_cleared)].pilot
+	_text_in(pilot_line, Rect2(x + 74, row_y + 44, width, 16), 11, MUTED, false)
 	_hold()
 
 	_draw_button(&"back", "BACK", false, 14)
+	_draw_arrow(&"chapter_prev", -1, chapter > 0)
+	_draw_arrow(&"chapter_next", 1, chapter < Main.CHAPTERS - 1)
+	if not open:
+		_draw_locked()
+		return
 	_draw_button(&"log", "FIELD LOG", false, 13)
 	_draw_button(&"launch", "LAUNCH", true, 20)
 	for i in PIN_ACTIONS.size():
@@ -642,15 +686,37 @@ func _draw_map() -> void:
 			_text_in(words[j], r, Art.fit_size(FONT, words[j], 11, r.size.x), IVORY, false)
 
 
+## A closed chapter: a barred plate where Launch would be, and a padlock on the map.
+func _draw_locked() -> void:
+	var r := visual_rect(&"launch")
+	Art.fill_cut(self, r, 5.0, Color("0a1626"))
+	Art.stroke_cut(self, r, 5.0, STEEL_LINE, 2.0)
+	_text_in("LOCKED", r, 20, STEEL)
+	var at := map_scope.get_center().round()
+	Art.fill_cut(self, Rect2(at - Vector2(44, 46), Vector2(88, 92)), 10.0, Color(0.012, 0.04, 0.08, 0.86))
+	Art.stroke_cut(self, Rect2(at - Vector2(44, 46), Vector2(88, 92)), 10.0, AMBER, 2.0)
+	for bar: Rect2 in [Rect2(-15, -28, 30, 6), Rect2(-15, -28, 6, 26), Rect2(9, -28, 6, 26)]:
+		draw_rect(Rect2(at + bar.position, bar.size), STEEL)
+	Art.fill_cut(self, Rect2(at + Vector2(-23, -4), Vector2(46, 34)), 4.0, AMBER)
+	draw_rect(Rect2(at + Vector2(-3, 6), Vector2(6, 14)), INK)
+
+
+## Two short lines between the page title and Close: the stage and the difficulty.
+func log_heading_rect() -> Rect2:
+	var h := visual_rect(&"close")
+	var left := _page.position.x + 20 + Art.text_width(FONT, "FIELD LOG", 21)
+	return Rect2(left, h.get_center().y - 13.0, h.position.x - left - 6.0, 28.0)
+
+
 func _draw_log() -> void:
 	draw_rect(Rect2(Vector2.ZERO, visible_size).grow(20.0), Color(0, 0.02, 0.07, 0.87))
 	_draw_panel(_log_box, 8.0, STEEL)
 	var h := visual_rect(&"close")
 	_ride()
 	_text_in("FIELD LOG", Rect2(_page.position.x + 10, h.position.y, _page.size.x - 105, h.size.y), 21, IVORY, false)
-	var heading := _page.position.x + 20 + Art.text_width(FONT, "FIELD LOG", 21)
-	_text_in(Main.DIFFICULTIES[difficulty_index].title, Rect2(heading, h.position.y + 3, h.position.x - heading, h.size.y),
-		12, AMBER, false)
+	var heading := log_heading_rect()
+	_text_in("STAGE %d" % (chapter + 1), Rect2(heading.position, Vector2(heading.size.x, 14)), 11, AMBER, false)
+	_text_in(Main.DIFFICULTIES[difficulty_index].title, Rect2(heading.position + Vector2(0, 14), Vector2(heading.size.x, 14)), 11, AMBER, false)
 	_hold()
 	_draw_button(&"close", "CLOSE", false, 13)
 	# Select the whole label immediately. Only the light below it travels, so
@@ -677,19 +743,9 @@ func _draw_log() -> void:
 	else:
 		var sheet := _page
 		sheet.position += _drift + Vector2(roundf(_content_side * 9.0 * (1.0 - fresh)), 0.0)
-		LogBook.draw_page(self, sheet, _stage, log_tab, log_sector, scrap_belt_revealed)
+		LogBook.draw_page(self, sheet, _stage, log_tab, log_sector, chapters_cleared > chapter)
 	if fresh < 1.0:
 		draw_rect(_page.grow(4.0), Color(PANEL, 1.0 - fresh))
-
-
-func _draw_scrap_belt_tag(rect: Rect2) -> void:
-	Art.fill_cut(self, Rect2(rect.position.x, rect.position.y + 3.0, rect.size.x, rect.size.y), 6.0, DEEP_SHADOW)
-	Art.fill_cut(self, rect, 6.0, Color("0b1f33"))
-	Art.stroke_cut(self, rect, 6.0, STEEL, 2.0)
-	# Small ringed violet planet: the next destination. Not a button.
-	Art.frame(self, TEX_EMBLEMS, EMBLEM_FRAME, 1, 0, EMBLEM_PIVOT, Vector2(rect.position.x + 20.0, rect.get_center().y))
-	_text_in("SCRAP BELT", Rect2(rect.position.x + 38.0, rect.position.y + 5.0, rect.size.x - 42.0, 15.0), 11, IVORY, false)
-	_text_in("NOT AVAILABLE YET", Rect2(rect.position.x + 38.0, rect.position.y + 22.0, rect.size.x - 42.0, 13.0), 8, AMBER, false)
 
 
 # ---- LOST ------------------------------------------------------------------
@@ -723,24 +779,47 @@ func _draw_clear() -> void:
 	var panel: Rect2 = panel_rect()
 	_ride()
 	_draw_panel(panel, 10.0, Color("6f8db0"))
-	_text_in("STAGE 1 CLEAR", Rect2(panel.position.x, panel.position.y + 20.0, panel.size.x, 36.0), 24, IVORY)
-	# Scrap Belt reveal card (R40): marked NOT AVAILABLE YET and no Launch button.
+	var story: Dictionary = LogBook.STORY[run_chapter]
+	var last := run_chapter + 1 == Main.CHAPTERS
 	var w := panel.size.x
-	_text_in("TWO BLINKS FROM SABLE-4.", Rect2(panel.position.x, panel.position.y + 63, w, 18), 13, MINT)
-	_text_in("NELL IS SAFE. IRI BLINKS BACK.", Rect2(panel.position.x, panel.position.y + 84, w, 18), 12, IVORY)
-	var card := Rect2(panel.position.x + 18.0, panel.position.y + 119.0, w - 36.0, 112.0)
+	var x := panel.position.x
+	_text_in("STAGE %d CLEAR" % (run_chapter + 1), Rect2(x, panel.position.y + 20.0, w, 36.0), 24, IVORY)
+	for i in 2:
+		var line: String = story.clear[i]
+		_text_in(line, Rect2(x, panel.position.y + 63 + 21 * i, w, 18), Art.fit_size(FONT, line, 13, w - 24.0), MINT if i == 0 else IVORY)
+	# What the clear opened, or how it all ended.
+	var card := Rect2(x + 18.0, panel.position.y + 119.0, w - 36.0, 112.0)
 	Art.fill_cut(self, Rect2(card.position.x, card.position.y + 3.0, card.size.x, card.size.y), 6.0, DEEP_SHADOW)
 	Art.fill_cut(self, card, 6.0, Color("0b2036"))
-	Art.stroke_cut(self, card, 6.0, Color("6f8db0"), 2.0)
-	# Destination mark: ringed violet planet.
-	Art.frame(self, TEX_EMBLEMS, EMBLEM_FRAME, 0, 0, EMBLEM_PIVOT, Vector2(card.position.x + 38.0, card.get_center().y))
-	_text_in("SCRAP BELT", Rect2(card.position.x + 76.0, card.position.y + 16.0, card.size.x - 86.0, 22.0), 15, IVORY, false)
-	var pill := Rect2(card.position.x + 74.0, card.position.y + 48.0, 148.0, 28.0)
-	Art.fill_cut(self, pill, 4.0, Color("2c200d"))
-	Art.stroke_cut(self, pill, 4.0, AMBER, 1.0)
-	var pill_size := Art.fit_size(FONT, "NOT AVAILABLE YET", 10, pill.size.x - 14.0)
-	_text_in("NOT AVAILABLE YET", pill, pill_size, AMBER)
-	_text_in("SIGNAL FOUND. CHECK FIELD LOG.", Rect2(card.position.x, card.position.y + 83, card.size.x, 20), 11, MINT)
+	Art.stroke_cut(self, card, 6.0, MINT if last else Color("6f8db0"), 2.0)
+	var mark := Vector2(card.position.x + 38.0, card.get_center().y - 8.0)
+	if last:
+		_draw_convoy_mark(mark)
+	elif run_chapter == 1:
+		ChapterArt.draw(self, &"transmitter_1", mark)
+	else:
+		Art.frame(self, TEX_EMBLEMS, EMBLEM_FRAME, 0, 0, EMBLEM_PIVOT, mark)
+	var copy_x := card.position.x + 76.0
+	var copy_w := card.end.x - copy_x - 10.0
+	_text_in(story.card, Rect2(copy_x, card.position.y + 13.0, copy_w, 22.0), Art.fit_size(FONT, story.card, 15, copy_w), IVORY, false)
+	var pill := Rect2(copy_x - 2.0, card.position.y + 43.0, copy_w, 28.0)
+	Art.fill_cut(self, pill, 4.0, Color("0f3a33"))
+	Art.stroke_cut(self, pill, 4.0, MINT, 1.0)
+	_text_in(story.pill, pill, Art.fit_size(FONT, story.pill, 12, pill.size.x - 14.0), MINT)
+	_text_in(story.hook, Rect2(card.position.x, card.position.y + 83, card.size.x, 20), Art.fit_size(FONT, story.hook, 11, card.size.x - 12.0), AMBER)
 	_hold()
-	_draw_button(&"replay", "REPLAY", true, 20)
+	if not last:
+		_draw_button(&"next", "NEXT CHAPTER", true, 18)
+	_draw_button(&"replay", "REPLAY", last, 20 if last else 14)
 	_draw_button(&"map", "MAP", false, 14)
+
+
+## Five ships in line, two lamps each: the sisters' sign for safe.
+func _draw_convoy_mark(at: Vector2) -> void:
+	for i in 5:
+		var ship := at + Vector2(-20 + 10 * i, -10 + 6 * absi(i - 2))
+		draw_rect(Rect2(ship - Vector2(4, 9), Vector2(8, 26)), INK)
+		draw_rect(Rect2(ship - Vector2(3, 8), Vector2(6, 24)), Color("8fa6b8"))
+		draw_rect(Rect2(ship - Vector2(3, 8), Vector2(2, 24)), Color("d8e4ea"))
+		draw_rect(Rect2(ship - Vector2(1, 4), Vector2(3, 3)), MINT)
+		draw_rect(Rect2(ship + Vector2(-1, 3), Vector2(3, 3)), MINT)

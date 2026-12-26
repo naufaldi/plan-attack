@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@ui-sdk/web@0.1.0-beta.26/; style-src 'self' 'sha256-cEReegDi9rwqo6z2ihrxKQ8n5PBz6Rqn0LjZkNcUG/8='; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Break Orbit: play in your browser or on Android</title>
-<meta name="description" content="A three-minute pixel-art arcade shooter. Open the launch rail before the fleet runs out of air. Play it in your browser or download the Android test build.">
+<meta name="description" content="Fly three chapters of Break Orbit, a portrait arcade shooter. Free five transports, recover the evacuation order and silence the relay. Play online or download the Android test build.">
 <meta name="theme-color" content="#03070f">
 <link rel="icon" href="art/orbit.png" type="image/png">
 <link rel="preload" href="art/orbit_relay.ttf" as="font" type="font/ttf" crossorigin>
@@ -42,7 +42,7 @@
   <div class="hero-copy">
     <h1 id="title" aria-label="Break Orbit"><span data-word="BREAK">BREAK</span> <span data-word="ORBIT">ORBIT</span></h1>
     <p class="premise">Open the rail. The fleet is running out of air.</p>
-    <p class="pitch">A three-minute arcade shooter. You steer. The guns never stop.</p>
+    <p class="pitch">Three chapters. Drag to steer. Your guns fire automatically.</p>
     <div class="actions">
       <ui-button><a class="slab" data-slot="button" data-variant="solid" href="play/">
         <svg class="icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1h2v10H2zM4 2h2v8H4zM6 3h2v6H6zM8 4h1v4H8zM9 5h1v2H9z"/></svg>
@@ -60,7 +60,7 @@
   <div class="wrap">
     <div class="intro">
       <h2 id="hangar-title">Three craft. One gun core.</h2>
-      <p>Iri Vale can arm one fighter. The other two stay docked. Pick a craft, one of its two guns and a difficulty. Everything is open from the start.</p>
+      <p>Iri Vale can arm one fighter. Pick a craft and a gun, then fly on Easy, Normal or Hard. Clear each chapter to open the next in the same session.</p>
     </div>
     <ul class="bays">
       <li class="bay latch">
@@ -108,16 +108,46 @@
 
 <section class="route" aria-labelledby="route-title">
   <div class="wrap intro">
-    <h2 id="route-title">Two minutes to Deadbolt</h2>
-    <p>The defense network took an evacuation for an attack. Its siege ship has clamped the only launch rail shut. Fight up four sectors to reach it.</p>
+    <h2 id="route-title">Get all five ships out</h2>
+    <p>Your sister Nell is aboard Sable-4. Two blinks from her cabin mean she’s safe. Someone cut the seal on the evacuation order, and now your own defenses are firing at you.</p>
   </div>
-  <ol class="sectors">
-    <li class="sector berth-yard"><div><h3>Berth Yard</h3><p><time>0:00</time> The transports are parked here, lights still on.</p></div></li>
-    <li class="sector capacitor"><div><h3>Capacitor Spine</h3><p><time>0:20</time> Catch a cell and your gun grows.</p></div></li>
-    <li class="sector lockdown"><div><h3>Lockdown Gate</h3><p><time>1:05</time> Rail turrets, beams and loose rock.</p></div></li>
-    <li class="sector clamp-head">
-      <div class="deadbolt" aria-hidden="true"><i class="crossbar"></i><i class="clamp clamp-left"></i><i class="clamp clamp-right"></i><i class="drive"></i></div>
-      <div><h3>Clamp Head</h3><p><time>1:50</time> Break the clamps. Open the rail.</p></div></li>
+  <ol class="chapters">
+    <li class="chapter launch-rail">
+      <div class="vista" aria-hidden="true">
+        <div class="deadbolt"><i class="crossbar"></i><i class="clamp clamp-left"></i><i class="clamp clamp-right"></i><i class="drive"></i></div>
+      </div>
+      <div class="mission">
+        <h3><span>Chapter 01</span>Launch Rail</h3>
+        <p>Deadbolt has clamped the rail shut. Dodge the beam from its glowing jaw, break a clamp and fire through the gap.</p>
+        <ol class="legs" aria-label="Launch Rail sectors">
+          <li>Berth Yard</li><li>Capacitor Spine</li><li>Lockdown Gate</li><li>Clamp Head</li>
+        </ol>
+      </div>
+    </li>
+    <li class="chapter scrap-belt">
+      <div class="vista" aria-hidden="true">
+        <i class="ore"></i><i class="ore"></i><i class="ore"></i><i class="recorder"></i>
+      </div>
+      <div class="mission">
+        <h3><span>Chapter 02</span>Scrap Belt</h3>
+        <p>Shelter behind drifting wrecks when Shear sweeps the belt. Its flight recorder holds a signed copy of the order.</p>
+        <ol class="legs" aria-label="Scrap Belt sectors">
+          <li>Outer Drift</li><li>Breaker Lanes</li><li>Magnet Yard</li><li>Sorting Floor</li>
+        </ol>
+      </div>
+    </li>
+    <li class="chapter relay-crown">
+      <div class="vista" aria-hidden="true">
+        <i class="relay"></i><i class="beacon"></i>
+      </div>
+      <div class="mission">
+        <h3><span>Chapter 03</span>Relay Crown</h3>
+        <p>Slip through the gates between pulses. Watch Choirmaster’s lights for the signal you learned back at the berth.</p>
+        <ol class="legs" aria-label="Relay Crown sectors">
+          <li>Lower Ring</li><li>Chorus Line</li><li>Signal Gate</li><li>Crown Mast</li>
+        </ol>
+      </div>
+    </li>
   </ol>
 </section>
 
@@ -143,7 +173,7 @@
     </div>
     <div class="build">
       <h3>This is a test build</h3>
-      <p id="build-note">It has one stage, placeholder sounds, no music and no saved progress. It is signed with a test key, so a later release may ask you to uninstall it first. Its speed has not been measured on phones yet.</p>
+      <p id="build-note">Each victory opens the next chapter. Closing the app or reloading the game resets your progress. This test build has temporary sound effects and no music. A future release may use a different signing key and require a fresh install. Phone performance is still unmeasured.</p>
       <dl>
         <div><dt>Version</dt><dd>{{VERSION}} ({{VERSION_CODE}}), {{BUILD_TYPE}}</dd></div>
         <div><dt>Runs on</dt><dd>{{ANDROID}} or later, {{ABI}}</dd></div>

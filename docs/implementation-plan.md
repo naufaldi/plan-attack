@@ -1,6 +1,6 @@
 # Break Orbit: implementation plan
 
-Eleven steps from an empty project to a finished Stage 1. Build what the [product requirements](prd.md) ask for, the way the [technical requirements](trd.md) describe. Those two are [the agreement](prd.md#the-agreement). This page only sets order and proof. The [build guide](development-guide.md) has the hands-on advice for each part. The prototype in `game/` covers steps 1 through 6 and the expansions in steps 6b through 6f. Steps 6g to 6j add the website, the browser build, automatic publishing and a Cloudflare copy. The step 7 playtest still decides whether to proceed to final sound production beyond the prototype cues.
+The [product requirements](prd.md) and [technical requirements](trd.md) define the [agreement](prd.md#the-agreement). This plan lists the build order and what to check. The [development guide](development-guide.md) gives the commands. Steps 1 through 6f cover Launch Rail, the hangar and combat. Steps 6g through 6j cover both exports and Cloudflare Pages. Step 6k completes the campaign. The five-player test in step 7 is still open.
 
 Steps 1 to 6 use plain shapes. Step 4 starts with the first thirty seconds, so they can be tried before the later waves and the boss exist. Step 7 decides whether the whole fight is fun. Only then does anyone draw final art.
 
@@ -132,15 +132,15 @@ A change to the map or the first dodge needs someone new to judge it. The same p
 
 **Result:** a complete game loop, from choosing a fighter to seeing the next destination, with a clean restart. Covers R16 to R21, R23, R37, R38, R40, R45, T5 and T15. This is the riskiest step, because old state can leak into a new run.
 
-**Build:** fighter screen with live previews, orbital map with the briefing, launch, loss hold, Retry, the convoy sequence, Stage 1 clear with the Scrap Belt reveal, Replay, Map, Back handling. **Needs:** 5.
+**Build.** The hangar, briefing, launch, loss hold, Retry, the convoy sequence, Chapter 1 clear, Replay, Map and Back handling. Step 6k replaces the original Scrap Belt preview with a playable route. Requires step 5.
 
 **Proof**
 - The flow test chooses the Rail Sweeper, then plays launch, both cells, loss, retry, win and replay in the real scene. After each restart it finds the Sweeper, hull 3, rank 1, both skiffs due, the clock at 0:00 and no leftover shot, lane attack or touch.
-- From the clear screen, Map then Latch then Launch starts a rank 1 Latch run. Scrap Belt is still revealed and tapping it launches nothing.
-- A fresh start of the app shows Latch selected and Scrap Belt hidden.
+- After clearing Launch Rail, return to the hangar, pick Latch and launch again. The gun starts at rank 1 and Scrap Belt stays open.
+- A cold start selects Rail Sweeper with Twin on Normal. Only Launch Rail is open.
 - Double taps on Launch, Retry and Replay start one run.
 - A thumb put down during the launch drop steers from 0:00 with no jump. A finger left on Launch doesn't.
-- Captures of the map in grayscale show the convoy, the broken rail and Deadbolt with the text covered. After a clear only the Scrap Belt marker is new.
+- The convoy, the broken rail and Deadbolt remain readable in grayscale with the text covered. Replay uses the same picture.
 - Captures of the fighter screen show Latch landing one hit and the Sweeper landing two smaller ones on the same scout.
 - Pausing the convoy sequence and resuming still reaches Stage 1 clear.
 - A verifier separate from the builder accepts the evidence.
@@ -160,8 +160,8 @@ A change to the map or the first dodge needs someone new to judge it. The same p
 - Enemy warnings stay local to their emitters: no projected lane fill, outline, hatching, safe-lane band, brackets, pip or gap marker is drawn. Harmless calm previews stay local to the clamps, active beams appear only during damage, and immune overlaps show a local glint.
 - `sector_index()` and `sector_entered` follow ticks 1200, 3900 and 6600. The debug boss route starts in Clamp Head. The progress strip stays clear of Deadbolt and cutouts at 360×640 and 360×800.
 - The flow test toggles a mode, opens the log from Log and a sector pin, switches tabs, closes with Close and Back, then launches. Map actions behind the log do nothing. Retry and Replay keep fighter and mode.
-- Clear shows the epilogue and Scrap Belt card. The log unlocks the Scrap Belt teaser until the app closes. A fresh start resets it.
-- Captures cover the map, Field Log tabs, sector backdrops, new subtypes, alternate mode patterns, progress strip, clear and post-clear reveal at both viewports in color and grayscale.
+- Clear shows the epilogue and opens Scrap Belt for this session. A fresh start resets the unlock.
+- Captures cover the map, Field Log tabs, sector backdrops, new subtypes, alternate mode patterns, progress strip, clear and chapter selection at both viewports in color and grayscale.
 
 ### 6c. Mounted guns, asteroids and the Threats roster
 
@@ -232,7 +232,7 @@ The two to four tries goal is for step 7. If a value has to move, change one at 
 
 **Result:** a visitor sees the game, and can get the Android test build from a static site. Covers R57 and A33, with T27. **Needs:** 6e.
 
-**Build:** `site/`, `tools\site.ps1`, the Netlify settings and the credits for reused art and UI SDK.
+**Build.** Use `site/`, `tools/site.ps1` and the credits for the game art and UI SDK. The landing page introduces all three flights, their four sectors and the limits of the test build.
 
 **Proof:**
 - The download through the page has the size and SHA-256 the page shows, with JavaScript on, off, and with the CDN blocked.
@@ -252,32 +252,43 @@ The two to four tries goal is for step 7. If a value has to move, change one at 
 - A blocked download and a browser without WebGL 2 each show their message and the APK.
 - **Phone:** open the site in a phone's own browser. Speed, heat and sound there are unknown until then.
 
-### 6i. Publish on every merge
+### 6i. Publish to Cloudflare after a merge
 
-**Result:** a merge to `main` puts that commit's site, web game and APK online without anyone's PC. Follows T29. **Needs:** 6h.
+A successful push to `main`, including a merge, publishes that commit’s browser build and APK to [Cloudflare Pages](https://break-orbit.pages.dev/). T29 describes the jobs and credentials. The existing Netlify site receives no updates.
 
-**Build:** `.github/workflows/site.yml`, the locked Netlify tool in `.github/netlify`, and the certificate check in `tools\site.ps1`.
+Use `.github/workflows/site.yml`, the locked Wrangler package in `.github/cloudflare`, `tools/check-live.mjs` and the certificate check in `tools/site.ps1`.
 
 **Proof:**
-- A pull request run passes its tests and build, and skips publishing.
-- A wrong certificate stops the build and leaves the last good site in place.
+- A pull request runs the tests and Windows exports, then verifies the Pages package on Linux using a loopback server. The deploy job is skipped.
+- A wrong certificate or damaged package stops publication. Neither signing nor Cloudflare credentials reach the pull request or the packaging job.
 - **First merge:** the run's live check passes, and the APK still has the known certificate.
 - **Later:** repeating an older `main` run after a newer one publishes nothing.
 
-### 6j. A copy on Cloudflare
+### 6j. Package the game for Pages
 
-**Result:** the same site, web game and APK are also public on Cloudflare Pages, published by hand. Follows T30. **Needs:** 6g, 6h.
+The complete site runs on Cloudflare, including both files that exceed the per-file limit. Follow T30. Start with the web game and APK from steps 6g and 6h.
 
-**Build:** `tools/cloudflare.mjs` and `cloudflare/`. The site, the game and the Netlify workflow stay as they are.
+`tools/cloudflare.mjs` prepares the Pages directory. The worker in `cloudflare/` returns the compressed engine and streams the signed APK from its parts. The deploy job uses the checked package directly.
 
 **Proof:**
-- Packing the same build twice gives identical files. A stray file or a second APK stops it.
+- Packing the same build twice gives identical files. A disallowed file type, second APK or missing engine file stops it.
 - On this PC and on the live address, `check-live.mjs` passes. The APK and `index.wasm` answer GET and HEAD with the right headers, 404 for a wrong name and 405 for POST.
 - **First publish:** one browser run on the live address goes from loading to the hangar and into flight, and one press downloads the APK.
 
+### 6k. Finish the evacuation
+
+Expand the stage loop into three playable chapters. R59 to R61 and A35 to A38 cover the story, rules and delivery. Keep the Launch Rail combat schedule intact.
+
+1. Make chapter choice and the highest unlock session state. Test a locked launch, both unlocks, switching craft, replaying an earlier stage, retrying the current one and the final clear.
+2. Teach cover in Scrap Belt before a player needs it against Shear. Test the same attack in the open and behind a wreck. Verify a missed opportunity cannot leave the boss invulnerable forever.
+3. Teach the relay gate rhythm before Choirmaster. Test dark crossings and live contacts, including a fast swipe. Check that a player can read the final signal with sound muted.
+4. Tie the map, log, four sector pictures, HUD number, ending and replay to the same chapter. Inspect 360×640 and 360×800. A portrait change or a button under a log must never launch the wrong mission.
+5. Check each boss with rank 1 guns across all three craft, both gun modes and all three difficulties. Verify the public site offers the same campaign for browser play and Android. Simulated clears establish reachability. Step 7 covers human play.
+
+
 ### 7. Decide whether it is fun
 
-**Result:** a written go or no-go, based on people playing. Covers A11 to A14. **Needs:** 6.
+**Result.** Record whether to proceed to final production after watching new players. Cover A11 to A14 and observe the transitions in A35 to A37 after the initial run.
 
 **Do:** hand the phone to five people who have never seen any of the game, one at a time, using the [handover script](development-guide.md#8-hand-over-the-phone). Naufaldi runs this step. Don't explain the cells or the guns. Let each player choose a fighter, and note which. Record whether they retry or replay before you ask for anything, and how far into the stage they were when they lost. If someone starts another run through the map instead, note it separately and don't count it for A11. Then ask them to fly the other fighter.
 
@@ -330,7 +341,7 @@ These are the open questions about two fighters and the new enemy schedule. The 
 **Build:** the Rail Sweeper's banking and gun states, fighter screen, orbital map, sentry, battery, Deadbolt with tilt and drive plates, rail, transports with dimming windows, larger explosions, convoy sequence carrying the unchosen craft, HUD and result screens. Add the four sector backdrops, new subtype sprites, alternate gun ordnance and Field Log art from step 6b. **Needs:** 8.
 
 **Proof**
-- Before and after captures of the fighter screen, the map before and after the reveal, every wave, both boss phases, loss and clear.
+- Compare the fighter screen, each map, wave and boss phase, loss, the two unlocks and the final clear.
 - Grayscale captures of the final map with its text covered show the convoy, the broken rail and Deadbolt.
 - A recording of the ending with each fighter. The other craft is visible on the transport. A muted viewer who hasn't played says who escaped.
 - No large flash repeats more than three times a second. Enemy shots stay visible over every explosion.

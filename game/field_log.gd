@@ -2,6 +2,7 @@ extends RefCounted
 ## Illustrated pages for the optional map log. No run state is changed here.
 
 const Art := preload("res://pixel_art.gd")
+const Sprites := preload("res://campaign_art.gd")
 const FONT: Font = preload("res://art/orbit_relay.ttf")
 const PORTRAITS: Texture2D = preload("res://art/logbook.png")
 const FIGHTERS: Texture2D = preload("res://art/fighters.png")
@@ -13,6 +14,27 @@ const MINT := Color("64f8cc")
 const AMBER := Color("ffc56d")
 const LINE := Color("284657")
 const COLORS := [MINT, AMBER, Color("d4aaff"), Color("ff9379")]
+## What the map and the clear screen say about each chapter.
+const STORY := [
+	{
+		"title": "LAUNCH RAIL", "order": "OPEN THE RAIL.", "need": "THE FLEET IS RUNNING OUT OF AIR.",
+		"pilot": "MY SISTER NELL IS ON SABLE-4.",
+		"clear": ["TWO BLINKS FROM SABLE-4.", "NELL IS SAFE. IRI BLINKS BACK."],
+		"card": "SCRAP BELT", "pill": "NOW OPEN", "hook": "SOMEONE CUT THE SEAL BY HAND.",
+	},
+	{
+		"title": "SCRAP BELT", "order": "CLEAR THE BELT.", "need": "SHEAR HOLDS THE SIGNED ORDER.",
+		"pilot": "I FLY AHEAD. FIVE SHIPS FOLLOW.",
+		"clear": ["NELL CUT THE SEAL.", "THE ORDER LEFT SABLE-4 BEHIND."],
+		"card": "RELAY CROWN", "pill": "NOW OPEN", "hook": "THE NETWORK STILL HUNTS ALL FIVE.",
+	},
+	{
+		"title": "RELAY CROWN", "order": "SILENCE THE CROWN.", "need": "SEND THE TRUE ORDER.",
+		"pilot": "NELL WROTE A NEW ORDER. FIVE SHIPS.",
+		"clear": ["TWO BLINKS FROM EVERY GUARD SHIP.", "ALL FIVE SHIPS ARE CLEAR."],
+		"card": "THE WAY HOME", "pill": "CAMPAIGN CLEAR", "hook": "NOBODY WAS LEFT BEHIND.",
+	},
+]
 const ROUTE := [
 	"FIVE SHIPS NEED AIR. NELL BLINKS A CABIN LIGHT TWICE ON SABLE-4. IRI LIFTS OFF.",
 	"THE AIR PUMPS FALL SILENT. SKIFFS DIVERT THEIR POWER TO THE RAIL GUNS.",
@@ -20,6 +42,21 @@ const ROUTE := [
 	"DEADBOLT HAS NO CREW TO REASON WITH. AT 2:00 ITS GUNS GO LIVE.",
 	"THE SORTER SHEAR FOUND A SIGNED COPY. SOMEONE CUT THE SEAL BY HAND.",
 ]
+const SCRAP_ROUTE := [
+	"DEAD SHIPS DRIFT HERE. A WRECK STOPS THEIR SHOTS, AND YOURS. FLY IN ITS SHADE.",
+	"THE BELT EATS EVERYTHING. MAGPIES CARRY OFF ANY CELL YOU DO NOT CATCH.",
+	"WINCHES DRAG THE WRECKS ABOUT. THE SHADE YOU TRUST MAY BE GONE BY THE NEXT SHOT.",
+	"SHEAR SORTS SCRAP FROM SHIPS. IT KEPT THE SIGNED ORDER AND WILL NOT GIVE IT UP.",
+	"THE ORDER SENT FOUR SHIPS AND LEFT SABLE-4. NELL CUT THE SEAL TO STOP IT.",
+]
+const CROWN_ROUTE := [
+	"THE CROWN SENDS DIRECTIVE 4 TO EVERY GUN. ITS GATES LIGHT, HOLD, THEN GO DARK.",
+	"ECHOES REPEAT WHAT THE LAST GUN DID. SILENCE THE GUN AND THE ECHO HAS NOTHING TO SAY.",
+	"NELL DID NOT KNOW: AN ORDER WITH NO SEAL READS AS AN ATTACK. SHE WANTS TO PUT IT RIGHT.",
+	"CHOIRMASTER LEADS THE GUARD SHIPS. ONE BLINK IS DANGER. TWO BLINKS STILL MEAN SAFE.",
+	"THE TRUE ORDER NAMES ALL FIVE SHIPS. THE GUARDS STOOD DOWN AND FLEW THEM HOME.",
+]
+const ROUTES := [ROUTE, SCRAP_ROUTE, CROWN_ROUTE]
 const CREW := [
 	["IRI VALE", "IRI AND HER SISTER NELL FIXED THE BERTH LIGHTS. TWO BLINKS WERE THEIR CODE FOR SAFE."],
 	["MK-IV GUN CORE", "ONE CORE STILL WORKS. IRI BOLTS IT INTO YOUR SHIP. THE OTHER TWO RIDE DARK UNDER SABLE-4."],
@@ -152,6 +189,122 @@ const THREATS := {
 }
 
 
+const SCRAP_NEW := {
+	&"foe_wreck": {
+		"name": "WRECK", "source": "RAM", "role": "COVER", "solid": true, "sprite": &"hull",
+		"story": "HULLS NOBODY CAME BACK FOR. NO GUN CAN BREAK ONE.",
+		"attack": "DRIFTS DOWN. STOPS EVERY SHOT AND EVERY BEAM.",
+		"counter": "HOLD IN ITS SHADE. LEAVE BEFORE IT REACHES YOU.",
+	},
+	&"foe_winch": {
+		"name": "WINCH", "source": "RAM", "role": "WRECKER", "hp": &"winch_health", "sprite": &"winch",
+		"story": "IT CLEARED THE LANES ONCE. NOW IT CLEARS YOUR COVER.",
+		"attack": "ITS SPOOL GLOWS, THEN IT DRAGS THE NEAREST WRECK.",
+		"counter": "BREAK IT WHILE THE SPOOL GLOWS. THE WRECK STAYS PUT.",
+	},
+	&"foe_magpie": {
+		"name": "MAGPIE", "source": "RAM", "role": "THIEF", "hp": &"magpie_health", "sprite": &"magpie_0",
+		"story": "IT NESTS IN ENGINE BELLS AND LIKES THINGS THAT GLOW.",
+		"attack": "GRABS A LOOSE GUN CELL AND CLIMBS AWAY WITH IT.",
+		"counter": "SHOOT IT BEFORE IT LEAVES. IT DROPS THE CELL.",
+	},
+	&"foe_cutter": {
+		"name": "SHEAR CUTTER", "source": "BEAM", "role": "BOSS 2", "hp": &"shear_arm_health", "sprite": &"cutter_1",
+		"story": "TWO HEADS THAT SPLIT FREIGHTERS FROM BOW TO STERN.",
+		"attack": "SWEEPS A BEAM ACROSS THE WHOLE LANE.",
+		"counter": "GET UNDER THE SLAB AND STAY THERE UNTIL IT PASSES.",
+	},
+	&"foe_hopper": {
+		"name": "SHEAR HOPPER", "source": "SHOT", "role": "BOSS 2", "hp": &"shear_core_health", "sprite": &"hopper_shut",
+		"story": "THE SIGNED ORDER IS IN HERE, FILED UNDER SCRAP.",
+		"attack": "DROPS SCRAP BLOCKS AND FIRES AIMED PAIRS.",
+		"counter": "SHOOT A BLOCK BACK UP. IT JAMS THE JAWS WIDE OPEN.",
+	},
+}
+const CROWN_NEW := {
+	&"foe_echo": {
+		"name": "ECHO", "source": "SHOT", "role": "REPEATER", "hp": &"echo_health", "sprite": &"echo_0",
+		"story": "BUILT TO PASS A DISTRESS CALL FROM SHIP TO SHIP.",
+		"attack": "REPEATS THE LAST GUN, AT THE SPOT THAT GUN AIMED FOR.",
+		"counter": "DO NOT GO BACK THERE. BREAK THE GUN TO SILENCE IT.",
+	},
+	&"foe_warden": {
+		"name": "WARDEN", "source": "RAM", "role": "SHIELD", "hp": &"warden_health", "sprite": &"warden",
+		"story": "A LIFEBOAT GUARD WITH NO LIFEBOATS LEFT TO GUARD.",
+		"attack": "ITS LINE SHIELDS ONE GUN FROM ALL YOUR FIRE.",
+		"counter": "FOLLOW THE LINE BACK. BREAK THE WARDEN FIRST.",
+	},
+	&"foe_gate": {
+		"name": "RELAY GATE", "source": "ARC", "role": "BARRIER", "solid": true, "sprite": &"mast_1",
+		"story": "THE RING PASSES ITS ORDERS FROM MAST TO MAST.",
+		"attack": "LAMPS FLICKER, THE ARC HOLDS, THEN IT GOES DARK.",
+		"counter": "FLY UP THROUGH IT WHILE IT IS DARK.",
+	},
+	&"foe_transmitter": {
+		"name": "TRANSMITTER", "source": "SHOT", "role": "BOSS 3", "hp": &"transmitter_health", "sprite": &"transmitter_1",
+		"story": "THREE VOICES, ONE ORDER: STOP ALL FIVE SHIPS.",
+		"attack": "ONE SINGS AT A TIME. IT FIRES A FAN OF THREE.",
+		"counter": "ONLY THE LIT ONE CAN BE HURT. FOLLOW IT ROUND.",
+	},
+	&"foe_crown": {
+		"name": "CHOIRMASTER", "source": "SHOT", "role": "BOSS 3", "hp": &"choir_core_health", "sprite": &"choir_open",
+		"story": "IT LEARNED THE CONVOY CODE. IT NEVER ASKED WHAT FOR.",
+		"attack": "ONE BLINK IS A RING OF SHOTS WITH A SINGLE GAP.",
+		"counter": "TWO BLINKS OPEN THE CORE. DODGE THE LAST RING.",
+	},
+}
+## Lines that differ once a familiar drone turns up somewhere else.
+const SCRAP_NOTES := {
+	&"foe_scout": {"story": "IT COUNTS WRECKS NOW. THE NUMBER ONLY GOES UP.", "attack": "DIVES DOWN THE LANES BETWEEN WRECKS."},
+	&"foe_weaver": {"story": "THE BELT KNOCKED ITS SURVEY LENS LOOSE AGAIN."},
+	&"foe_skiff": {"story": "IT HAULS GUN CELLS TO SHEAR. MAGPIES TRAIL IT."},
+	&"foe_escort": {"story": "THE SECOND CELL RIDES HERE, WITH TWO THIEVES WAITING."},
+	&"foe_sentry": {"story": "IT GUARDS A LANE THAT NO SHIP HAS USED IN YEARS.", "counter": "MOVE AFTER THE FLASH, OR LET A WRECK TAKE THE SHOT."},
+	&"foe_twin": {"story": "SALVAGE LASERS, BACK WHERE THEY WERE BUILT TO WORK."},
+	&"foe_battery": {"story": "SHEAR USES IT TO CUT WHAT THE WINCHES BRING.", "counter": "PUT A WRECK BETWEEN YOU AND THE BEAM."},
+	&"foe_small": {"story": "SLAG FROM THE SORTING FLOOR, STILL WARM."},
+	&"foe_large": {"story": "ORE THE BELT PULLED IN AND SHEAR HAS YET TO SORT."},
+}
+const CROWN_NOTES := {
+	&"foe_scout": {"story": "IT REPORTS TO THE CROWN TWICE A SECOND."},
+	&"foe_weaver": {"story": "ITS SWING KEEPS IT IN VIEW OF TWO MASTS AT ONCE."},
+	&"foe_skiff": {"story": "A COURIER WITH SPARE POWER FOR THE RING."},
+	&"foe_escort": {"story": "THE LAST CELL ON THE ROUTE COMES DOWN BEHIND TWO GATES."},
+	&"foe_sentry": {"story": "WHERE ONE STANDS, AN ECHO IS LISTENING.", "counter": "MOVE AFTER THE FLASH. THEN KEEP AWAY FROM THAT SPOT."},
+	&"foe_twin": {"story": "IT WAITS FOR A GATE TO CROWD YOU, THEN FIRES."},
+	&"foe_turret": {"story": "ONCE IT HELD THE RING TOGETHER. NOW IT HOLDS THE DOOR."},
+	&"foe_carriage": {"story": "IT RIDES THE RING BETWEEN ONE GATE AND THE NEXT."},
+	&"foe_siege": {"story": "THE CROWN KEEPS ONE LOADED FOR ANYTHING WITH NO SEAL."},
+}
+const SCRAP_ROSTER: Array[StringName] = [
+	&"foe_scout", &"foe_weaver", &"foe_skiff", &"foe_escort", &"foe_sentry", &"foe_twin", &"foe_battery",
+	&"foe_small", &"foe_large", &"foe_wreck", &"foe_winch", &"foe_magpie", &"foe_cutter", &"foe_hopper",
+]
+const CROWN_ROSTER: Array[StringName] = [
+	&"foe_scout", &"foe_weaver", &"foe_skiff", &"foe_escort", &"foe_sentry", &"foe_twin", &"foe_small",
+	&"foe_turret", &"foe_carriage", &"foe_siege", &"foe_echo", &"foe_warden", &"foe_gate",
+	&"foe_transmitter", &"foe_crown",
+]
+
+static var _rosters: Array[Dictionary] = []
+
+
+## Only the threats a chapter really sends, in the order they matter.
+static func roster(chapter: int) -> Dictionary:
+	if _rosters.is_empty():
+		_rosters = [THREATS, _collect(SCRAP_ROSTER, SCRAP_NEW, SCRAP_NOTES), _collect(CROWN_ROSTER, CROWN_NEW, CROWN_NOTES)]
+	return _rosters[chapter]
+
+
+static func _collect(order: Array[StringName], fresh: Dictionary, notes: Dictionary) -> Dictionary:
+	var out := {}
+	for action in order:
+		var entry: Dictionary = (fresh[action] if fresh.has(action) else THREATS[action]).duplicate()
+		entry.merge(notes.get(action, {}), true)
+		out[action] = entry
+	return out
+
+
 static func draw_page(canvas: Control, bounds: Rect2, stage: LaunchRail,
 		tab: int, selected: int, cleared: bool) -> void:
 	# Draw at the original pixel size. Leave room for the extra recorder after rescue.
@@ -174,10 +327,13 @@ static func draw_page(canvas: Control, bounds: Rect2, stage: LaunchRail,
 		var stamp := ""
 		match tab:
 			0:
-				Art.frame(canvas, PORTRAITS, Vector2i(64, 64), i if i < 4 else 5, 0, Vector2(32, 32), image_center)
-				label = stage.sector_names[i] if i < 4 else "SCRAP BELT"
-				body = ROUTE[i]
-				stamp = stage.sector_labels[i] if i < 4 else "LOCKED"
+				if stage.chapter == 0:
+					Art.frame(canvas, PORTRAITS, Vector2i(64, 64), i if i < 4 else 5, 0, Vector2(32, 32), image_center)
+				else:
+					_draw_vista(canvas, stage.chapter, i, image_center)
+				label = stage.sector_names[i] if i < 4 else STORY[stage.chapter].card
+				body = ROUTES[stage.chapter][i]
+				stamp = stage.sector_labels[i] if i < 4 else ("OPEN" if stage.chapter < 2 else "HOME")
 			1:
 				label = CREW[i][0]
 				body = CREW[i][1]
@@ -192,6 +348,24 @@ static func draw_page(canvas: Control, bounds: Rect2, stage: LaunchRail,
 						Vector2(56, 44), image_center, row)
 		var copy := Rect2(text_x, row.position.y + 4, row.end.x - text_x - 6, step - 8)
 		_draw_entry(canvas, copy, label, body, stamp, ink)
+
+
+## A window onto one sector: its own sky with what waits there.
+static func _draw_vista(canvas: Control, chapter: int, row: int, at: Vector2) -> void:
+	var window := Rect2(at - Vector2(32, 32), Vector2(64, 64))
+	var name := "scrap" if chapter == 1 else "crown"
+	Art.fill_cut(canvas, window.grow(1), 5, LINE)
+	var focus: Vector2 = [[Vector2(66, -46), Vector2(0, 0), Vector2(0, -10), Vector2(-20, 10), Vector2(0, 40)],
+		[Vector2(-70, 84), Vector2(0, -90), Vector2(0, 0), Vector2(0, -164), Vector2(0, 0)]][chapter - 1][row]
+	Sprites.draw_clipped(canvas, StringName("%s_sky_%d" % [name, mini(row, 3)]), at - focus, window)
+	var props: Array = [
+		[[&"slab", Vector2(6, 14)], [&"magpie_1", Vector2(0, 4)], [&"winch", Vector2(0, 0)], [&"cutter_1", Vector2(0, -2)], [&"recorder", Vector2(0, 0)]],
+		[[&"mast_1", Vector2(-20, 6)], [&"echo_1", Vector2(0, 2)], [&"mast_0", Vector2(20, 6)], [&"choir_shut", Vector2(0, 6)], [&"freighter", Vector2(0, 6)]],
+	][chapter - 1][row]
+	Sprites.draw_clipped(canvas, props[0], at + props[1], window)
+	if chapter == 2 and row == 0:
+		canvas.draw_rect(Rect2(at + Vector2(-12, 4), Vector2(44, 4)), ALERT)
+		canvas.draw_rect(Rect2(at + Vector2(-12, 5), Vector2(44, 2)), IVORY)
 
 
 static func _draw_entry(canvas: Control, box: Rect2, title: String, body: String, stamp: String, ink: Color) -> void:
@@ -231,16 +405,17 @@ static func _wrap(text: String, size: int, width: float) -> PackedStringArray:
 
 ## Keep the targets edge-to-edge, with the outlines inset. At larger font
 ## densities a fourth row uses the extra space on tall handsets.
-static func threat_rects(bounds: Rect2, min_touch: float) -> Dictionary:
+static func threat_rects(bounds: Rect2, min_touch: float, chapter := 0) -> Dictionary:
+	var threats := roster(chapter)
 	var cols := clampi(int(bounds.size.x / maxf(min_touch, 1)), 1, THREAT_COLS)
-	var rows := ceili(float(THREATS.size()) / cols)
+	var rows := ceili(float(threats.size()) / cols)
 	var pitch := floorf(bounds.size.x / cols)
 	var height := maxf(ceilf(min_touch), minf(66.0, floorf(bounds.size.y * 0.405 / rows)))
 	height = maxf(height, 59.0)
 	var origin := bounds.position + Vector2(floorf((bounds.size.x - cols * pitch) * 0.5), 0)
 	var rects := {}
 	var i := 0
-	for action: StringName in THREATS:
+	for action: StringName in threats:
 		var offset := Vector2((i % cols) * pitch, floori(float(i) / cols) * height)
 		rects[action] = Rect2(origin + offset, Vector2(pitch, height))
 		i += 1
@@ -249,24 +424,28 @@ static func threat_rects(bounds: Rect2, min_touch: float) -> Dictionary:
 
 static func threat_stats(stage: LaunchRail, action: StringName) -> Vector2i:
 	var damage := stage.heavy_shell_damage if action == &"foe_siege" else LaunchRail.STANDARD_DAMAGE
-	return Vector2i(int(stage.get(THREATS[action].hp)), damage)
+	var entry: Dictionary = roster(stage.chapter)[action]
+	# A wreck and a gate have no health to quote. Zero means nothing breaks it.
+	return Vector2i(0 if entry.get("solid", false) else int(stage.get(entry.hp)), damage)
 
 
 ## A turret that turns its sweep around needs a different answer.
 static func threat_counter(stage: LaunchRail, action: StringName) -> String:
 	if action == &"foe_turret" and stage.rail_turret_alternates:
 		return "SEE WHICH SIDE FIRES FIRST. THE NEXT SWEEP TURNS BACK."
-	return THREATS[action].counter
+	return roster(stage.chapter)[action].counter
 
 
-static func _portrait(canvas: Control, action: StringName, box: Rect2, detailed: bool) -> void:
+static func _portrait(canvas: Control, chapter: int, action: StringName, box: Rect2, detailed: bool) -> void:
 	var pos := box.get_center().round()
-	if detailed and action == &"foe_clamp":
+	var data: Dictionary = roster(chapter)[action]
+	if data.has("sprite"):
+		Sprites.draw_clipped(canvas, data.sprite, pos, box)
+	elif detailed and action == &"foe_clamp":
 		Art.frame_clipped(canvas, CLAMPS, Vector2i(120, 96), 3, 0, Vector2(60, 48), pos, box)
 	elif detailed and action == &"foe_drive":
 		Art.frame_clipped(canvas, DRIVE, Vector2i(96, 96), 1, 0, Vector2(48, 48), pos, box)
 	else:
-		var data: Dictionary = THREATS[action]
 		var frame: Vector2i = data.frame
 		Art.frame_clipped(canvas, data.sheet, Vector2i(64, 64), frame.x, frame.y,
 			Vector2(32, 32), pos, box)
@@ -279,7 +458,7 @@ static func draw_threats(canvas: Control, page: Rect2, stage: LaunchRail, select
 	var bottom := page.position.y
 	var ordinal := 0
 	var number := 0
-	for action: StringName in THREATS:
+	for action: StringName in roster(stage.chapter):
 		ordinal += 1
 		var slot: Rect2 = slots[action]
 		bottom = maxf(bottom, slot.end.y)
@@ -288,7 +467,7 @@ static func draw_threats(canvas: Control, page: Rect2, stage: LaunchRail, select
 		if lit:
 			number = ordinal
 		Art.fill_cut(canvas, tile, 4, Color("174237") if lit else GRID)
-		_portrait(canvas, action, tile.grow(-1), false)
+		_portrait(canvas, stage.chapter, action, tile.grow(-1), false)
 		if not lit:
 			Art.stroke_cut(canvas, tile.grow(-1), 4, LINE, 1)
 	var mark := ring.grow(-1)
@@ -302,7 +481,7 @@ static func draw_threats(canvas: Control, page: Rect2, stage: LaunchRail, select
 
 static func _draw_profile(canvas: Control, box: Rect2, stage: LaunchRail, action: StringName,
 		number: int) -> void:
-	var entry: Dictionary = THREATS[action]
+	var entry: Dictionary = roster(stage.chapter)[action]
 	var stats := threat_stats(stage, action)
 	var damage_color := ALERT if stats.y >= 2 else AMBER
 	var top := box.position.y
@@ -316,10 +495,10 @@ static func _draw_profile(canvas: Control, box: Rect2, stage: LaunchRail, action
 		var d := floorf(header * i * 0.25)
 		canvas.draw_rect(Rect2(x + d, top + 4, 1, header - 8), Color("1a3646"))
 		canvas.draw_rect(Rect2(x + 4, top + d, header - 8, 1), Color("1a3646"))
-	_portrait(canvas, action, portrait, true)
+	_portrait(canvas, stage.chapter, action, portrait, true)
 	var right := x + header + 10
 	var space := box.end.x - right
-	var label := "%02d/%02d  %s" % [number, THREATS.size(), entry.role]
+	var label := "%02d/%02d  %s" % [number, roster(stage.chapter).size(), entry.role]
 	Art.text_in(canvas, FONT, label, Rect2(right, top + 2, space, 16), 11, MINT, false)
 	Art.text_in(canvas, FONT, entry.name, Rect2(right, top + 17, space, header - 49),
 		Art.fit_size(FONT, entry.name, 19, space), IVORY, false)
@@ -328,7 +507,7 @@ static func _draw_profile(canvas: Control, box: Rect2, stage: LaunchRail, action
 	var dmg_box := Rect2(right + hp_width + 5, hp_box.position.y, space - hp_width - 5, 26)
 	Art.fill_cut(canvas, hp_box, 4, Color("123c3b"))
 	Art.fill_cut(canvas, dmg_box, 4, Color("46252a") if stats.y >= 2 else Color("322b27"))
-	Art.text_in(canvas, FONT, "%d HP" % stats.x, hp_box, 12, MINT)
+	Art.text_in(canvas, FONT, "%d HP" % stats.x if stats.x > 0 else "SOLID", hp_box, 12, MINT)
 	var hit := "%d DMG/%s" % [stats.y, entry.source]
 	Art.text_in(canvas, FONT, hit, dmg_box, Art.fit_size(FONT, hit, 12, dmg_box.size.x - 6), damage_color)
 	var rows_top := top + header + 4.0

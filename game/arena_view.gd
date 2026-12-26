@@ -5,6 +5,7 @@ extends Node2D
 
 const Art := preload("res://pixel_art.gd")
 const Motion := preload("res://motion.gd")
+const Campaign := preload("res://campaign_view.gd")
 
 const TEX_HORIZONS: Texture2D = preload("res://art/horizons.png")
 const TEX_BAFFLES: Texture2D = preload("res://art/baffles.png")
@@ -313,8 +314,8 @@ func consume(events: Array[Dictionary], encounter_now: Encounter) -> void:
 					continue
 				var row: int = 2
 				match kind:
-					&"scout": row = 0
-					&"sentry": row = 1
+					&"scout", &"magpie": row = 0
+					&"sentry", &"echo", &"warden": row = 1
 					&"skiff", &"battery": row = 2
 				effects.append({"kind": &"explosion", "pos": event.at, "ttl": 15, "max_ttl": 15, "row": row})
 			&"cell_collected":
@@ -329,11 +330,15 @@ func consume(events: Array[Dictionary], encounter_now: Encounter) -> void:
 				})
 			&"immune_block":
 				effects.append({"kind": &"immune_block", "pos": event.at, "ttl": 6, "max_ttl": 6})
-			&"sentry_fired", &"turret_fired":
+			&"sentry_fired", &"turret_fired", &"echo_fired", &"hopper_fired", &"transmitter_fired":
 				for muzzle: Vector2 in event.muzzles:
 					effects.append({"kind": &"muzzle_enemy", "pos": muzzle, "ttl": 5, "max_ttl": 5, "row": 6})
 			&"clamp_broken":
 				effects.append({"kind": &"clamp_break", "pos": event.at, "ttl": 24, "max_ttl": 24, "row": 3})
+			&"arm_broken", &"transmitter_broken", &"hopper_jammed":
+				effects.append({"kind": &"clamp_break", "pos": event.at, "ttl": 24, "max_ttl": 24, "row": 3})
+			&"shot_blocked", &"shield_block":
+				effects.append({"kind": &"ping", "pos": event.at, "ttl": 7, "max_ttl": 7, "shield": event.type == &"shield_block"})
 			&"volley_fired":
 				_spawn_muzzles(event, encounter_now)
 			_:
@@ -347,11 +352,11 @@ func consume(events: Array[Dictionary], encounter_now: Encounter) -> void:
 			for event: Dictionary in list:
 				sum += Vector2(event.at)
 			effects.append({"kind": &"spark_joined", "pos": sum / float(list.size()), "ttl": 12, "max_ttl": 12,
-				"flare": new_flare, "enemy_id": list[0].get("enemy_id", 0)})
+				"flare": new_flare, "enemy_id": list[0].target_id})
 		else:
 			var shot: Dictionary = list[0]
 			effects.append({"kind": &"spark", "pos": shot.at, "ttl": 9, "max_ttl": 9,
-				"flare": new_flare, "enemy_id": shot.get("enemy_id", 0)})
+				"flare": new_flare, "enemy_id": shot.target_id})
 
 
 ## An enemy that is gone without being destroyed left, or was called off. Its
@@ -372,8 +377,10 @@ func _note_departures(e: Encounter, events: Array[Dictionary]) -> void:
 			var at := enemy.position
 			var past_edge := at.y >= Encounter.ARENA.y or at.x <= 0.0 or at.x >= Encounter.ARENA.x
 			var life := EDGE_DEPART_TICKS if past_edge else DEPART_TICKS
+			if enemy.motion == &"held" or enemy.kind == &"gate":
+				continue
 			_departures.append({"enemy": enemy, "ttl": life, "max_ttl": life, "fades": not past_edge,
-				"lifts": not past_edge and enemy.kind != &"turret", "velocity": enemy.position - enemy.prev_position})
+				"lifts": not past_edge and enemy.kind != &"turret" and enemy.kind != &"wreck", "velocity": enemy.position - enemy.prev_position})
 	_known = now
 
 
@@ -580,6 +587,9 @@ func _draw_scenery(rail_scroll: float, window_dim: float, show_transports: bool,
 	var visible := _visible_int()
 	_receivers.clear()
 	draw_rect(visible, SPACE)
+	if encounter.stage.chapter > 0:
+		Campaign.scenery(self, encounter, rail_scroll, visible)
+		return
 	_draw_stars(rail_scroll, visible)
 	_draw_route(rail_scroll, visible)
 	if show_transports:
@@ -623,7 +633,8 @@ func _draw_gameplay() -> void:
 	_draw_pylons()
 	_draw_departures()
 	_draw_fighter_shadow()
-	var boss := _deadbolt_state() if phase != Encounter.Phase.APPROACH else {}
+	var deadbolt := encounter.stage.boss == &"deadbolt"
+	var boss := _deadbolt_state() if deadbolt and phase != Encounter.Phase.APPROACH else {}
 	if not boss.is_empty():
 		_draw_deadbolt_shadow(boss)
 	_draw_enemy_shadows()
@@ -631,23 +642,33 @@ func _draw_gameplay() -> void:
 	_draw_stripes()
 	if not boss.is_empty():
 		_draw_boss(boss)
+	if not deadbolt:
+		Campaign.boss(self, encounter, victory_v)
 	if victory_mode:
-		_draw_victory_convoy(victory_v)
+		match encounter.stage.chapter:
+			0:
+				_draw_victory_convoy(victory_v)
+			1:
+				Campaign.recorder(self, encounter, _ship_at(), int(main.state_ticks))
+			2:
+				Campaign.escort(self, int(main.state_ticks))
 	_draw_enemies()
 	_draw_effects_layer(&"explosion")
 	_draw_effects_layer(&"shatter")
+	_draw_effects_layer(&"ping")
 	_draw_effects_layer(&"clamp_break")
 	_draw_chips()
 	# The outcome clears combat effects. The first half-second of the rescue
 	# owns this burst, so it can finish even though Encounter no longer steps.
+	var core := encounter.stage.drive_position if encounter.boss == null else encounter.boss.core_position(encounter.stage)
 	if victory_mode and main.state_ticks < DRIVE_BREAK_TICKS:
-		_draw_burst(4, DRIVE_BREAK_TICKS - int(main.state_ticks), DRIVE_BREAK_TICKS, encounter.stage.drive_position)
+		_draw_burst(4, DRIVE_BREAK_TICKS - int(main.state_ticks), DRIVE_BREAK_TICKS, core)
 	if victory_mode:
 		# Two small aftershocks as the wreck lets go of the rail.
 		for i in 2:
 			var age: int = int(main.state_ticks) - 26 - 26 * i
 			if age >= 0 and age < 16:
-				_draw_burst(2, 16 - age, 16, encounter.stage.drive_position + Vector2(-58.0 + 112.0 * i, 6.0 - 14.0 * i))
+				_draw_burst(2, 16 - age, 16, core + Vector2(-58.0 + 112.0 * i, 6.0 - 14.0 * i))
 	_draw_friendly_shots()
 	_draw_fighter()
 	_draw_cells()
@@ -801,7 +822,7 @@ func _draw_fighter() -> void:
 	if encounter.outcome == Encounter.Outcome.WON:
 		ticks += int(main.state_ticks)
 	_draw_ship(ship, fighter, encounter.rank, immune, true, 2 + _flight.frame, ticks, _flight.surge)
-	if encounter.outcome == Encounter.Outcome.WON and _signal_on(int(main.state_ticks) - 213):
+	if encounter.outcome == Encounter.Outcome.WON and encounter.stage.chapter != 1 and _signal_on(int(main.state_ticks) - 213):
 		for direction in [-1, 1]:
 			var lamp := ship.round() + Vector2(26 * direction, -5)
 			draw_rect(Rect2(lamp - Vector2(7, 7), Vector2(14, 14)), Color(0.27, 1.0, 0.85, 0.23))
@@ -828,23 +849,14 @@ func _draw_stripes() -> void:
 
 
 func _draw_stripe(stripe: Encounter.LaneStripe) -> void:
-	if not stripe.harmful:
-		return
 	var age: int = encounter.ticks - stripe.start_tick
-	var warn_ticks: int = encounter.stage.stripe_warning_ticks
-	var strike_ticks: int = encounter.stage.stripe_strike_ticks
-	if age < warn_ticks or age >= warn_ticks + strike_ticks:
+	if age < encounter.stripe_warning(stripe) or age >= encounter.stripe_life(stripe):
 		return
-	var half: float = stripe.width / 2.0
-	var left: float = stripe.center_x - half
-	var top: float = stripe.top
-	var height: float = Encounter.ARENA.y - top
-	# A hot core and amber edges occupy the exact width of the live attack.
-	draw_rect(Rect2(left - 2.0, top - 2.0, half * 2.0 + 4.0, height + 2.0), EDGE_DARK)
-	draw_rect(Rect2(left, top, half * 2.0, height), ENEMY_SHOT)
-	draw_rect(Rect2(left + 2.0, top, half * 2.0 - 4.0, height), GOLD)
-	draw_rect(Rect2(left + 6.0, top, half * 2.0 - 12.0, height), STRIKE)
-	draw_rect(Rect2(stripe.center_x - half * 0.4, top, half * 0.8, height), Color("fffcef"))
+	if stripe.harmful:
+		# A hot core and amber edges occupy the exact width of the live attack.
+		Campaign.beam(self, encounter, stripe)
+	elif stripe.source == &"sweep":
+		Campaign.work_light(self, encounter, stripe)
 
 
 # ---- boss (Deadbolt) -------------------------------------------------------
@@ -1205,7 +1217,10 @@ func _draw_departures() -> void:
 		if gone.fades:
 			tint.a = 1.0 - Motion.ease_in(Motion.unit(age, gone.max_ttl))
 		if _visible_rect().grow(ENEMY_PIVOT.x).has_point(at):
-			_draw_quiet_enemy(gone.enemy, at, tint, age)
+			if Campaign.owns(gone.enemy):
+				Campaign.Sprites.draw(self, Campaign.sprite_of(gone.enemy, encounter), at, tint)
+			else:
+				_draw_quiet_enemy(gone.enemy, at, tint, age)
 
 
 func _draw_quiet_enemy(enemy: Encounter.Enemy, at: Vector2, tint: Color, age: int) -> void:
@@ -1233,6 +1248,9 @@ func _draw_chips() -> void:
 
 func _draw_enemies() -> void:
 	for enemy in encounter.enemies:
+		if Campaign.owns(enemy):
+			Campaign.enemy(self, enemy, encounter, _impact_tint(enemy.id))
+			continue
 		var cell := _enemy_cell(enemy)
 		if enemy.variant == &"carriage_battery" and cell.x == 0:
 			_draw_carriage_rail(enemy)
@@ -1249,11 +1267,15 @@ func _draw_enemies() -> void:
 			_draw_gun_warning(enemy, enemy.flash_start_tick, encounter.stage.sentry_flash_ticks)
 		elif enemy.kind == &"turret" and (enemy.charging or enemy.burst_left > 0):
 			_draw_gun_warning(enemy, enemy.charge_start_tick, enemy.charge_total)
+	Campaign.overlay(self, encounter)
 
 
 func _draw_enemy_shadows() -> void:
 	for enemy in encounter.enemies:
 		if enemy.kind == &"turret":
+			continue
+		if Campaign.owns(enemy):
+			Campaign.shadow(self, enemy, encounter, SHADOW_TINT)
 			continue
 		var cell := _enemy_cell(enemy)
 		Art.shadow(self, _enemy_sheet(enemy), ENEMY_FRAME, cell.x, cell.y, ENEMY_PIVOT,
@@ -1428,6 +1450,12 @@ func _draw_effect(kind: StringName, fx: Dictionary) -> void:
 			_draw_spark(3, ttl, max_ttl, pos)
 		&"immune_block":
 			_draw_immune_block(pos, ttl, max_ttl)
+		&"ping":
+			# A shot that stopped on steel, or on a Warden's shield.
+			var spread := 2.0 + (max_ttl - ttl)
+			var ink := Campaign.SHIELD if fx.shield else Color("ffe8c0")
+			for way: Vector2 in [Vector2(-1, 0.4), Vector2(1, 0.4), Vector2(-0.6, 1), Vector2(0.6, 1)]:
+				draw_rect(Rect2((pos + way * spread).round() - Vector2.ONE, Vector2(2, 2)), ink)
 		&"muzzle":
 			_draw_spark(int(fx.get("row", 4)), ttl, max_ttl, pos)
 		&"muzzle_enemy":
@@ -1828,6 +1856,9 @@ func _draw_map_screen() -> void:
 	if scope_view.size.y <= 1.0:
 		return
 	var scope := Rect2(scope_view.position - position, scope_view.size)
+	if main.chapter_index > 0:
+		Campaign.map(self, main.chapter_index, scope, int(main.scroll_ticks), main.is_open(main.chapter_index))
+		return
 	var origin := scope.get_center().round() - Vector2(160, 140)
 	Art.frame(self, TEX_ORBITAL, ORBITAL_FRAME, 0, 0, Vector2.ZERO, origin)
 	if menu.log_open:

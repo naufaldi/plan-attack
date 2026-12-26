@@ -1,8 +1,8 @@
 # Break Orbit: technical requirements
 
-How the first playable works. It implements the [product requirements](prd.md) in the order set by the [implementation plan](implementation-plan.md). The playable prototype covers steps 1 through 6, the step 6b variety pass, the step 6c mounted guns, asteroids and Threats roster, the step 6d Arcade pass, the step 6e hangar, the step 6f motion pass and the website and web export in steps 6g and 6h. Step 6j adds a manual Cloudflare copy of the site. Release performance on phones remains unmeasured.
+The [product requirements](prd.md) define the campaign. This document describes the three chapters, their shared deterministic simulation, Android and web exports, and Cloudflare publishing. See the [implementation plan](implementation-plan.md) for test and playtest gates. Release performance on phones remains unmeasured.
 
-Both specs are [the agreement](prd.md#the-agreement). T1 to T30 are fixed, and so are values marked †. Values marked *tentative* are for playtests to tune. Changing anything fixed needs Naufaldi's agreement, plus a matching update to the spec and its issues.
+Both specs are [the agreement](prd.md#the-agreement). T1 to T31 are fixed, and so are values marked †. Values marked *tentative* are for playtests to tune. Changing anything fixed needs Naufaldi's agreement, plus a matching update to the spec and its issues.
 
 ## Stack
 
@@ -14,7 +14,7 @@ Both specs are [the agreement](prd.md#the-agreement). T1 to T30 are fixed, and s
 | Location | `game/` in this repository | Keeps the project apart from `docs/` |
 | Renderer | Compatibility, also set for mobile | Godot suggests it for [2D and the widest hardware range](https://docs.godotengine.org/en/stable/tutorials/rendering/renderers.html). The mobile default is a different renderer |
 | Add-ons | None | The game needs none. The GUT test add-on [lists no Godot 4.8 release](https://github.com/bitwes/Gut) |
-| Android | arm64, Android 7.0 (API 24) or later, debug APK over USB | API 24 is [Godot 4.8's minimum](https://github.com/godotengine/godot/blob/4.8-stable/platform/android/java/app/config.gradle). Which old phones run it well is unknown |
+| Android | arm64, Android 7.0 (API 24) or later, signed test APK from the site or over USB | API 24 is [Godot 4.8's minimum](https://github.com/godotengine/godot/blob/4.8-stable/platform/android/java/app/config.gradle). Which old phones run it well is unknown |
 | Network, storage, permissions | None | The MVP is offline and saves nothing |
 
 ## Screen
@@ -36,10 +36,10 @@ Both specs are [the agreement](prd.md#the-agreement). T1 to T30 are fixed, and s
 
 | Part | Owns | Must not |
 | --- | --- | --- |
-| `Main` (`main.gd`) | Current screen, chosen fighter, gun mode per fighter, difficulty, reveal flag, Field Log overlay state, touch ownership, pause, creating and dropping an `Encounter` | Decide damage, drops or endings |
-| `Encounter` (`RefCounted`) | All run state: clock, player ship, gun mode, enemies, shots, cells, Deadbolt, outcome | Touch nodes, input events, sound or wall-clock time |
-| `LaunchRail` (`Resource`) | Spawn list, tuning values, sector boundaries and names | Hold run state |
-| `Difficulty` (`Resource`), one per level | Health and shot speed percentages, warning, rest and boss timings, and which schedule to fly. `build_stage()` returns a new `LaunchRail` ([T25](#fighters-difficulty-and-the-hangar)) | Change a shared resource or know the fighter |
+| `Main` (`main.gd`) | Current screen, chosen fighter, gun mode per fighter, difficulty, selected chapter and highest unlocked chapter, Field Log overlay state, touch ownership, pause, creating and dropping an `Encounter` | Decide damage, drops or endings |
+| `Encounter` (`RefCounted`) | All run state: clock, player ship, gun mode, enemies, shots, cells, Deadbolt or a chapter boss, outcome | Touch nodes, input events, sound or wall-clock time |
+| `LaunchRail` and chapter data (`Resource`) | Spawn list, tuning values, sector boundaries and names | Hold run state |
+| `Difficulty` (`Resource`), one per level | Health and shot speed percentages, warning, rest and boss timings, and which schedule to fly. `build_stage(chapter)` returns a fresh stage ([T25](#fighters-difficulty-and-the-hangar)) | Change a shared resource or know the fighter |
 | `Fighter` (`Resource`), one per craft | Hull points, top speed, forward shot offsets, angles and damage at each rank and mode, cadence, piercing, mode names, hangar text and ratings, its art | Change hit area, diagonals, enemies or outcomes |
 | View, HUD, audio | Drawing and playing what the encounter reports | Feed anything back into the rules |
 
@@ -49,7 +49,7 @@ Both specs are [the agreement](prd.md#the-agreement). T1 to T30 are fixed, and s
 - Read-only state for the view: positions, hull, rank, gun mode, phase, sector index, warning progress, outcome. Emitter origins come from `enemy_muzzles(enemy)` and `clamp_muzzle(index)`; towers expose their locked base angle as `enemy.aim_angle` (radians relative to straight down, positive to the right, snapped to 5 degrees).
 - `events`, the list of things that happened this tick, such as `cell_collected`, `sector_entered`, `volley_fired`, `sentry_flash`, `sentry_fired`, `stripe_warning`, `stripe_strike`, `turret_charge`, `turret_fired`, `asteroid_split`, `hull_hit` or `clamp_broken`. Sound and one-shot effects read it. Emitter events carry their actual origin points (`muzzles` where more than one).
 
-**T4.** Runs are repeatable. `Main` calls `step` from `_physics_process` at 60 ticks a second. All durations are whole ticks. There is no randomness: the same fighter and drags give the same run.
+**T4.** Runs are repeatable. `Main` calls `step` from `_physics_process` at 60 ticks a second. All durations are whole ticks. There is no randomness: the same chapter, loadout, difficulty and drags give the same run.
 
 This split makes a clean retry simple. `Main` drops the old `Encounter` and creates a new one, so no timer, shot or touch can survive. It also lets tests play a full stage without a screen. Don't use `SceneTreeTimer`, tweens or animation callbacks for rules, because they would outlive that boundary.
 
@@ -66,12 +66,12 @@ Overlaps are circle, capsule and rectangle checks inside `step`, not `Area2D` si
 | State | Leaves when | Goes to |
 | --- | --- | --- |
 | `FIGHTER`, the hangar, where the app opens | Continue / any selector | `MAP` / stays, changing the craft, its gun mode or the difficulty |
-| `MAP` | Launch / Back / Log / sector pin | `LAUNCH` / `FIGHTER` / opens Field Log overlay |
+| `MAP` | Step through chapters / Launch / Back / Log or sector pin | `MAP` with a new briefing / `LAUNCH` for an open chapter / `FIGHTER` / Field Log overlay |
 | `LAUNCH` | Drop animation ends (2.0 s, tentative) | `PLAYING`, clock at 0:00 |
 | `PLAYING` | Outcome is won / lost | `VICTORY` / `LOST` |
 | `VICTORY` | Convoy sequence ends (7 s, tentative) | `CLEAR` |
 | `LOST` | Retry / Map, enabled after 0.8 s (tentative) | `PLAYING` with a new encounter / `MAP` |
-| `CLEAR` | Replay / Map | `PLAYING` with a new encounter / `MAP` |
+| `CLEAR` | Next chapter / Replay / Map | `MAP` on the next chapter when one exists / `PLAYING` with a fresh encounter on this chapter / `MAP` |
 
 Pause is a flag allowed only in `LAUNCH`, `PLAYING` and `VICTORY`. While it is set, neither the encounter nor the launch and victory animations advance.
 
@@ -80,20 +80,20 @@ Pause is a flag allowed only in `LAUNCH`, `PLAYING` and `VICTORY`. While it is s
 - [`NOTIFICATION_APPLICATION_PAUSED` and `NOTIFICATION_APPLICATION_FOCUS_OUT`](https://docs.godotengine.org/en/stable/classes/class_node.html) set pause. They can both arrive, so setting it twice is harmless. Returning to the app never clears it. Only the Resume button does. On Android, Godot sends neither when the notification shade or a system dialog covers the game, so `Main` also reads the activity's window focus before each tick.
 - Turn off `quit_on_go_back`. Back pauses in a pausable state. On `MAP` it returns to `FIGHTER`. On `LOST` and `CLEAR` it goes to `MAP`. If already paused, or on `FIGHTER`, it leaves the app.
 - `Main` creates the encounter when Launch, Retry or Replay is tapped, using the chosen fighter and its selected gun mode. During `LAUNCH` it isn't stepped, so the clock stays at 0:00.
-- Choose, Launch, Retry, Replay and Map act once. The state changes on the first tap, so a second tap finds nothing to do.
+- Choose, Launch, Retry, Next Chapter, Replay and Map act once. The state changes on the first tap, so a second tap finds nothing to do.
 - On `MAP` with the Field Log open, Back closes the log instead of leaving the map. Log actions are ignored on every other screen.
-- Debug-only flags and keys stay gated behind `OS.is_debug_build()`. The debug boss route starts in Clamp Head (sector 3) at 2:00 with the chosen mode.
+- Debug-only flags and keys stay gated behind `OS.is_debug_build()`. The debug boss route starts in the selected chapter’s last sector with the chosen mode.
 
-**T15.** Four values outlive a run, and nothing else does.
+**T15.** Session state lives in `Main`. Every launch creates new combat state.
 
-- `Main` keeps the chosen fighter, starting with the Rail Sweeper, each fighter's selected gun mode, starting with 0, the difficulty, starting with Normal, and `scrap_belt_revealed`, starting false. Choosing a fighter loads that craft's mode. Choosing a mode changes only the selected craft's mode.
-- All four live in memory and are never written to disk. If Android closes the app, they return to their starting values.
-- A new `Encounter` receives only the fighter, its selected mode and a stage freshly built from the difficulty. Retry and Replay build it again from the run's own difficulty. The reveal flag changes what `CLEAR`, `MAP` and the Field Log draw, never the fight.
+- A cold start selects Rail Sweeper, Twin, Normal and Launch Rail. Only Launch Rail is open. Each fighter keeps its own gun selection.
+- A clear opens at most the next chapter. Replaying an earlier one cannot reduce the highest unlock. The map and the launch handler both respect the lock. Changing the loadout keeps the player’s progress.
+- Retry and Replay rebuild the same chapter from the run’s difficulty. Both keep the fighter and mode and start at rank 1 with full hull. Stored session choices never change combat tuning. There are no saves, cookies or network calls for progress.
 - The hangar draws the selected gun from the same `Fighter` data the fight uses, including the selected mode, so the preview can't disagree with the game. It plays no shot sounds. [T10](#art-and-depth) says how it looks.
 
 ### Fight, owned by `Encounter`
 
-**T6.** The fight moves forward through these phases and never back.
+**T6.** The approach and calm are common to all chapters. The table below follows Launch Rail through Deadbolt. In the other chapters a separate boss fight follows the calm (T31).
 
 | Phase | Starts | Ends | Taking damage |
 | --- | --- | --- | --- |
@@ -112,12 +112,12 @@ Pause is a flag allowed only in `LAUNCH`, `PLAYING` and `VICTORY`. While it is s
 1. Advance the clock, change phase if due and spawn what is due.
 2. Record `prev_ship`, limit the length of the drag to the craft's top speed ([T25](#fighters-difficulty-and-the-hangar)), move the fighter by it, then clamp it to the flight area. Discard the excess so reversing responds at once. The swept path is `prev_ship` to the clamped `ship`.
 3. Fire if due. Forward shots follow the selected mode's table and interval. Diagonal shots fire on the shared 12-tick cycle once rank is at least 2. If both are due, they form one volley and one event. Shots in a volley are separate and can hit different targets. A cell collected on this tick changes the next shot, not this one.
-4. Record `prev_position` on existing enemy shots, enemies and shots; move everything and advance attack timers. Newly spawned enemies, newly fired sentry shots and newly fired tower shots start with `prev_position = position` (never a sweep from the origin); wall shots start at `(x, 150)` and sweep from there. At flash end each sentry fires its locked directions from its actual muzzle points (`(0, +22)` or twin `(-12, +21)` and `(+12, +21)`). A twin-arc sentry fires both shots in one tick. Anchored towers scroll every tick and emit `turret_charge` on their charge-start tick from their current rotated muzzles with locked `aim_angle` and directions. A Siege Tower fires its shell at charge end. A Rail Turret fires its first barrel at charge end and the other two 10 and 20 ticks later. Every round leaves its barrel's current muzzle point at that same locked aim. Batteries and clamps lock their emitter muzzle on warning start; a carriage battery holds x through warning and strike.
-5. Find overlaps over the relative motion from `prev_position` to the final position against the fighter's solid hull capsule: hull segment from `ship` to `ship + (0, -nose_offset)` with radius `hit_radius`. Friendly hits use each target's full rectangle, front-most first by target y. A Slug skips a target it already hit. Beams use the stripe's `width` (40 battery, 48 clamp) from its emitter muzzle to the arena bottom; enemy shots use their own radius; bodies use each enemy rectangle; asteroids and towers share the same body sweep. This is a swept check, so a fast drag cannot tunnel through a shot, body, active beam or wall row; clamp the fighter before sweeping.
-6. Apply damage to targets, then at most one hull hit to the fighter if it isn't immune. Every hazard on the tick is considered: shots, continuous body contacts, and striking harmful beams. Their damages are 1 except the Siege Tower's `heavy_shell` shot, which is 2. On a non-immune tick apply only the single highest damage (clamp 1..2, never a sum) to hull, clamped at zero, and set 60 ticks of immunity. Ties keep the earlier hazard in shot, body, beam order. All non-passing shots that overlapped are removed. `hull_hit` carries `hull`, `cause` (the shot `kind`, `body`, or `stripe`), `at`, `damage`, optional `enemy_id` for body contact, and on a lethal hit `lethal_stripe` or `lethal_shot` so the loss frame cleanly identifies its cause. During immunity overlapping shots pass (`passing = true`), bodies stay in contact and beams are ignored, each with a small local immune reaction; no hull is lost, and a beam that hit this strike is marked so the following immune tick shows no block. Enemy body contact counts once per continuous ram until separation, including a contact that began under immunity; a fresh contact outside immunity hurts again. Contact with a destroyed enemy never hurts.
+4. Record `prev_position` on existing enemy shots, enemies and shots; move everything and advance attack timers. Newly spawned enemies, newly fired sentry shots and newly fired tower shots start with `prev_position = position` (never a sweep from the origin); wall shots start at `(x, 150)` and sweep from there. At flash end each sentry fires its locked directions from its actual muzzle points (`(0, +22)` or twin `(-12, +21)` and `(+12, +21)`). A twin-arc sentry fires both shots in one tick. Anchored towers scroll every tick and emit `turret_charge` on their charge-start tick from their current rotated muzzles with locked `aim_angle` and directions. A Siege Tower fires its shell at charge end. A Rail Turret fires its first barrel at charge end and the other two 10 and 20 ticks later. Every round leaves its barrel's current muzzle point at that same locked aim. Batteries and clamps lock their emitter muzzle on warning start; a carriage battery holds x through warning and strike. In later chapters, the boss moves before testing shots against cover. A shot that strikes a wreck, falling block or mast stops there. Hitting a loose block applies lift.
+5. Find overlaps over the relative motion from `prev_position` to the final position against the fighter's solid hull capsule: hull segment from `ship` to `ship + (0, -nose_offset)` with radius `hit_radius`. Friendly hits use each target's full rectangle, front-most first by target y. A Slug skips a target it already hit. Beams use the stripe's `width` (40 battery, 48 clamp) from its emitter muzzle to the arena bottom, clipped by cover. Shear’s beam uses the same visible rectangles. Enemy shots use their own radius. Bodies use each enemy rectangle; asteroids and towers share the same body sweep. This is a swept check, so a fast drag cannot tunnel through a shot, body, active beam or wall row; clamp the fighter before sweeping.
+6. Apply damage to targets, then at most one hull hit to the fighter if it isn't immune. Every hazard on the tick is considered: shots, continuous body contacts, live gate arcs and striking harmful beams. Their damages are 1 except the Siege Tower's `heavy_shell` shot, which is 2. On a non-immune tick apply only the single highest damage (clamp 1..2, never a sum) to hull, clamped at zero, and set 60 ticks of immunity. Ties keep the earlier hazard in shot, body, beam order. All non-passing shots that overlapped are removed. `hull_hit` carries `hull`, `cause` (the shot `kind`, `body`, `gate` or `stripe`), `at`, `damage`, optional `enemy_id` for body contact, and on a lethal hit `lethal_stripe` or `lethal_shot` so the loss frame cleanly identifies its cause. During immunity overlapping shots pass (`passing = true`), bodies stay in contact and beams are ignored, each with a small local immune reaction; no hull is lost, and a beam that hit this strike is marked so the following immune tick shows no block. Enemy body contact counts once per continuous ram until separation, including a contact that began under immunity; a fresh contact outside immunity hurts again. Contact with a destroyed enemy never hurts.
 7. Destroyed skiffs drop their cell, moved inside x 28 to 332 if needed. Destroyed batteries cancel their emitter beam, and destroyed sentries cancel any shots they haven't fired, including both twin-arc shots. Destroyed towers cancel their charge and every round they haven't fired. A round released on the same tick still flies. A destroyed Large Asteroid splits into two Small Asteroids at `position + (-14, 0)` and `position + (+14, 0)` with x clamped to 20..340, `prev_position = position` (no origin sweep) and drift `(parent.vx - 38, max(parent.vy + 45, 110))` and `(parent.vx + 38, max(parent.vy + 45, 110))`. It emits `asteroid_split`; fragments are live from the next tick's step 4 movement. A Large Asteroid removed by CALM at 1:50 never splits.
-8. Collected cells are removed and raise rank. The new pattern starts with the next shot.
-9. Decide the outcome: a destroyed drive wins even on a tick that spends the last hull point, otherwise zero hull loses. A terminal outcome blocks all later steps, so no phantom hit occurs.
+8. Resolve pickups before any Magpie can take the same cell. Defeating a carrier returns its cell to play. Collected cells are removed and raise rank. The new pattern starts with the next shot.
+9. Decide the outcome. Breaking the drive or either later boss’s core wins even on a tick that spends the last hull point. Otherwise zero hull loses. A terminal outcome blocks all later steps, so no phantom hit occurs.
 10. Remove anything that has left the arena. On a loss, keep the colliding enemy that caused it visible for the hold. The lethal beam or shot is held through the `hull_hit` effect reference and clears on Retry/Replay.
 
 A battery destroyed on the tick its strike lands doesn't undo that hit. The strike is gone on the next tick. Contact and immunity state reset on a fresh `Encounter`, so Retry and Replay carry no leftover.
@@ -252,14 +252,14 @@ Total: 46 scheduled enemies. By base kind: 26 scout-role, 6 sentry-role, 2 batte
 
 **T16.** Every wave on every difficulty stays inside these limits, whatever playtests change.
 
-- At most six scheduled enemies on screen, two of them armed (`sentry`, `battery` or `turret`). A Large Asteroid split replaces one body with two Small fragments; even then active bodies stay within eight, and the real Stage 1 schedule peaks at six total (W7, tick 5400).
+- At most six scheduled enemies on screen, two of them armed (including new gun or winch types). A Large Asteroid split replaces one body with two Small fragments; even then active bodies stay within eight, and the real Stage 1 schedule peaks at six total (W7, tick 5400).
 - One warning at a time. A warning is a sentry flash, a harmful battery/clamp stripe, or a tower charge. The next warning starts at least 0.25 s (15 ticks) after the previous warning, the strike that follows it or the last round of its sweep.
 - A plain sentry flashes no sooner than 2.5 s (150 ticks) after it enters, and a twin-arc no sooner than 1.5 s (90 ticks). Both settle in 1.0 s. A battery settles in 1.0 s and doesn't warn before that. A tower settles at least 1.0 s before its first charge (90 ticks in W4 and W6, 80 in W8), and its charge-start muzzle points are on screen, inside the arena and clear of the HUD band and Pause button. No attack originates offscreen or under the HUD.
 - An enemy enters from an edge and can be hit once its center is inside the arena.
 - Scouts, skiffs, asteroids and their variants never attack. A twin-arc flash counts as one warning; a tower charge and its sweep count as one attack window; a battery warning and its strike count as one attack window.
-- Neither rank, fighter nor gun mode changes a spawn, a health value or an attack. Only the difficulty does.
+- Only the selected chapter and difficulty determine a wave’s schedule and tuning. The player’s fighter, gun and rank never change it.
 
-This budget is for Normal and is worked out from the spawn list and health table. Update it when they change.
+This budget is for Launch Rail on Normal and is worked out from the spawn list and health table. Update it when they change.
 
 | Wave | Length | Scouts, sentries, batteries, skiffs, turrets, asteroids | Total health | Share of rank 1 fire needed | Most scheduled on screen | Warned attacks |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -329,7 +329,7 @@ Depth comes from four drawn cues, the same on every object:
 
 ### Route sectors and progress
 
-**T20.** Launch Rail runs through four sectors. `LaunchRail` owns their boundary ticks, names and display labels.
+**T20.** Each chapter supplies four sector names and labels at the same boundaries. These are the Launch Rail labels. T31 lists the other routes.
 
 | Sector | Name | Starts | Label |
 | --- | --- | --- | --- |
@@ -339,13 +339,13 @@ Depth comes from four drawn cues, the same on every object:
 | 3 | CLAMP HEAD | tick 6600 | 1:50 |
 
 - `Encounter.sector_index()` reads `ticks` and returns 0 to 3 by those boundaries. In the debug boss route, where `calm_tick <= 0`, it returns 3 from tick 0.
-- On ticks 1200, 3900 and 6600 only, `Encounter` appends `sector_entered` with `sector`, `name` and `tick`. It never repeats an event on later ticks, and the debug boss route emits none. `clamps_started` stays at 2:00 (tick 7200).
+- On ticks 1200, 3900 and 6600 only, `Encounter` appends `sector_entered` with `sector`, `name` and `tick`. It never repeats an event on later ticks, and the debug boss route emits none. For Deadbolt, `clamps_started` stays at 2:00 (tick 7200).
 - The flight view swaps its backdrop at `sector_index()` changes. Each sector uses the existing three parallax layers at 0.1, 0.4 and 1.0 of rail speed, with darker, lower-contrast scenery than every threat, shot and cell. Backdrop changes are view-only and read no new state into the rules.
-- The HUD Rail Progress Strip sits in the status band and reads `encounter.ticks`, `sector_index()` and `stage.sector_ticks`. The fill runs from 0:00 to 1:50 (`calm_tick`). The Deadbolt lock pip lights at 2:00. The strip shows no digits and never draws over the clamps or drive.
+- The HUD Rail Progress Strip sits in the status band and reads `encounter.ticks`, `sector_index()` and `stage.sector_ticks`. The fill runs from 0:00 to 1:50 (`calm_tick`). The boss indicator lights at 2:00. The strip shows no digits and never draws over a boss target.
 
 ### Enemy subtypes
 
-**T21.** Every enemy has a `kind` (`scout`, `sentry`, `battery`, `skiff`, `turret`, `asteroid`) and a `variant` StringName. The original variants keep their base role, and the new kinds add anchored towers and drifting asteroids. `enemy_entered` and `enemy_destroyed` events include `kind` and `variant`.
+**T21.** Every Launch Rail enemy has a `kind` (`scout`, `sentry`, `battery`, `skiff`, `turret`, `asteroid`) and a `variant` StringName. The original variants keep their base role, and the new kinds add anchored towers and drifting asteroids. `enemy_entered` and `enemy_destroyed` events include `kind` and `variant`.
 
 | Variant | Base kind | Health | Size | Motion | Attack |
 | --- | --- | --- | --- | --- | --- |
@@ -406,7 +406,7 @@ Depth comes from four drawn cues, the same on every object:
 
 ### Field Log and map actions
 
-**T23.** `Main` passes the selected gun modes and `log_open`, `log_tab`, `log_sector`, `log_threat` to the menu through `HUD.refresh`. The selected `StringName` is both a menu action and a key in `FieldLog.THREATS`. Browsing the log never alters the combat rules.
+**T23.** `Main` passes the chapter, its unlock state, the selected gun modes and `log_open`, `log_tab`, `log_sector`, `log_threat` to the menu through `HUD.refresh`. The selected `StringName` is both a menu action and a key in `FieldLog.THREATS`. Browsing the log never alters the combat rules.
 
 | Screen and state | Action | Result |
 | --- | --- | --- |
@@ -416,7 +416,8 @@ Depth comes from four drawn cues, the same on every object:
 | `FIGHTER` | `choose` | Go to `MAP` |
 | `MAP`, log closed | `log` | Open log on tab 0, sector 0, Scout selected |
 | `MAP`, log closed | `sector_0` to `sector_3` | Open log on tab 0 with that sector selected, Scout selected |
-| `MAP`, log closed | `launch`, `back` | Unchanged |
+| `MAP`, log closed | Change chapter | Update the map, route pins, briefing, chapter boss and roster |
+| `MAP`, log closed | `launch`, `back` | Enter an unlocked chapter or return to the hangar |
 | `MAP`, log open | `route`, `craft`, `threats` | Set tab 0, 1, 2; keep `log_threat` |
 | `MAP`, log open on Threats | A `foe_*` key in `FieldLog.THREATS` | Show the matching profile. Ignore unknown keys |
 | `MAP`, log open | `close` | Close log and clear tab, sector and threat selection |
@@ -424,7 +425,9 @@ Depth comes from four drawn cues, the same on every object:
 | `MAP`, log open | Android Back | Close log, stay on `MAP`, reset threat selection |
 
 - Entering `MAP`, `FIGHTER` or a new run clears `log_open`, `log_tab`, `log_sector` and resets `log_threat` to `&"foe_scout"`. Close and Back do the same.
-- All 15 portraits fit in one 5×3 grid at the supported sizes. The top row holds Scout, Weaver, Bulwark, Supply Skiff and Escort Skiff. The middle row holds Sentry, Twin Arc, Battery, Carriage and Rail Turret. The bottom row holds Siege Tower, Small Asteroid, Large Asteroid, Deadbolt Clamp and Deadbolt Drive.
+- The selected chapter’s portraits fit in one 5×3 grid at the supported sizes. On Launch Rail, the top row holds Scout, Weaver, Bulwark, Supply Skiff and Escort Skiff. The middle row holds Sentry, Twin Arc, Battery, Carriage and Rail Turret. The bottom row holds Siege Tower, Small Asteroid, Large Asteroid, Deadbolt Clamp and Deadbolt Drive.
+- Scrap Belt lists Scout, Weaver, Supply Skiff, Escort Skiff, Sentry, Twin Arc, Battery, Small Asteroid, Large Asteroid, Wreck, Winch, Magpie, Shear Cutter and Shear Hopper.
+- Relay Crown lists Scout, Weaver, Supply Skiff, Escort Skiff, Sentry, Twin Arc, Small Asteroid, Rail Turret, Carriage, Siege Tower, Echo, Warden, Relay Gate, Transmitter and Choirmaster.
 - Select a portrait to read its name, role, health, damage per hit, pattern, dodge tip and story below the grid. `threat_stats` reads HP from the selected difficulty's `LaunchRail` and damage from `STANDARD_DAMAGE` or `heavy_shell_damage`.
 - Each tile hit rect is at least 48 dp at 360×640 and 360×800, including 1.25 display scale and a cutout safe area, with no overlap against neighbors, tab buttons, Close or map controls behind the overlay. Detail copy fits 360 px width at ≥4.5:1 contrast.
 - `launch` does nothing while the log is open, even if called directly.
@@ -436,8 +439,8 @@ Depth comes from four drawn cues, the same on every object:
 **T25.** Hull, speed and difficulty are data. `Encounter` reads them once and has no branch for a craft or a level.
 
 - `Fighter.max_hull` sets the starting hull. `Fighter.speed_percent` scales `LaunchRail.top_speed` (600 units/s at 100%). `Encounter.speed_limit()` returns the result in units a tick: 8.5, 10 and 12. Step 2 shortens a longer drag to that length and keeps its direction, so a diagonal is no faster than a straight line. The slowest craft is still faster than the 360 units/s test pilot.
-- `game/difficulties/` holds `easy.tres`, `normal.tres` and `hard.tres`. `Difficulty.build_stage()` creates a new `LaunchRail` and changes only that copy. `launch_rail.tres` is never written to.
-- Health is `max(1, round(base × percent / 100))` for scouts, sentries, batteries, bulwarks, towers and Deadbolt. Skiffs and asteroids don't change. Shot speeds use their own percentage.
+- `game/difficulties/` holds `easy.tres`, `normal.tres` and `hard.tres`. `Difficulty.build_stage(chapter)` creates a new stage and changes only that copy. `launch_rail.tres` is never written to.
+- Health is `max(1, round(base × percent / 100))` for scouts, sentries, batteries, bulwarks, towers, Winches, Magpies, Echoes, Wardens and all three bosses. Skiffs and asteroids don't change. Shot speeds use their own percentage.
 
 | Tuning, in ticks unless noted | Easy | Normal | Hard |
 | --- | --- | --- | --- |
@@ -449,8 +452,8 @@ Depth comes from four drawn cues, the same on every object:
 | Drive warning; parting; open | 45; 30; 160 | 30; 24; 120 | 26; 20; 100 |
 | Rail Turret sweep | Side to center, once per turret | Side to center | Side to center, then center to side |
 
-- `LaunchRail.stage_spawns(level)` holds the three schedules (tentative). They share sector times, both skiffs, the 1:50 calm and the 2:00 fight. Easy flies plain drops and single sentries, and most guns work alone. Normal is the list in T9. Hard adds weavers, a second round of flashes from the early sentries and a fourth turn for the first turret and twin-arc, and pairs W5's battery with a twin-arc.
-- All three stay inside T16. The first attack comes at 0:05 or later on every level.
+- `LaunchRail.stage_spawns(level)` holds Launch Rail’s three schedules (tentative). They share sector times, both skiffs, the 1:50 calm and the 2:00 fight. Easy flies plain drops and single sentries, and most guns work alone. Normal is the list in T9. Hard adds weavers, a second round of flashes from the early sentries and a fourth turn for the first turret and twin-arc, and pairs W5's battery with a twin-arc.
+- On Launch Rail the first attack comes at 0:05 or later on every level. `ScrapBelt` and `RelayCrown` each provide three schedules through `schedule(level)`. They keep the same sector times, both supply drops and the harmless preview. The first relay gate demonstrates its pulse above the starting position.
 - `Main` builds the stage when a run starts and keeps the level the run used, so changing the hangar later can't touch a run or its Retry.
 
 The hangar is a tall bay over a control panel:
@@ -493,7 +496,7 @@ The hangar is a tall bay over a control panel:
 
 ### Clear epilogue and audio cues
 
-**T24.** Entering `CLEAR` sets `scrap_belt_revealed` as before. `CLEAR` draws the Scrap Belt card and the two-line epilogue dispatch from [break-orbit.md](break-orbit.md). The `MAP` Field Log shows the locked Scrap Belt teaser in its Route tab only while `scrap_belt_revealed` is true. A fresh app start clears it.
+**T24.** `CLEAR` records the new unlock and shows the chapter’s dispatch. The [mission notes](break-orbit.md) explain the two-blink signal. The final clear ends with all five ships accounted for. Both earlier chapters remain replayable until the session ends.
 
 Sound cues added to the procedural `sfx.gd` placeholders keep the same event-driven path:
 
@@ -523,8 +526,8 @@ New shot cues stay below the warning level in amplitude; `warn_heavy` stays audi
 - Art and the display font are copied from `game/art/` at build time, so the site never holds a second copy. Sprites appear at whole-number CSS scales with `image-rendering: pixelated`.
 - Interface parts come from UI SDK for the web, pinned to one version. `site/web.css` is its unmodified stylesheet. Its script loads from the pinned CDN address with an integrity hash. Links and buttons still work if that script never arrives.
 - Every address is relative. The APK and the game sit in names that include a hash, so a cached page never pairs with another build's files.
-- A policy in each page limits scripts to the site and the pinned UI SDK path. The play page also allows inline styles, because UI SDK's progress bar sets its width with one. The frame that runs the game loads no outside script. `site/_headers` sets file types, caching and framing rules for Netlify.
-- Netlify's own build machines can't run these Windows tools. `netlify.toml` names the output folder and no build command. GitHub Actions builds and publishes instead (T29).
+- A policy in each page limits scripts to the site and the pinned UI SDK path. The play page also allows inline styles, because UI SDK's progress bar sets its width with one. The frame that runs the game loads no outside script. `site/_headers` sets file types, caching and framing rules for static Cloudflare Pages responses. T30 covers the two streamed files.
+- GitHub Actions builds the game on Windows, then checks the Pages package on Linux before publishing (T29). The legacy Netlify site remains on its existing build.
 
 **T28.** The browser build is a second export of the same project.
 
@@ -540,21 +543,52 @@ New shot cues stay below the warning level in amplitude; `warn_heavy` stays audi
 
 **T29.** `.github/workflows/site.yml` tests, builds and publishes the site on GitHub Actions.
 
-- **Pull requests to `main`** run the four test parts and build the whole site on Windows. The APK gets a throwaway key. Nothing is published and no secret is available.
-- **Every push to `main`** does the same with the shared Android test key, then publishes that exact build to https://break-orbit.netlify.app/. A failed test, export or signature check stops it, and the live site stays as it was.
-- **Signing.** `tools\site.ps1 -CertSha256` stops unless the APK carries the known test certificate. Android only updates an installed app when the signature matches.
-- **Secrets.** Two GitHub environments hold them, and only `main` can use either. `android-test-signing` has the key as `ANDROID_DEBUG_KEYSTORE_BASE64`. `netlify-production` has `NETLIFY_AUTH_TOKEN` and the `NETLIFY_SITE_ID` variable. The token reaches only the publish command, in a job that runs none of the game's code.
-- **Order.** Publishing runs one build at a time. A build that is no longer the newest commit on `main` is skipped, so a slow or repeated run can't bring back an older site.
-- **Live check.** After publishing, `.github/netlify/check-live.mjs` compares the page's checksum, the APK and the game files with the build. It also requires `index.wasm` to arrive compressed as `application/wasm`. If this fails, the run turns red but the new site stays up.
-- **Pinned tools.** Actions are pinned by commit and Netlify's tool by a lock file. Its install scripts are off.
+- **Pull requests to `main`** run the four test shards and export both builds on Windows with a throwaway signing key. The plain site artifact lasts one day. No production secrets are shared with a pull request. It cannot publish.
+- **Pushes to `main`** perform the same build with the shared test key. This includes merges. The signing step checks the known certificate with `tools/site.ps1 -CertSha256` so existing app installs can update. The signing job removes its temporary key even after failure.
+- **Packing** runs on Ubuntu for both events. The job uses the plain site artifact, packs it with `node tools/cloudflare.mjs`, serves it on loopback with Wrangler and checks it with `node tools/check-live.mjs build/site http://127.0.0.1:8788/`. It receives no deployment environment or production credential. On a push, the two artifacts are kept for seven days.
+- **Credentials.** Only `main` can use either production environment. The Android key lives in `android-test-signing` as `ANDROID_DEBUG_KEYSTORE_BASE64`. The publish command alone receives `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` from `cloudflare-production`. Use a [Pages Edit token](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/) limited to the account that owns the project.
+- **Publication.** After waiting for the deployment lock, the job checks the latest commit on `main`. A stale run skips publication. A current run publishes the exact packed artifact the Linux job checked. No production upload runs after a failed test, export, signature or packaging check.
+- **Live check.** The same checker compares the live APK, game files and page references with the original site artifact. It requires compressed WebAssembly with the correct media type. A failed check after upload leaves the new site online. With approval, restore a known good deployment in the Pages dashboard. For expired artifacts, rerun the entire workflow.
+- **Pinned tools.** The workflow pins actions by commit. The lockfile in `.github/cloudflare` pins Wrangler and its dependencies. Installation scripts stay disabled.
 
-**T30.** Cloudflare Pages can host a copy of the same site that needs nothing from Netlify. Publishing it is manual ([commands](../AGENTS.md#tools)), so it can be older than the Netlify site.
+**T30.** [Break Orbit](https://break-orbit.pages.dev/) is a Cloudflare Pages Direct Upload project named `break-orbit`. Cloudflare is the only automatic destination. The [local build and recovery commands](../AGENTS.md#tools) use the same project.
 
-- **Packing.** Pages refuses files over 25 MiB, which `index.wasm` and the APK exceed. `tools/cloudflare.mjs` copies `build/site/` to `build/cloudflare/`, storing `index.wasm` gzipped and the APK in 20 MiB parts. It reads both back and stops unless their SHA-256 matches. It also stops on a file type the site doesn't use, or on more than one APK or web game.
+- **Packing.** [Pages limits individual files to 25 MiB](https://developers.cloudflare.com/pages/platform/limits/), which `index.wasm` and the APK exceed. `tools/cloudflare.mjs` copies `build/site/` to `build/cloudflare/`, storing `index.wasm` gzipped and the APK in 20 MiB parts. It reads both back and stops unless their SHA-256 matches. It also stops on a file type the site doesn't use, or on more than one APK or web game.
 - **Serving.** `cloudflare/worker.js` answers for those two files at their usual addresses, with the same type, download name and caching as `site/_headers`. It streams the stored bytes and never unpacks them. It accepts GET and HEAD, answers 405 to other methods and 404 to a wrong name. Cloudflare serves everything else as static files.
 - **Headers.** `_headers` doesn't apply to the Worker's answers, so `worker.js` repeats the security headers. Change both together.
 - **Addresses.** Pages redirects `/play/frame.html` to `/play/frame` and keeps the query. `cloudflare/404.html` is needed because Pages otherwise answers every wrong address with the home page.
 - **Limits.** An interrupted APK download starts again, because range requests get the whole file. The free plan allows 100,000 Worker requests a day across the account. Past that, the APK and the game stop loading. The stored parts hold only public bytes and aren't secret.
+
+## Campaign rules
+
+**T31.** The three chapters share the same simulation clock and play area. Each chapter owns its route, schedule and boss. Selection happens before launch. Never change a live encounter’s chapter.
+
+| Tick | Launch Rail | Scrap Belt | Relay Crown |
+| --- | --- | --- | --- |
+| 0 | Berth Yard | Outer Drift | Lower Ring |
+| 1,200 | Capacitor Spine | Breaker Lanes | Chorus Line |
+| 3,900 | Lockdown Gate | Magnet Yard | Signal Gate |
+| 6,600 | Clamp Head | Sorting Floor | Crown Mast |
+| 7,200 | Deadbolt | Shear | Choirmaster |
+
+Each flight builds a fresh `LaunchRail`, `ScrapBelt` or `RelayCrown` for the chosen difficulty. The UI counts chapters from 1, the simulation from 0. The following starting values are tentative. Timing uses 60 ticks per second.
+
+| Mechanic | Normal | Difficulty adjustment |
+| --- | --- | --- |
+| Winch and Magpie | 16 and 5 hull. The Winch charges for 54 ticks | Health and charge |
+| Shear | Each arm has 75 hull. The core has 80. A jam lasts 240 ticks | Health, sweep speed, warning and recovery |
+| Gate | Warn for 45 ticks, live for 45 | Warning only |
+| Echo and Warden | 14 and 10 hull. The Echo flashes for 42 ticks | Health and flash |
+| Choirmaster | Three transmitters with 30 hull each. The 75-hull core opens for 150 ticks | Health, transmitter charge, rest and shot speed, ring speed and spacing |
+
+The health and speed factors follow T25. Warnings and rests listed in `Difficulty.PACE_FIELDS` use 128%, 100% and 84% on Easy, Normal and Hard. A jam and the final opening each last the same time on all three levels.
+
+- **Cover.** The same wreck that intercepts fire must truncate the beam the player sees. Resolve it before damaging the ship. A beam warning is harmless. Shear’s first phase tests cover, and its second phase turns scrap into an opening. No dropped cell is required to damage the boss.
+- **Timing.** A gate damages the fighter only while energized. Crossing a live section between ticks must still count. The view reads phase and light state from the simulation. The active transmitter can take damage during its charge and cooldown. All others are immune. Two blinks announce the final opening.
+- **Salvage craft.** A Winch charges a sideways pull on a wreck. Destroying the Winch during the warning cancels the pull. A Magpie can take a loose cell and climb away with it. Destroying the carrier returns the cell to play. The original two skiffs remain the only sources of rank upgrades.
+- **Relay craft.** An Echo repeats an aimed volley from its own muzzle after a separate warning. A Warden protects a linked gun. Breaking the link by destroying the Warden makes the gun vulnerable again.
+- **Boss rules.** `Encounter` creates one `BossFight` for the calm and keeps it for the fight. `BossShear` and `BossChoirmaster` own their current step and expose targets, damage and movement to the same tick that resolves the approach. A new stage and encounter are built on every retry. Neither boss uses a scene node, wall clock or tween to decide a hit.
+- **Boundaries.** The approach ends at tick 6,600. Remove hazards and pickups before previewing the boss. The preview cannot damage anything. A defeated boss wins on a simultaneous lethal hit. Pause freezes every phase. A fresh run inherits no hazard, timer, picked-up cell or boss health.
 
 ## Audio
 
@@ -585,7 +619,7 @@ New shot cues stay below the warning level in amplitude; `warn_heavy` stays audi
 | Choose or Launch tapped twice | One screen change, one run | 6 |
 | Thumb lands during the launch drop and stays down | It steers from 0:00 with no jump | 6 |
 | Finger stays on Launch or Retry after the tap | It never steers. The player touches again | 4, 6 |
-| Changing fighter from the map after a run | The next launch uses the new fighter at rank 1. Scrap Belt stays as it was | 6 |
+| Changing fighter from the map after a run | The next launch uses the new fighter at rank 1. Open chapters remain available | 6 |
 | Two standard hits on one tick, or within a second | One hull point lost; both hitting shots are removed | 2 |
 | Same-tick heavy shell + standard hit/body/beam | One hull hit with the single highest damage (2), never 3; all hitting shots removed | 2 |
 | Swipe faster than the top speed, then stop | The fighter covers the limit each tick, drops the rest and stops with the finger | 6e |
@@ -634,21 +668,21 @@ New shot cues stay below the warning level in amplitude; `warn_heavy` stays audi
 | Escort skiff pause | Holds 60 ticks at y 221.1, resumes, cell drops and can be collected, gone before W8 | 4 |
 | Sector boundary tick | `sector_entered` and chime once at 1200, 3900, 6600 only | 4, 5 |
 | Sector boundary while paused | Encounter frozen, no chime until resume reaches the tick | 2, 4 |
-| Debug boss shortcut | Sector index 3 (Clamp Head) from tick 0, no route chime | 5 |
+| Debug boss shortcut | Sector index 3 of the selected chapter from tick 0, no route chime | 5 |
 | Log open, tap Launch or Back behind it | Nothing happens, stays on `MAP` with log open | 6 |
 | Close or Back with log open | Log closes to `MAP`, map actions work again | 6 |
 | Fresh map or new run | Log closed, Route tab, sector 0, Scout selected | 6 |
 | Threats tile selected, switch tabs, return | Same tile remains selected within the open log; one tap per tile, no PREV/NEXT | 6 |
 | Threats tile selected, Close/Back/screen change | `log_threat` resets to `&"foe_scout"` | 6 |
 | Mode selected, then Retry or Replay | Same craft and mode, parity reset, rank 1 | 3, 6 |
-| Log opened before first clear | No Scrap Belt teaser in Route | 6 |
-| Log opened after clear, then fresh app start | Teaser shown until app closes, then hidden | 6 |
+| Map or log opened before a clear | Locked chapters cannot be launched, even through a stale touch | 6k |
+| Chapter cleared, then app restarted | The next mission opens for this session. A cold start returns to Launch Rail | 6k |
 | Both clamps reach zero on one tick | One phase change. The left counts as broken, the right stays shut until victory | 5 |
 | Shooting the drive in phase 1 or while closed | No damage, no damage flash | 5 |
 | Drive and last hull point on one tick | Win | 5, 6 |
 | Retry or Replay tapped twice | One new run | 6 |
 | Pause or Back during the victory sequence | Freezes, then finishes on Resume | 6 |
-| App closed by Android | Opens in the hangar with the Rail Sweeper, Twin and Normal, Scrap Belt hidden | 6, 6e |
+| App closed by Android | Opens in the hangar with the Rail Sweeper, Twin and Normal, only Launch Rail open | 6, 6e |
 
 Accounts, permissions, network failure and hostile input don't apply. The game takes only touches and reads only files it ships with.
 
@@ -675,7 +709,7 @@ godot --headless --path game --script res://test/run_tests.gd
 | Rail Turret and Siege Tower charging and firing over Lockdown Gate | Rotated ports, locked aim, the unfired barrels of a sweep / heavy bore and grounded contact shadows read first; Heavy Siege Shell is clearly larger and higher contrast than a standard pellet | 6c |
 | A bulwark ahead of a charging gun in W5, W7 and W8, and both volleys of a twin-arc | The gun's lit muzzles read in front of the shield, and the pinch and the spread look different in flight | 6d |
 | Small and Large Asteroids intact, cracked and split | Drift, cracked fissure, two clean Small fragments and rocky shatter read in grayscale; asteroids never look like armed emitters | 6c |
-| Field Log > Threats 15-tile grid with a selected detail at both heights | All 15 sprites and selected tile read, detail stats match live tuning, tap areas clear cutouts and neighbors at 1.25 scale | 6c |
+| Field Log > Threats in each chapter at both heights | All portraits, including 15 on Launch Rail, and the selected tile read, detail stats match live tuning, tap areas clear cutouts and neighbors at 1.25 scale | 6c |
 | Enemy shot and cell over the rail, an active beam and an explosion | The shot reads first and the cell looks hollow | 9 |
 | Drive wall with its natural gap | The gap reads as safe from the red pellets themselves, not as another warning | 5 |
 | Each fighter, level and fully banked both ways, over the lightest and darkest scenery | Its outline and bright center stand out, and light and shadow keep their direction | 8, 9 |
@@ -683,7 +717,7 @@ godot --headless --path game --script res://test/run_tests.gd
 | HUD over the lightest scenery, and with Deadbolt on screen | Text is sharp, meets 4.5:1, covers no clamp or drive, and the progress strip reads across all four sectors | 5, again in 9 |
 | Four sector backdrops with the new subtypes and twin-arc muzzle flashes | Threats, lit barrels, shots and cells read first over every sector | 6, again in 9 |
 | Field Log tabs and selected sector pin | Active tab, selected sector and Close stay clear, with text at 4.5:1 | 6, again in 9 |
-| Clear epilogue and post-clear map teaser | Dispatch, Scrap Belt card and log teaser read muted | 6, again in 9 |
+| Dispatch and map after each clear | Two-blink payoff and progression remain legible with sound off. The last clear has no next chapter | 6k, again in 9 |
 
 Outlines of enemy shots, cells, local charge cues, active beams and the fighter's bright center need at least 3:1 contrast with what is next to them. Either the light part or its dark edge can provide it. That matches [WCAG's level for graphics](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html). If one fails, darken the scenery before changing the threat. These checks prepare for A7. They don't replace asking someone new.
 

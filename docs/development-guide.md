@@ -1,14 +1,14 @@
-# Break Orbit: build Launch Rail
+# Break Orbit development guide
 
-Build [Stage 1](break-orbit.md) through Deadbolt and stop. A player should choose one of three fighters, one of its two gun modes and a difficulty, start at rank 1, notice a stronger shot after collecting a cell, fight through four route sectors with new enemy subtypes and free the convoy. Someone who misses both cells should still have a fair shot at the same ending, in any fighter and mode.
+The [campaign](break-orbit.md) starts at Launch Rail. Clear Deadbolt to open Scrap Belt, then defeat Shear to reach Relay Crown. The three missions use the same touch controls and gun core. Each has its own route, hazards and two-phase boss.
 
 Use the [product requirements](prd.md) and [technical requirements](trd.md) for the rules and wave schedule. [They win](prd.md#the-agreement) where this guide differs. The values below are examples, not measured results. Current starting values are in [one table](trd.md#starting-values), and the [implementation plan](implementation-plan.md) sets the build order and proof.
 
 ## Play the prototype
 
-[Play on Cloudflare](https://break-orbit.pages.dev/play/) or [download the Android test APK](https://break-orbit.pages.dev/#install-title). A finger or a held mouse button steers the fighter. Both versions include Stage 1, Launch Rail. Scrap Belt is a preview after the first clear.
+[Play on Cloudflare](https://break-orbit.pages.dev/play/) or [download the Android test APK](https://break-orbit.pages.dev/#install-title). Drag with a finger or a held mouse button. The Android build runs offline after installation. Both builds keep chapter unlocks in memory. Closing the app, restarting the browser game or reloading the page starts a new session.
 
-The [Netlify site](https://break-orbit.netlify.app/) updates after a successful build on `main`. The Cloudflare copy has a [separate publish step](../AGENTS.md#tools), so the two sites can run different builds. Compare the APK checksums on the download pages to check which Android build each offers.
+GitHub Actions publishes only to [Cloudflare Pages](https://break-orbit.pages.dev/) after a successful push to `main`, including a merge. A pull request builds and checks the complete site with a throwaway key. It cannot publish. The [Netlify address](https://break-orbit.netlify.app/) still serves the older single-stage build. Use the [Cloudflare commands](../AGENTS.md#tools) for a local rehearsal or an approved manual release.
 
 After the [project setup](../AGENTS.md#tools), run these commands from the repository root. Import once in a fresh checkout.
 
@@ -19,14 +19,25 @@ tools\godot.cmd --path game
 
 In the hangar, use **<** and **>** to change craft, pick one of its two guns and a difficulty, press **Continue**, then **Launch**. The bay fires the gun you picked. On the map, **Field Log** or a sector pin opens the optional Field Log. On **Threats**, tap a portrait for health, damage and a dodge tip. Closing the log resets the selection. Drag with one finger or the left mouse button on Windows. The gun fires automatically. A new touch starts a new drag without moving the ship. Use **Pause** and **Resume** to stop and continue.
 
+After a clear, use **Next Chapter** for the next briefing, **Replay** to repeat that flight or **Map** to return to route selection. Retry after a loss keeps the chapter and loadout. Every new flight restores hull, starts the gun at rank 1 and puts both supply skiffs back on the route.
+
+| Mission | First thing to check | Boss |
+| --- | --- | --- |
+| Launch Rail | A sentry aims where you were when it flashed. | Break either of Deadbolt’s clamps, then thread the gap. |
+| Scrap Belt | Let a wreck block an attack. Move off its edge to return fire. | Use cover during Shear’s sweep. Feed scrap into the hopper. |
+| Relay Crown | Read the gate lights. Cross between pulses. | Track Choirmaster’s lit transmitter. Watch for the two-blink opening. |
+
 For a short debug session, run one of these instead of the second command.
 
 ```powershell
 tools\godot.cmd --path game -- --opening --fighter=sweeper --mode=alt
-tools\godot.cmd --path game -- --boss --fighter=viper --rank=3 --mode=alt --difficulty=hard
+tools\godot.cmd --path game -- --chapter=2
+tools\godot.cmd --path game -- --chapter=3 --boss --fighter=viper --rank=3 --mode=alt --difficulty=hard
 ```
 
-**F4** runs the 34-second opening. **F3** starts Deadbolt. **F1** cycles the debug fighter, **F2** the boss rank and **F5** the difficulty. The switches take `--fighter=latch|sweeper|viper`, `--difficulty=easy|normal|hard`, and `--mode=alt` for the second gun. The opening always starts at rank 1. The debug console reports how many forward volleys hit Deadbolt with the Sweeper and how many landed both banks.
+`--chapter=2` preselects Scrap Belt and unlocks it for that debug session. Choose a fighter and continue to the map. With `--boss`, the game opens directly on the selected boss. Chapter numbers run from 1 to 3.
+
+**F4** runs the 34-second opening of Launch Rail. **F3** starts the selected boss. **F6** cycles Deadbolt, Shear and Choirmaster. **F1** cycles the debug fighter, **F2** the boss rank and **F5** the difficulty. The switches take `--fighter=latch|sweeper|viper`, `--difficulty=easy|normal|hard`, and `--mode=alt` for the second gun. The opening always starts at rank 1. The debug console reports how many forward volleys hit Deadbolt with the Sweeper and how many landed both banks.
 
 To run the tests faster, start four copies at once, each with its own part. `--only=` runs the tests whose name contains the text.
 
@@ -132,15 +143,15 @@ Tune health with rank 1 first, in every fighter. Count how many forward shots la
 
 ## 7. Connect the endings and reset
 
-Resolve damage together at the end of each simulation tick. Check for a destroyed drive before checking for zero hull so a simultaneous finish awards the clear. Trigger only one ending.
+Resolve damage together at the end of each simulation tick. Check for a defeated boss before zero hull so a simultaneous finish awards the clear. Trigger only one ending.
 
 - **Before launch:** Show the selected fighter firing its selected gun in the hangar, with the difficulty picked, then the map with its four-sector picture, the briefing, **Launch**, **Back**, **Field Log** and sector pins. The optional log opens over the map on Route, Craft or Threats. A sector pin opens Route on that sector. Close and Back return to the map, and the log never lets a tap through to Launch or Back behind it. Back on the plain map returns to the fighters.
 - **During flight:** Keep the four-sector backdrop changes and HUD progress strip driven by encounter state. The strip fills over 0:00 to 1:50 and lights the lock pip at 2:00.
-- **Win:** Stop attacks, remove shots, release the second clamp and light the rails. Let the transport pass before showing **Stage 1 clear**, the two-line epilogue, the Scrap Belt reveal, **Replay** and **Map**. Unlock the Scrap Belt teaser in the log until the app closes.
+- **Win.** Stop attacks and remove shots. On Launch Rail, release the remaining clamp, light the rail and let the transport pass. Show the current dispatch. Only Chapters 1 and 2 have a next chapter.
 - **Loss:** Freeze the final hit and show **Retry** and **Map**.
-- **Either restart:** Discard the old encounter, including pending timers and touches. Restore the parked convoy, both clamps, closed drive, two future drops, the fighter's full hull and rank 1. Keep the chosen fighter, gun mode and difficulty. Reset Rapid parity and close the log overlay. Start the first wave immediately.
+- **Restart.** Drop the old encounter, including pending attacks and touches. Start this chapter with its own encounter, full hull, both drops and rank 1. Keep the chosen craft, gun and difficulty.
 
-Lose after collecting both cells, retry, win and replay. Look for stale bullets, missing drops or a rail that lights too soon. Interrupt a lane warning and check that it resumes with the same time left. Check the mode switch keeps each craft's choice and that Retry and Replay start the same craft and mode. Open every log tab from both Log and a sector pin, then confirm Launch still works after Close and Back. Check a fresh app start clears the log overlay, mode memory and Scrap Belt teaser.
+Lose after collecting both cells, retry, win and replay. Check for leftover projectiles, live gates, missing drops or a boss already taking damage. Pause a warning and confirm that it has the same time left on Resume. Open the log from a sector pin and confirm the controls behind it stay inactive. After all three clears, change the fighter and replay an earlier chapter. A cold start should restore the initial selection and locks.
 
 ## 8. Hand over the phone
 

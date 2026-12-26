@@ -66,14 +66,22 @@ func _initialize() -> void:
 	for i in 2:
 		await process_frame
 	var index := 0
-	for method in get_method_list():
-		if method.name.begins_with("test_"):
-			index += 1
-			if (index - 1) % shards != shard or (only != "" and not only in method.name):
-				continue
-			var began := Time.get_ticks_msec()
-			await call(method.name)
-			print("%s %d ms" % [method.name, Time.get_ticks_msec() - began])
+	var script: GDScript = load("res://test/campaign_tests.gd")
+	if script == null or not script.can_instantiate():
+		print("campaign_tests.gd does not load")
+		quit(1)
+		return
+	var campaign: RefCounted = script.new()
+	campaign.t = self
+	for suite: Object in [self, campaign]:
+		for method in suite.get_method_list():
+			if method.name.begins_with("test_"):
+				index += 1
+				if (index - 1) % shards != shard or (only != "" and not only in method.name):
+					continue
+				var began := Time.get_ticks_msec()
+				await suite.call(method.name)
+				print("%s %d ms" % [method.name, Time.get_ticks_msec() - began])
 	OS.remove_logger(log_errors)
 	# Let the audio dummy driver release stopped playbacks before quitting.
 	await create_timer(0.15).timeout
@@ -2265,7 +2273,7 @@ func test_fresh_start_opens_in_the_hangar_with_its_defaults() -> void:
 	var main: Node = await start_main()
 	check(main.screen, Main.Screen.FIGHTER, "app opens on the fighter screen")
 	check([main.fighter_index, main.gun_mode, main.difficulty_index], [1, 0, 1], "Rail Sweeper, Twin and Normal come first")
-	check(main.scrap_belt_revealed, false, "Scrap Belt hidden on a fresh start")
+	check(main.chapters_cleared, 0, "Scrap Belt hidden on a fresh start")
 	check(main.encounter, null, "no encounter exists before launch")
 	check(main.hud.status.visible, false, "run HUD hidden on the fighter screen")
 	check(main.hud.pause_button.visible, false, "Pause hidden on the fighter screen")
@@ -2275,7 +2283,7 @@ func test_fresh_start_opens_in_the_hangar_with_its_defaults() -> void:
 		check(Rect2(0, 0, 360, 640).encloses(r), true, "%s inside 360x640" % action)
 	check(main.hud.button_at(main.hud.menu.hit_rect(&"choose").get_center()), &"choose", "Choose hit test")
 	check(main.hud.button_at(main.hud.menu.hit_rect(&"next").get_center()), &"next", "Next craft hit test")
-	check(main.hud.menu.scrap_belt_revealed, false, "menu knows Scrap Belt is hidden")
+	check(main.hud.menu.chapters_cleared, 0, "menu knows Scrap Belt is hidden")
 	var before: int = main.preview_ticks
 	tick_main(main, 5)
 	check(main.preview_ticks - before, 5, "fighter preview animates on the physics clock")
@@ -2316,7 +2324,7 @@ func test_map_controls_launch_double_tap_and_launch_drop_thumb() -> void:
 		check(r.size.x >= 48 and r.size.y >= 48, true, "%s >= 48 dp" % action)
 		check(Rect2(0, 0, 360, 640).encloses(r), true, "%s inside the screen" % action)
 	check(main.hud.menu.hit_rect(&"launch").intersects(main.hud.menu.hit_rect(&"back")), false, "Launch and Back do not overlap")
-	check(main.hud.menu.scrap_belt_revealed, false, "Scrap Belt tag hidden before the first clear")
+	check(main.hud.menu.chapters_cleared, 0, "Scrap Belt tag hidden before the first clear")
 	# Back returns to the fighter screen and keeps the choice.
 	tap(0, main.hud.menu.hit_rect(&"back").get_center())
 	check(main.screen, Main.Screen.FIGHTER, "Back on MAP returns to the fighter screen")
@@ -2495,7 +2503,7 @@ func test_clear_victory_pause_reveal_map_and_latch_launch() -> void:
 	run_scripted_stage(main)
 	check(main.screen, Main.Screen.VICTORY, "drive broken enters the VICTORY convoy sequence")
 	check(main.encounter.outcome, Encounter.Outcome.WON, "outcome is WON")
-	check(main.scrap_belt_revealed, false, "Scrap Belt not revealed before CLEAR")
+	check(main.chapters_cleared, 0, "Scrap Belt not revealed before CLEAR")
 	check(main.encounter.friendly_shots.size() + main.encounter.enemy_shots.size() + main.encounter.stripes.size(), 0, "win removes every shot")
 	var won_enc: Encounter = main.encounter
 	tick_main(main, 120)
@@ -2518,7 +2526,7 @@ func test_clear_victory_pause_reveal_map_and_latch_launch() -> void:
 	tick_main(main, 300)
 	check(main.screen, Main.Screen.CLEAR, "convoy sequence reaches CLEAR after 7 s (420 ticks)")
 	check(main.state_ticks, 0, "CLEAR starts fresh")
-	check(main.scrap_belt_revealed, true, "entering CLEAR reveals Scrap Belt")
+	check(main.chapters_cleared, 1, "entering CLEAR reveals Scrap Belt")
 	check(main.encounter, won_enc, "CLEAR keeps the won encounter")
 	await process_frame
 	check(main.hud.status.visible, false, "run HUD hidden on CLEAR")
@@ -2536,14 +2544,9 @@ func test_clear_victory_pause_reveal_map_and_latch_launch() -> void:
 	touch(1, map_btn, true)
 	touch(1, map_btn, false)
 	check(main.screen, Main.Screen.MAP, "double tap on Map stays on MAP")
-	check(main.scrap_belt_revealed, true, "reveal stays on MAP")
-	check(main.hud.menu.scrap_belt_revealed, true, "MAP shows the Scrap Belt tag")
-	# Scrap Belt tag is not a button.
-	var tag_pt: Vector2 = main.hud.menu.scrap_tag_rect().get_center()
-	check(main.hud.button_at(tag_pt), &"", "Scrap Belt tag has no action")
-	tap(2, tag_pt)
-	check(main.screen, Main.Screen.MAP, "tapping Scrap Belt launches nothing")
-	check(main.encounter, null, "still no run")
+	check(main.chapters_cleared, 1, "reveal stays on MAP")
+	check(main.hud.menu.chapters_cleared, 1, "MAP knows Scrap Belt is open")
+	check(main.chapter_index, 0, "MAP stays on the chapter just flown")
 	# Back to FIGHTER, change fighter, Launch from the map.
 	tap(2, main.hud.menu.hit_rect(&"back").get_center())
 	check(main.screen, Main.Screen.FIGHTER, "Back on MAP returns to FIGHTER")
@@ -2554,7 +2557,7 @@ func test_clear_victory_pause_reveal_map_and_latch_launch() -> void:
 	check(main.fighter_index, 0, "picked Latch")
 	tap(2, main.hud.menu.hit_rect(&"choose").get_center())
 	check(main.screen, Main.Screen.MAP, "Choose goes to MAP")
-	check(main.hud.menu.scrap_belt_revealed, true, "Scrap Belt stays revealed on MAP")
+	check(main.hud.menu.chapters_cleared, 1, "Scrap Belt stays revealed on MAP")
 	main._debug_rank = 1
 	tap(2, main.hud.menu.hit_rect(&"launch").get_center())
 	check(main.screen, Main.Screen.LAUNCH, "Launch Rail launches after a clear")
@@ -2562,7 +2565,7 @@ func test_clear_victory_pause_reveal_map_and_latch_launch() -> void:
 	tick_main(main, 120)
 	check(main.screen, Main.Screen.PLAYING, "launch drop finishes")
 	check_fresh_run(main, SHIPPED[0], "launch after clear")
-	check(main.scrap_belt_revealed, true, "reveal carries over in memory")
+	check(main.chapters_cleared, 1, "reveal carries over in memory")
 	main.free()
 
 
@@ -2584,7 +2587,7 @@ func test_replay_and_retry_reset_runs_and_double_taps_start_one() -> void:
 	check(first != won, true, "Replay creates a new encounter")
 	check(main._finger, Main.NO_FINGER, "the Replay finger does not steer")
 	check_fresh_run(main, SHIPPED[1], "replay")
-	check(main.scrap_belt_revealed, true, "reveal stays in memory while replaying")
+	check(main.chapters_cleared, 1, "reveal stays in memory while replaying")
 	# Second Replay tap (same pixel) while already flying: one run only.
 	touch(1, replay, true)
 	check(main.screen, Main.Screen.PLAYING, "second Replay tap changes no screen")
@@ -2657,16 +2660,16 @@ func test_fresh_start_forgets_choice_and_reveal() -> void:
 	run_scripted_stage(main)
 	tick_main(main, 420)
 	check(main.screen, Main.Screen.CLEAR, "first session reached CLEAR")
-	check(main.scrap_belt_revealed, true, "Scrap Belt revealed in this session")
+	check(main.chapters_cleared, 1, "Scrap Belt revealed in this session")
 	main.free()
 	await process_frame
 	var fresh: Node = await start_main()
 	check(fresh.screen, Main.Screen.FIGHTER, "fresh app opens on the fighter screen")
 	check([fresh.fighter_index, fresh.difficulty_index], [1, 1], "Rail Sweeper and Normal are back on a fresh start")
-	check(fresh.scrap_belt_revealed, false, "Scrap Belt hidden on a fresh start")
+	check(fresh.chapters_cleared, 0, "Scrap Belt hidden on a fresh start")
 	check(fresh.encounter, null, "no encounter on a fresh start")
 	await process_frame
-	check(fresh.hud.menu.scrap_belt_revealed, false, "menu shows no reveal on a fresh start")
+	check(fresh.hud.menu.chapters_cleared, 0, "menu shows no reveal on a fresh start")
 	fresh.free()
 
 
@@ -2675,7 +2678,7 @@ func test_flow_choose_sweeper_both_cells_loss_retry_win_replay() -> void:
 	var main: Node = await start_main()
 	check(main.screen, Main.Screen.FIGHTER, "opens on the fighter screen")
 	check(main.fighter_index, 1, "Rail Sweeper preselected")
-	check(main.scrap_belt_revealed, false, "Scrap Belt hidden")
+	check(main.chapters_cleared, 0, "Scrap Belt hidden")
 	await process_frame
 	# 1. Choose the Rail Sweeper with a real tap, then Choose.
 	tap(0, main.hud.menu.hit_rect(&"prev").get_center())
@@ -2764,9 +2767,9 @@ func test_flow_choose_sweeper_both_cells_loss_retry_win_replay() -> void:
 	check(main.encounter.friendly_shots.size() + main.encounter.enemy_shots.size() + main.encounter.stripes.size(), 0, "all shots removed on the win")
 	tick_main(main, 420)
 	check(main.screen, Main.Screen.CLEAR, "convoy sequence ends on CLEAR")
-	check(main.scrap_belt_revealed, true, "Scrap Belt revealed after the clear")
+	check(main.chapters_cleared, 1, "Scrap Belt revealed after the clear")
 	await process_frame
-	check(main.hud.menu.scrap_belt_revealed, true, "CLEAR draws the Scrap Belt reveal")
+	check(main.hud.menu.chapters_cleared, 1, "CLEAR draws the Scrap Belt reveal")
 	# 7. Replay with a real tap: fresh Sweeper run, reveal stays in memory.
 	var replay: Vector2 = main.hud.menu.hit_rect(&"replay").get_center()
 	touch(3, replay, true)
@@ -2777,7 +2780,7 @@ func test_flow_choose_sweeper_both_cells_loss_retry_win_replay() -> void:
 	check(main._boss_volleys + main._paired_volleys, 0, "Replay clears debug aim statistics")
 	check(replayed.fighter, SHIPPED[1], "Replay keeps the Rail Sweeper")
 	check_fresh_run(main, SHIPPED[1], "replay after clear")
-	check(main.scrap_belt_revealed, true, "reveal stays in memory after Replay")
+	check(main.chapters_cleared, 1, "reveal stays in memory after Replay")
 	main.free()
 
 
@@ -2893,7 +2896,7 @@ func test_back_notification_paths() -> void:
 	check(main.screen, Main.Screen.CLEAR, "victory finished after resume")
 	main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	check(main.screen, Main.Screen.MAP, "Back on CLEAR goes to MAP")
-	check(main.scrap_belt_revealed, true, "reveal kept after Back to MAP")
+	check(main.chapters_cleared, 1, "reveal kept after Back to MAP")
 	main.free()
 
 
@@ -4432,7 +4435,7 @@ func test_map_pins_log_and_back_never_launch_under_an_open_page() -> void:
 		var action: StringName = [&"route", &"craft", &"threats"][i]
 		tap(0, menu.hit_rect(action).get_center())
 		check(menu.log_tab, i, "log switches to " + str(action))
-		check(menu.scrap_belt_revealed, false, "a page change cannot reveal the ending")
+		check(menu.chapters_cleared, 0, "a page change cannot reveal the ending")
 	tap(0, menu.hit_rect(&"close").get_center())
 	check(menu.log_open, false, "Close returns to map")
 	tap(0, launch)
@@ -4440,7 +4443,7 @@ func test_map_pins_log_and_back_never_launch_under_an_open_page() -> void:
 	main._enter_clear()
 	tap(0, menu.hit_rect(&"map").get_center())
 	tap(0, menu.hit_rect(&"log").get_center())
-	check(menu.log_open and menu.scrap_belt_revealed, true, "clearing adds the recorder to the log")
+	check([menu.log_open, menu.chapters_cleared], [true, 1], "clearing adds the recorder to the log")
 	main.free()
 
 
