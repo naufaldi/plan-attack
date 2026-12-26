@@ -58,24 +58,30 @@ python -m http.server 8080 --bind 127.0.0.1 --directory build\site
 
 The local script never publishes. GitHub Actions handles publishing in `.github/workflows/site.yml`.
 
-- **Pull requests to `main`** run the tests and build the site with a throwaway key. They get neither production credential and publish nothing.
-- **Every push to `main`, including a merge,** runs the same tests, builds with the shared test key, publishes to https://break-orbit.netlify.app/ and checks the live files. A build that is no longer the newest commit on `main` is skipped.
+- **Pull requests to `main`** run the tests, build the site with a throwaway key, then pack it and check it on a local Pages server. They get no production credential and publish nothing.
+- **Every push to `main`, including a merge,** runs the same steps with the shared test key, publishes the packed files it checked to https://break-orbit.pages.dev/ and checks the live files. A build that is no longer the newest commit on `main` is skipped.
 
-Merging triggers a production deployment. Get Naufaldi's approval before merging. The live check runs after publication, so a failed check leaves the new site online. For recovery, restore the previous deploy in Netlify with Naufaldi's approval. To republish a known good build when requested, run `netlify deploy --prod --no-build --dir build/site --site break-orbit`, then `node .github/netlify/check-live.mjs build/site https://break-orbit.netlify.app/`.
+Merging triggers a production deployment. Get Naufaldi's approval before merging. The live check runs after publication, so a failed check leaves the new site online. To recover, roll back to the previous deployment in the Cloudflare dashboard with Naufaldi's approval.
 
-The Netlify tool's version is locked in `.github/netlify`. To change it, edit `package.json` there and run `npm install --package-lock-only --ignore-scripts` in that folder.
-
-**Cloudflare Pages** hosts a second copy at [break-orbit.pages.dev](https://break-orbit.pages.dev/). Merging to `main` updates Netlify only. Pages allows up to 25 MiB per file, so `tools/cloudflare.mjs` packs `build\site` into `build\cloudflare` before publishing (T30 in the TRD). Only the deploy command publishes. The following commands run from the repository root with Wrangler 4.171.0.
+The site is the Cloudflare Pages project `break-orbit`, a Direct Upload project whose production branch is `main`. `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are secrets in the GitHub environment `cloudflare-production`, which only `main` can use. Pages allows up to 25 MiB per file, so `tools/cloudflare.mjs` packs `build\site` into `build\cloudflare` first (T30 in the TRD). To try that on this PC, run these from the repository root with Wrangler 4.171.0:
 
 ```powershell
 powershell -NoProfile -File tools\site.ps1 -SkipExport -CertSha256 99f27a13ad3869ea7bd212e65d4d9d96e66c4a3a0760d0e2b00ba169061700cb
 node tools/cloudflare.mjs
-wrangler pages dev --cwd cloudflare --ip 127.0.0.1         # try it on this PC
-wrangler pages deploy --cwd cloudflare --branch main       # publish, with Naufaldi's approval
-node .github/netlify/check-live.mjs build/site https://break-orbit.pages.dev/
+wrangler pages dev --cwd cloudflare --ip 127.0.0.1         # keep this running
+node tools/check-live.mjs build/site http://127.0.0.1:8788/
 ```
 
-Leave out `-SkipExport` when `game/` has changed since the last export. The existing Direct Upload project is `break-orbit`. Its production branch is `main`. Confirm the target before publishing. To recover, roll back to the previous deployment in the Cloudflare dashboard with Naufaldi's approval. Never commit `.wrangler/`, which holds account details.
+Leave out `-SkipExport` when `game/` has changed since the last export. To publish by hand, only when Naufaldi asks, confirm the target, then run:
+
+```powershell
+wrangler pages deploy --cwd cloudflare --branch main
+node tools/check-live.mjs build/site https://break-orbit.pages.dev/
+```
+
+Never commit `.wrangler/`, which holds account details. The workflow's Wrangler version is locked in `.github/cloudflare`. To change it, edit `package.json` there, run `npm install --package-lock-only --ignore-scripts` in that folder, and update the version above.
+
+https://break-orbit.netlify.app/ is frozen at an older build. Never publish to it.
 
 Run the check after changing `tools/` or `.agents/skills/`. It is not part of the game's tests.
 

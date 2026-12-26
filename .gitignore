@@ -5,8 +5,8 @@
 .godot/
 /build/
 
-# The Netlify command-line tool, installed from .github/netlify
-/.github/netlify/node_modules/
+# Cloudflare's command-line tool, installed from .github/cloudflare
+/.github/cloudflare/node_modules/
 
-# Cloudflare's command-line tool keeps account details and local state here
+# It keeps account details and local state here
 .wrangler/

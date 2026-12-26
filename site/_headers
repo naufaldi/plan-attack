@@ -1,4 +1,5 @@
-# Netlify reads this file from the published folder.
+# Cloudflare Pages reads this file from the published folder. cloudflare/worker.js sets the
+# headers for the APK and index.wasm. Keep the two in step.
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: SAMEORIGIN

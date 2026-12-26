@@ -1,5 +1,5 @@
 // Checks that the public site serves the build in a folder made by tools\site.ps1.
-//   node check-live.mjs <site folder> <site address>
+//   node tools/check-live.mjs <site folder> <site address>
 // Tries for a few minutes, because a new deploy can take a moment to reach every server.
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
@@ -11,7 +11,7 @@ const REQUEST_MS = 60_000;
 
 const [folder, address] = process.argv.slice(2);
 if (!folder || !address) {
-  console.error('Usage: node check-live.mjs <site folder> <site address>');
+  console.error('Usage: node tools/check-live.mjs <site folder> <site address>');
   process.exit(2);
 }
 

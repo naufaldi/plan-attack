@@ -1,0 +1,11 @@
+{
+  "name": "break-orbit-deploy",
+  "private": true,
+  "description": "Locks the Cloudflare command-line tool used by .github/workflows/site.yml",
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "wrangler": "4.171.0"
+  }
+}
