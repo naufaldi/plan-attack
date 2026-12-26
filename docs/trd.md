@@ -1,8 +1,8 @@
 # Break Orbit: technical requirements
 
-How the first playable works. It implements the [product requirements](prd.md) in the order set by the [implementation plan](implementation-plan.md). The playable prototype covers steps 1 through 6, the step 6b variety pass, the step 6c mounted guns, asteroids and Threats roster, the step 6d Arcade pass, the step 6e hangar, the step 6f motion pass and the website and web export in steps 6g and 6h. Release performance on phones remains unmeasured.
+How the first playable works. It implements the [product requirements](prd.md) in the order set by the [implementation plan](implementation-plan.md). The playable prototype covers steps 1 through 6, the step 6b variety pass, the step 6c mounted guns, asteroids and Threats roster, the step 6d Arcade pass, the step 6e hangar, the step 6f motion pass and the website and web export in steps 6g and 6h. Step 6j adds a manual Cloudflare copy of the site. Release performance on phones remains unmeasured.
 
-Both specs are [the agreement](prd.md#the-agreement). T1 to T29 are fixed, and so are values marked †. Values marked *tentative* are for playtests to tune. Changing anything fixed needs Naufaldi's agreement, plus a matching update to the spec and its issues.
+Both specs are [the agreement](prd.md#the-agreement). T1 to T30 are fixed, and so are values marked †. Values marked *tentative* are for playtests to tune. Changing anything fixed needs Naufaldi's agreement, plus a matching update to the spec and its issues.
 
 ## Stack
 
@@ -547,6 +547,14 @@ New shot cues stay below the warning level in amplitude; `warn_heavy` stays audi
 - **Order.** Publishing runs one build at a time. A build that is no longer the newest commit on `main` is skipped, so a slow or repeated run can't bring back an older site.
 - **Live check.** After publishing, `.github/netlify/check-live.mjs` compares the page's checksum, the APK and the game files with the build. It also requires `index.wasm` to arrive compressed as `application/wasm`. If this fails, the run turns red but the new site stays up.
 - **Pinned tools.** Actions are pinned by commit and Netlify's tool by a lock file. Its install scripts are off.
+
+**T30.** Cloudflare Pages can host a copy of the same site that needs nothing from Netlify. Publishing it is manual ([commands](../AGENTS.md#tools)), so it can be older than the Netlify site.
+
+- **Packing.** Pages refuses files over 25 MiB, which `index.wasm` and the APK exceed. `tools/cloudflare.mjs` copies `build/site/` to `build/cloudflare/`, storing `index.wasm` gzipped and the APK in 20 MiB parts. It reads both back and stops unless their SHA-256 matches. It also stops on a file type the site doesn't use, or on more than one APK or web game.
+- **Serving.** `cloudflare/worker.js` answers for those two files at their usual addresses, with the same type, download name and caching as `site/_headers`. It streams the stored bytes and never unpacks them. It accepts GET and HEAD, answers 405 to other methods and 404 to a wrong name. Cloudflare serves everything else as static files.
+- **Headers.** `_headers` doesn't apply to the Worker's answers, so `worker.js` repeats the security headers. Change both together.
+- **Addresses.** Pages redirects `/play/frame.html` to `/play/frame` and keeps the query. `cloudflare/404.html` is needed because Pages otherwise answers every wrong address with the home page.
+- **Limits.** An interrupted APK download starts again, because range requests get the whole file. The free plan allows 100,000 Worker requests a day across the account. Past that, the APK and the game stop loading. The stored parts hold only public bytes and aren't secret.
 
 ## Audio
 

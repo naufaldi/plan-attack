@@ -65,6 +65,18 @@ Merging triggers a production deployment. Get Naufaldi's approval before merging
 
 The Netlify tool's version is locked in `.github/netlify`. To change it, edit `package.json` there and run `npm install --package-lock-only --ignore-scripts` in that folder.
 
+**Cloudflare Pages** hosts a second copy at [break-orbit.pages.dev](https://break-orbit.pages.dev/). Merging to `main` updates Netlify only. Pages allows up to 25 MiB per file, so `tools/cloudflare.mjs` packs `build\site` into `build\cloudflare` before publishing (T30 in the TRD). Only the deploy command publishes. The following commands run from the repository root with Wrangler 4.171.0.
+
+```powershell
+powershell -NoProfile -File tools\site.ps1 -SkipExport -CertSha256 99f27a13ad3869ea7bd212e65d4d9d96e66c4a3a0760d0e2b00ba169061700cb
+node tools/cloudflare.mjs
+wrangler pages dev --cwd cloudflare --ip 127.0.0.1         # try it on this PC
+wrangler pages deploy --cwd cloudflare --branch main       # publish, with Naufaldi's approval
+node .github/netlify/check-live.mjs build/site https://break-orbit.pages.dev/
+```
+
+Leave out `-SkipExport` when `game/` has changed since the last export. The existing Direct Upload project is `break-orbit`. Its production branch is `main`. Confirm the target before publishing. To recover, roll back to the previous deployment in the Cloudflare dashboard with Naufaldi's approval. Never commit `.wrangler/`, which holds account details.
+
 Run the check after changing `tools/` or `.agents/skills/`. It is not part of the game's tests.
 
 ## Skills

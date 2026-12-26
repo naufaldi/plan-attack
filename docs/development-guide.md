@@ -6,6 +6,10 @@ Use the [product requirements](prd.md) and [technical requirements](trd.md) for 
 
 ## Play the prototype
 
+[Play on Cloudflare](https://break-orbit.pages.dev/play/) or [download the Android test APK](https://break-orbit.pages.dev/#install-title). A finger or a held mouse button steers the fighter. Both versions include Stage 1, Launch Rail. Scrap Belt is a preview after the first clear.
+
+The [Netlify site](https://break-orbit.netlify.app/) updates after a successful build on `main`. The Cloudflare copy has a [separate publish step](../AGENTS.md#tools), so the two sites can run different builds. Compare the APK checksums on the download pages to check which Android build each offers.
+
 After the [project setup](../AGENTS.md#tools), run these commands from the repository root. Import once in a fresh checkout.
 
 ```powershell

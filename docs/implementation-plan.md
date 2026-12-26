@@ -1,6 +1,6 @@
 # Break Orbit: implementation plan
 
-Eleven steps from an empty project to a finished Stage 1. Build what the [product requirements](prd.md) ask for, the way the [technical requirements](trd.md) describe. Those two are [the agreement](prd.md#the-agreement). This page only sets order and proof. The [build guide](development-guide.md) has the hands-on advice for each part. The prototype in `game/` covers steps 1 through 6 and the expansions in steps 6b through 6f. Steps 6g to 6i add the website, the browser build and automatic publishing. The step 7 playtest still decides whether to proceed to final sound production beyond the prototype cues.
+Eleven steps from an empty project to a finished Stage 1. Build what the [product requirements](prd.md) ask for, the way the [technical requirements](trd.md) describe. Those two are [the agreement](prd.md#the-agreement). This page only sets order and proof. The [build guide](development-guide.md) has the hands-on advice for each part. The prototype in `game/` covers steps 1 through 6 and the expansions in steps 6b through 6f. Steps 6g to 6j add the website, the browser build, automatic publishing and a Cloudflare copy. The step 7 playtest still decides whether to proceed to final sound production beyond the prototype cues.
 
 Steps 1 to 6 use plain shapes. Step 4 starts with the first thirty seconds, so they can be tried before the later waves and the boss exist. Step 7 decides whether the whole fight is fun. Only then does anyone draw final art.
 
@@ -263,6 +263,17 @@ The two to four tries goal is for step 7. If a value has to move, change one at 
 - A wrong certificate stops the build and leaves the last good site in place.
 - **First merge:** the run's live check passes, and the APK still has the known certificate.
 - **Later:** repeating an older `main` run after a newer one publishes nothing.
+
+### 6j. A copy on Cloudflare
+
+**Result:** the same site, web game and APK are also public on Cloudflare Pages, published by hand. Follows T30. **Needs:** 6g, 6h.
+
+**Build:** `tools/cloudflare.mjs` and `cloudflare/`. The site, the game and the Netlify workflow stay as they are.
+
+**Proof:**
+- Packing the same build twice gives identical files. A stray file or a second APK stops it.
+- On this PC and on the live address, `check-live.mjs` passes. The APK and `index.wasm` answer GET and HEAD with the right headers, 404 for a wrong name and 405 for POST.
+- **First publish:** one browser run on the live address goes from loading to the hangar and into flight, and one press downloads the APK.
 
 ### 7. Decide whether it is fun
 
