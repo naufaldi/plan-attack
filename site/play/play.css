@@ -35,6 +35,15 @@
 #amount { color: var(--ui-foreground); font-variant-numeric: tabular-nums; }
 .slow:empty { display: none; }
 
+/* Leave room for instructions and the slow-connection hint below browser chrome. */
+@media (max-height: 740px) {
+  #loading .pad { --px: 1px; }
+  #loading { padding: 12px 16px; gap: 8px; }
+}
+@media (max-height: 590px) {
+  #loading:has(.slow:not(:empty)) .pad { display: none; }
+}
+
 /* The same mint controls and amber edge lights as the launch pad. */
 #confirmation {
   width: min(380px, 100% - 24px);
