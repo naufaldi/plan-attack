@@ -26,6 +26,7 @@ func _init() -> void:
 		"HELIOSTAT CANNOT STOP CHARGING. AFTER EVERY FLARE IT OPENS ITS CORE TO COOL.",
 		"NELL READS THE LAST ENTRY. THE ESCORTS FLEW ON TOGETHER. IRI FOLLOWS THEIR SIGNAL.",
 	]
+	route_icons = [&"foe_sun_lamp", &"shade", &"foe_cinder", &"foe_heliostat", &"foe_skiff"]
 	roster = {
 		&"foe_sun_lamp": {
 			"name": "SUN LAMP", "source": "FLARE", "role": "EMITTER", "solid": true,
@@ -69,7 +70,9 @@ func portrait(canvas: Control, action: StringName, box: Rect2, detailed: bool) -
 		Pixel.frame_clipped(canvas, SHIPS, Vector2i(64, 64), 0, 3, Vector2(32, 32), at, box)
 		return
 	var key := &"lamp"
-	if action == &"foe_cinder":
+	if action == &"shade":
+		key = &"shade"
+	elif action == &"foe_cinder":
 		key = &"cinder"
 	elif action == &"foe_heliostat":
 		key = &"heliostat"

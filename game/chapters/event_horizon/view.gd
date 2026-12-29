@@ -29,6 +29,7 @@ func _init() -> void:
 		"THE ANCHOR REVERSES THE PULL. BREAK THE TWO BRIGHT STABILIZERS, THEN THE CORE.",
 		"NELL COUNTS THE ESCORTS INTO PORT. AT THE LAST TWO BLINKS SHE SWITCHES OFF THE BEACON.",
 	]
+	route_icons = [&"foe_auger", &"foe_well", &"foe_stabilizer", &"foe_anchor", &"escort"]
 	roster = {
 		&"foe_auger": {
 			"name": "AUGER", "role": "INTERCEPTOR", "source": "RAM", "hp": &"auger_health",

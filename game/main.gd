@@ -279,8 +279,16 @@ func _enter_lost() -> void:
 func _enter_clear() -> void:
 	if screen == Screen.CLEAR:
 		return
-	clear_result = progress.record_clear(run_chapter, run_difficulty.level, encounter,
-		_eligible and screen == Screen.VICTORY and state_ticks >= VICTORY_TICKS)
+	var eligible := _eligible and screen == Screen.VICTORY and state_ticks >= VICTORY_TICKS
+	if eligible:
+		# Another tab may have finished during this flight. Compare against it
+		# before announcing awards, even when this run won't need a write.
+		var latest := progress_store.load_progress()
+		progress.merge(latest.progress)
+		session_only = session_only or not latest.ok
+	var previous := progress.chapters_cleared
+	clear_result = progress.record_clear(run_chapter, run_difficulty.level, encounter, eligible)
+	clear_result.first_clear = progress.chapters_cleared > previous
 	if clear_result.accepted and (clear_result.new_best or clear_result.new_medals != 0):
 		var saved := progress_store.save_progress(progress)
 		session_only = not saved.ok
@@ -288,6 +296,9 @@ func _enter_clear() -> void:
 	if OS.is_debug_build() and not clear_result.accepted:
 		# Keep the shortcut usable without ever mutating the player's records.
 		chapters_cleared = maxi(chapters_cleared, run_chapter + 1)
+	var destination := ChapterCatalog.presentation(run_chapter + 1)
+	if destination != null:
+		destination.warm()
 	screen = Screen.CLEAR
 	state_ticks = 0
 	paused = false

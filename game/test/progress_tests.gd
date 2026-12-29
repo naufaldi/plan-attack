@@ -25,6 +25,30 @@ func _won(ticks: int = 9000, rank: int = 1) -> Encounter:
 	return run
 
 
+func test_dispatch_compares_against_a_clear_in_another_tab() -> void:
+	var store := ProgressStore.memory()
+	var main: Node = await t.start_main(store)
+	main._choose()
+	main._launch()
+	t.tick_main(main, Main.LAUNCH_TICKS)
+	# The other tab clears the same chapter while this run is still flying.
+	var earlier := Progress.new()
+	earlier.record_clear(0, Main.NORMAL, _won(8400), true)
+	store.save_progress(earlier)
+	main.encounter.ticks = 9100
+	main.encounter.outcome = Encounter.Outcome.WON
+	main._enter_victory()
+	t.tick_main(main, Main.VICTORY_TICKS)
+	t.check([main.clear_result.new_best, main.clear_result.new_medals], [false, 0],
+		"the later, slower dispatch announces no duplicate awards")
+	t.check(main.clear_result.first_clear, false, "a replay cannot announce another unlock")
+	t.check(main.progress.record_for(0, Main.NORMAL).best_ticks, 8400, "the map shows the other tab's best")
+	t.check(main.is_open(1), true, "the next chapter is still playable")
+	main.sfx.stop_all()
+	await t.process_frame
+	main.free()
+
+
 func test_progress_records() -> void:
 	var p := Progress.new()
 	var run := _won()

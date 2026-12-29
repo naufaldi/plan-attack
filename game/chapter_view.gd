@@ -5,6 +5,8 @@ extends RefCounted
 
 var story: Dictionary = {}
 var routes: Array[String] = []
+## Four sector thumbnails and a dispatch icon, independent of the roster order.
+var route_icons: Array[StringName] = []
 var roster: Dictionary = {}
 ## Damage source -> [display name, actionable tip].
 var tips: Dictionary = {}

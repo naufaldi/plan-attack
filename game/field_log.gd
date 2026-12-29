@@ -415,10 +415,7 @@ static func _draw_vista(canvas: Control, chapter: int, row: int, at: Vector2) ->
 	var window := Rect2(at - Vector2(32, 32), Vector2(64, 64))
 	var view := ChapterCatalog.presentation(chapter)
 	if view != null:
-		# A route thumbnail uses the chapter's own portrait art, ending on its boss.
-		var keys := view.roster.keys()
-		var action: StringName = keys[roundi(row * (keys.size() - 1) / 4.0)]
-		view.portrait(canvas, action, Rect2(at - Vector2(32, 32), Vector2(64, 64)), true)
+		view.portrait(canvas, view.route_icons[row], window, true)
 		return
 	var name := "scrap" if chapter == 1 else "crown"
 	Art.fill_cut(canvas, window.grow(1), 5, LINE)

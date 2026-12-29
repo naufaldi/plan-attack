@@ -591,6 +591,12 @@ func test_catalog_preserves_save_ids() -> void:
 		t.check([stage.chapter, stage.boss], [chapter, bosses[chapter]], "stable chapter and boss IDs")
 		t.check(ChapterCatalog.presentation(chapter) != null, chapter >= 3, "extension art is registered")
 		t.check(Main.LogBook.story(chapter).title, stage.title, "map names the registered stage")
+		if chapter + 1 < ChapterCatalog.count():
+			t.check(Main.LogBook.story(chapter).card, ChapterCatalog.stage(chapter + 1).title, "dispatch names the next route")
+		var view := ChapterCatalog.presentation(chapter)
+		if view != null:
+			t.check(view.route_icons.size(), view.routes.size(), "each log entry has a thumbnail")
+			t.check(view.roster[view.route_icons[3]].name, stage.boss_title, "the last sector shows its boss")
 
 
 ## Flies the current run in the real Main scene with drags a thumb could make.
@@ -675,6 +681,7 @@ func test_one_session_goes_through_all_six_chapters() -> void:
 		var saved: Progress = store.load_progress().progress
 		t.check(saved.record_for(chapter, Main.NORMAL).best_ticks, main.encounter.ticks, "dispatch saves simulation ticks")
 		t.check(main.clear_result.new_best, true, "first time sets a best")
+		t.check(main.clear_result.first_clear, true, "first dispatch opens the route")
 		t.check(main.clear_result.new_medals & Progress.STOCK_GUNS, Progress.STOCK_GUNS, "rank one medal")
 		t.check(bool(main.clear_result.new_medals & Progress.UNTOUCHED), main.encounter.hull == main.encounter.max_hull, "medal reflects actual hull damage")
 		t.check([main.screen, main.chapters_cleared], [Main.Screen.CLEAR, chapter + 1], label + " is clear")

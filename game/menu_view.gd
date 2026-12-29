@@ -645,7 +645,11 @@ func _draw_records(frame: Rect2, y: float, loadout: String) -> void:
 	line += loadout
 	_text_in(line, row, Art.fit_size(FONT, line, 12, row.size.x), AMBER if session_only else IVORY)
 	row.position.y += 19
-	_draw_caption("BEST " + _time(record.best_ticks) + "   /   OPTIONAL MEDALS", row)
+	var earned_count := 0
+	for medal in MEDALS:
+		if int(record.medals) & int(medal[0]):
+			earned_count += 1
+	_draw_caption("BEST %s   /   %d OF 3 MEDALS" % [_time(record.best_ticks), earned_count], row)
 	var w := floorf(row.size.x / 3)
 	for i in MEDALS.size():
 		var medal: Array = MEDALS[i]
@@ -850,11 +854,11 @@ func _draw_clear() -> void:
 	Art.fill_cut(self, card, 6.0, Color("0b2036"))
 	Art.stroke_cut(self, card, 6.0, MINT if last else Color("6f8db0"), 2.0)
 	var mark := Vector2(card.position.x + 38.0, card.get_center().y - 8.0)
-	if last or run_chapter == 2:
+	var destination := ChapterCatalog.presentation(run_chapter + 1)
+	if last:
 		_draw_convoy_mark(mark)
-	elif ChapterCatalog.presentation(run_chapter) != null:
-		var view := ChapterCatalog.presentation(run_chapter)
-		view.portrait(self, view.roster.keys().back(), Rect2(mark - Vector2(30, 30), Vector2(60, 60)), false)
+	elif destination != null:
+		destination.portrait(self, destination.route_icons[3], Rect2(mark - Vector2(30, 30), Vector2(60, 60)), false)
 	elif run_chapter == 1:
 		ChapterArt.draw(self, &"transmitter_1", mark)
 	else:
@@ -865,7 +869,8 @@ func _draw_clear() -> void:
 	var pill := Rect2(copy_x - 2.0, card.position.y + 43.0, copy_w, 28.0)
 	Art.fill_cut(self, pill, 4.0, Color("0f3a33"))
 	Art.stroke_cut(self, pill, 4.0, MINT, 1.0)
-	_text_in(story.pill, pill, Art.fit_size(FONT, story.pill, 12, pill.size.x - 14.0), MINT)
+	var pill_text: String = story.pill if last or _clear_result.get("first_clear", false) else "ROUTE OPEN"
+	_text_in(pill_text, pill, Art.fit_size(FONT, pill_text, 12, pill.size.x - 14.0), MINT)
 	var hook_y := 76 if story.has("follow_up") else 83
 	var hook_box := Rect2(card.position.x, card.position.y + hook_y, card.size.x, 17)
 	_text_in(story.hook, hook_box, Art.fit_size(FONT, story.hook, 11, card.size.x - 12.0), AMBER)
@@ -882,12 +887,20 @@ func _draw_clear() -> void:
 		for medal in MEDALS:
 			if int(_clear_result.new_medals) & int(medal[0]):
 				awards.append(medal[1])
-		var row := Rect2(x, panel.position.y + (222 if not awards.is_empty() else 229), w, 17)
+		var row := Rect2(x, panel.position.y + 222, w, 17)
 		_text_in(summary, row, Art.fit_size(FONT, summary, 13, w - 22), IVORY)
+		row.position.y += 16
 		if not awards.is_empty():
-			row.position.y += 16
 			var earned := "NEW  /  " + " + ".join(awards)
 			_text_in(earned, row, Art.fit_size(FONT, earned, 11, w - 20), MINT)
+		else:
+			var record := _progress.record_for(run_chapter, difficulty_index)
+			var goal := "ALL 3 MEDALS  /  " + Main.DIFFICULTIES[difficulty_index].title
+			for medal in MEDALS:
+				if (int(record.medals) & int(medal[0])) == 0:
+					goal = "TRY %s  /  %s" % [medal[1], medal[2]]
+					break
+			_text_in(goal, row, Art.fit_size(FONT, goal, 11, w - 20), MINT)
 	_hold()
 	if not last:
 		_draw_button(&"next", "NEXT CHAPTER", true, 18)

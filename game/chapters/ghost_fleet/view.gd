@@ -26,6 +26,7 @@ func _init() -> void:
 		"TWO COPIES HAVE HOLLOW BRIDGES. LOOK FOR THREE PRONGS. FIRE WHEN THE DIAMOND SHOWS.",
 		"THE JAMMER FALLS SILENT. TWO BLINKS COME BACK FROM THE ANCHOR'S GRAVITY WELL.",
 	]
+	route_icons = [&"foe_needle", &"foe_corsair", &"foe_scout", &"foe_admiral", &"foe_skiff"]
 	roster = {
 		&"foe_needle": {
 			"name": "NEEDLE", "role": "RAIDER", "source": "RAM", "hp": &"needle_health",
