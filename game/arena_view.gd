@@ -383,9 +383,11 @@ func consume(events: Array[Dictionary], encounter_now: Encounter) -> void:
 ## An enemy that is gone without being destroyed left, or was called off. Its
 ## picture powers down and clears the view; the rules no longer know it.
 func _note_departures(e: Encounter, events: Array[Dictionary]) -> void:
+	var view := ChapterCatalog.presentation(e.stage.chapter)
 	var now: Dictionary[int, Encounter.Enemy] = {}
 	for enemy in e.enemies:
-		now[enemy.id] = enemy
+		if view == null or not view.owns(enemy):
+			now[enemy.id] = enemy
 	if not _known.is_empty():
 		var broken: Array[int] = []
 		for event in events:
@@ -678,6 +680,10 @@ func _draw_gameplay() -> void:
 				Campaign.recorder(self, encounter, _ship_at(), int(main.state_ticks))
 			2:
 				Campaign.escort(self, int(main.state_ticks))
+			_:
+				var view := ChapterCatalog.presentation(encounter.stage.chapter)
+				if view != null:
+					view.victory(self, encounter, _ship_at(), int(main.state_ticks))
 	_draw_enemies()
 	_draw_effects_layer(&"explosion")
 	_draw_effects_layer(&"shatter")
@@ -848,7 +854,7 @@ func _draw_fighter() -> void:
 	if encounter.outcome == Encounter.Outcome.WON:
 		ticks += int(main.state_ticks)
 	_draw_ship(ship, fighter, encounter.rank, immune, true, 2 + _flight.frame, ticks, _flight.surge)
-	if encounter.outcome == Encounter.Outcome.WON and encounter.stage.chapter != 1 and _signal_on(int(main.state_ticks) - 213):
+	if encounter.outcome == Encounter.Outcome.WON and encounter.stage.chapter in [0, 2] and _signal_on(int(main.state_ticks) - 213):
 		for direction in [-1, 1]:
 			var lamp := ship.round() + Vector2(26 * direction, -5)
 			draw_rect(Rect2(lamp - Vector2(7, 7), Vector2(14, 14)), Color(0.27, 1.0, 0.85, 0.23))
@@ -1280,7 +1286,11 @@ func _draw_chips() -> void:
 
 
 func _draw_enemies() -> void:
+	var view := ChapterCatalog.presentation(encounter.stage.chapter)
 	for enemy in encounter.enemies:
+		if view != null and view.owns(enemy):
+			view.enemy(self, enemy, encounter, _impact_tint(enemy.id))
+			continue
 		if Campaign.owns(enemy):
 			Campaign.enemy(self, enemy, encounter, _impact_tint(enemy.id))
 			continue
@@ -1307,10 +1317,15 @@ func _draw_enemies() -> void:
 		elif enemy.kind == &"turret" and (enemy.charging or enemy.burst_left > 0):
 			_draw_gun_warning(enemy, enemy.charge_start_tick, enemy.charge_total)
 	Campaign.overlay(self, encounter)
+	if view != null:
+		view.overlay(self, encounter)
 
 
 func _draw_enemy_shadows() -> void:
+	var view := ChapterCatalog.presentation(encounter.stage.chapter)
 	for enemy in encounter.enemies:
+		if view != null and view.owns(enemy):
+			continue
 		if enemy.kind == &"turret":
 			continue
 		if Campaign.owns(enemy):

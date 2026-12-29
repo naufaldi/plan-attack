@@ -108,7 +108,7 @@ func _initialize() -> void:
 
 ## Test-only manifest. Never load test code from the production catalog.
 static func registered_suites() -> Array[String]:
-	return ["campaign_tests", "foundation_tests"]
+	return ["campaign_tests", "foundation_tests", "progress_tests"]
 
 
 ## Factories create a fresh untuned stage and a pilot with drag(encounter) per run.
@@ -203,6 +203,7 @@ func test_each_step_is_one_tick() -> void:
 
 func test_every_phone_gets_the_same_arena() -> void:
 	var main: Node = load("res://main.tscn").instantiate()
+	main.progress_store = ProgressStore.memory()
 	root.add_child(main)
 	await process_frame
 	# Phone screen in pixels, then where the 360x640 arena must land on it.
@@ -2137,9 +2138,10 @@ func test_debug_boss_and_rank_shortcuts() -> void:
 
 # ---- touch, pause and HUD (step 2 behaviour kept) --------------------------
 
-func start_main() -> Node:
+func start_main(store: ProgressStore = null) -> Node:
 	root.size = Vector2i(720, 1280)
 	var main: Node = load("res://main.tscn").instantiate()
+	main.progress_store = store if store != null else ProgressStore.memory()
 	root.add_child(main)
 	main.set_physics_process(false)
 	await process_frame
@@ -2247,6 +2249,7 @@ func tap(finger: int, at: Vector2) -> void:
 func test_main_steps_once_per_physics_tick() -> void:
 	check(Engine.physics_ticks_per_second, 60, "ticks a second")
 	var main: Node = load("res://main.tscn").instantiate()
+	main.progress_store = ProgressStore.memory()
 	root.add_child(main)
 	await physics_frame
 	main._select_fighter(0)
@@ -4586,12 +4589,12 @@ func test_sfx_has_mode_and_route_cues() -> void:
 
 
 func test_sfx_music_follows_chapter_and_pause() -> void:
-	for chapter in 3:
+	for chapter in ChapterCatalog.count():
 		var main := await start_main()
 		var music: AudioStreamPlayer = main.sfx._music
 		check(music.playing, false, "no hangar music")
 		main._choose()
-		main.chapters_cleared = 2
+		main.chapters_cleared = chapter
 		main._select_chapter(chapter)
 		check(music.playing, false, "no map music")
 		main._launch()

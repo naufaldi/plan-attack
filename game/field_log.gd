@@ -292,8 +292,73 @@ const CROWN_ROSTER: Array[StringName] = [
 static var _rosters: Array[Dictionary] = []
 
 
+const LOSS_TIPS := {
+	&"scout": ["SCOUT", "SLIDE BESIDE ITS FLIGHT PATH."],
+	&"weaver": ["WEAVER", "WAIT FOR THE TURN, THEN SLIP PAST."],
+	&"bulwark": ["BULWARK", "GIVE ITS WIDE HULL SOME ROOM."],
+	&"skiff": ["SKIFF", "FIRE FROM BELOW. LEAVE ROOM TO TURN."],
+	&"escort": ["ESCORT", "MOVE ASIDE BEFORE IT DIVES."],
+	&"sentry": ["SENTRY", "SLIDE SIDEWAYS WHEN IT FLASHES."],
+	&"twin_sentry": ["TWIN SENTRY", "MOVE CLEAR OF BOTH MUZZLES."],
+	&"battery": ["LANE BATTERY", "LEAVE THE LIT LANE BEFORE IT FIRES."],
+	&"carriage_battery": ["CARRIAGE BATTERY", "STAY CLEAR OF ITS SLIDING BASE."],
+	&"turret": ["RAIL TURRET", "SLIDE PAST THE LAST SHOT."],
+	&"siege_tower": ["SIEGE TOWER", "KEEP SOME SPACE BELOW THE TOWER."],
+	&"heavy_shell": ["HEAVY SHELL", "MOVE SIDEWAYS AS THE BARREL FLASHES."],
+	&"clamp": ["CLAMP BEAM", "LEAVE THE STRIPED LANE BEFORE IT FIRES."],
+	&"wall": ["DEADBOLT WALL", "LINE UP WITH THE GAP BETWEEN SHOTS."],
+	&"large": ["LARGE ASTEROID", "LEAVE ROOM FOR THE SPLIT."],
+	&"small": ["ROCK FRAGMENT", "SLIDE AWAY FROM THE DRIFTING ROCK."],
+	&"slab": ["WRECK SLAB", "TAKE THE OPEN SIDE OF THE SLAB."],
+	&"block": ["WRECK BLOCK", "SHOOT THE BLOCK BACK UP."],
+	&"girder": ["GIRDER", "MOVE CLEAR OF THE LONG EDGE."],
+	&"hull": ["HULL WRECK", "FLY AROUND THE WRECK."],
+	&"winch": ["WINCH", "KEEP CLEAR OF THE HANGING LOAD."],
+	&"magpie": ["MAGPIE", "SLIP BESIDE IT AS IT DIVES."],
+	&"sweep": ["SHEAR BEAM", "TAKE COVER BEHIND THE SLAB."],
+	&"hopper": ["HOPPER", "STEER THROUGH A GAP IN THE SHOTS."],
+	&"gate": ["ARC GATE", "WAIT FOR THE ARC TO GO DARK."],
+	&"warden": ["WARDEN", "MOVE ASIDE AND FIRE AT THE WARDEN."],
+	&"echo": ["ECHO", "MOVE AGAIN WHEN THE ECHO FLASHES."],
+	&"song": ["TRANSMITTER", "SLIDE AS THE TRANSMITTER FIRES."],
+	&"ring": ["CHOIR RING", "AIM FOR THE GAP IN THE RING."],
+}
+
+
+static func loss_tip(chapter: int, source: StringName) -> Array:
+	var view := ChapterCatalog.presentation(chapter)
+	if view != null and view.tips.has(source):
+		return view.tips[source]
+	return LOSS_TIPS.get(source, ["IMPACT", "TRY A SHORT SIDEWAYS SWIPE."])
+
+
+static func story(chapter: int) -> Dictionary:
+	var view := ChapterCatalog.presentation(chapter)
+	if view != null:
+		return view.story
+	if chapter == 2 and ChapterCatalog.count() > 3:
+		var rescue: Dictionary = STORY[2].duplicate()
+		rescue.merge({"card": story(3).title, "pill": "NOW OPEN",
+			"clear": ["NELL'S ORDER REACHED THE GUARDS.", "ALL FIVE SHIPS ESCAPED THE RELAY."],
+			"hook": "A SOLAR FLARE CUTS THE ROUTE."}, true)
+		return rescue
+	return STORY[chapter]
+
+
+static func routes(chapter: int) -> Array:
+	var view := ChapterCatalog.presentation(chapter)
+	if view != null:
+		return view.routes
+	if chapter == 2 and ChapterCatalog.count() > 3:
+		return CROWN_ROUTE.slice(0, 4) + ["ALL FIVE SHIPS MADE IT THROUGH THE RELAY. NOW A FLARE BLOCKS THEIR WAY HOME."]
+	return ROUTES[chapter]
+
+
 ## Only the threats a chapter really sends, in the order they matter.
 static func roster(chapter: int) -> Dictionary:
+	var view := ChapterCatalog.presentation(chapter)
+	if view != null:
+		return view.roster
 	if _rosters.is_empty():
 		_rosters = [THREATS, _collect(SCRAP_ROSTER, SCRAP_NEW, SCRAP_NOTES), _collect(CROWN_ROSTER, CROWN_NEW, CROWN_NOTES)]
 	return _rosters[chapter]
@@ -334,9 +399,9 @@ static func draw_page(canvas: Control, bounds: Rect2, stage: LaunchRail,
 					Art.frame(canvas, PORTRAITS, Vector2i(64, 64), i if i < 4 else 5, 0, Vector2(32, 32), image_center)
 				else:
 					_draw_vista(canvas, stage.chapter, i, image_center)
-				label = stage.sector_names[i] if i < 4 else STORY[stage.chapter].card
-				body = ROUTES[stage.chapter][i]
-				stamp = stage.sector_labels[i] if i < 4 else ("OPEN" if stage.chapter < 2 else "HOME")
+				label = stage.sector_names[i] if i < 4 else story(stage.chapter).card
+				body = routes(stage.chapter)[i]
+				stamp = stage.sector_labels[i] if i < 4 else ("OPEN" if stage.chapter + 1 < ChapterCatalog.count() else "HOME")
 			1:
 				label = CREW[i][0]
 				body = CREW[i][1]
@@ -356,6 +421,13 @@ static func draw_page(canvas: Control, bounds: Rect2, stage: LaunchRail,
 ## A window onto one sector: its own sky with what waits there.
 static func _draw_vista(canvas: Control, chapter: int, row: int, at: Vector2) -> void:
 	var window := Rect2(at - Vector2(32, 32), Vector2(64, 64))
+	var view := ChapterCatalog.presentation(chapter)
+	if view != null:
+		# A route thumbnail uses the chapter's own portrait art, ending on its boss.
+		var keys := view.roster.keys()
+		var action: StringName = keys[roundi(row * (keys.size() - 1) / 4.0)]
+		view.portrait(canvas, action, Rect2(at - Vector2(32, 32), Vector2(64, 64)), true)
+		return
 	var name := "scrap" if chapter == 1 else "crown"
 	Art.fill_cut(canvas, window.grow(1), 5, LINE)
 	var focus: Vector2 = [[Vector2(66, -46), Vector2(0, 0), Vector2(0, -10), Vector2(-20, 10), Vector2(0, 40)],
@@ -426,6 +498,9 @@ static func threat_rects(bounds: Rect2, min_touch: float, chapter := 0) -> Dicti
 
 
 static func threat_stats(stage: LaunchRail, action: StringName) -> Vector2i:
+	var view := ChapterCatalog.presentation(stage.chapter)
+	if view != null:
+		return view.threat_stats(stage, action)
 	var damage := stage.heavy_shell_damage if action == &"foe_siege" else LaunchRail.STANDARD_DAMAGE
 	var entry: Dictionary = roster(stage.chapter)[action]
 	# A wreck and a gate have no health to quote. Zero means nothing breaks it.
@@ -434,12 +509,19 @@ static func threat_stats(stage: LaunchRail, action: StringName) -> Vector2i:
 
 ## A turret that turns its sweep around needs a different answer.
 static func threat_counter(stage: LaunchRail, action: StringName) -> String:
+	var view := ChapterCatalog.presentation(stage.chapter)
+	if view != null:
+		return view.threat_counter(stage, action)
 	if action == &"foe_turret" and stage.rail_turret_alternates:
 		return "SEE WHICH SIDE FIRES FIRST. THE NEXT SWEEP TURNS BACK."
 	return roster(stage.chapter)[action].counter
 
 
 static func _portrait(canvas: Control, chapter: int, action: StringName, box: Rect2, detailed: bool) -> void:
+	var view := ChapterCatalog.presentation(chapter)
+	if view != null:
+		view.portrait(canvas, action, box, detailed)
+		return
 	var pos := box.get_center().round()
 	var data: Dictionary = roster(chapter)[action]
 	if data.has("sprite"):

@@ -60,6 +60,11 @@ var selected_fighter: int = 0
 var chapter := 0
 var run_chapter := 0
 var chapters_cleared := 0
+var session_only := false
+var damage_source: StringName = &""
+var _progress: Progress
+var _clear_result: Dictionary
+var _run_ticks := 0
 var lost_ready: bool = false
 var opening_mode: bool = false
 var state_ticks: int = 0
@@ -114,7 +119,7 @@ func update(state: Dictionary) -> void:
 	# on a page, selection or viewport change, never for every physics tick.
 	var key: Array = [
 		state.screen, state.fighter_index, state.chapter, state.run_chapter, state.chapters_cleared,
-		state.state_ticks >= lost_hold_ticks, state.opening_mode, state.visible_size,
+		state.session_only, state.damage_source, state.state_ticks >= lost_hold_ticks, state.opening_mode, state.visible_size,
 		state.area, state.min_touch, state.gun_mode, state.difficulty_index, state.log_open, state.log_tab, state.log_sector, state.log_threat,
 	]
 	if _layout_key == key:
@@ -135,6 +140,11 @@ func update(state: Dictionary) -> void:
 	chapter = int(state.chapter)
 	run_chapter = int(state.run_chapter)
 	chapters_cleared = int(state.chapters_cleared)
+	session_only = state.session_only
+	damage_source = state.damage_source
+	_progress = state.progress
+	_clear_result = state.clear_result
+	_run_ticks = state.run_ticks
 	state_ticks = int(state.state_ticks)
 	lost_ready = state_ticks >= lost_hold_ticks
 	opening_mode = bool(state.opening_mode)
@@ -396,11 +406,11 @@ func _layout_log(frame: Rect2) -> void:
 
 func _layout_lost() -> void:
 	var panel_w: float = minf(296.0, area.size.x - 32.0)
-	var panel_h: float = 222.0 if opening_mode else 256.0
+	var panel_h: float = 222.0 if opening_mode else 326.0
 	var cy: float = area.position.y + area.size.y * 0.46
 	var panel := Rect2(area.position.x + (area.size.x - panel_w) / 2.0, cy - panel_h / 2.0, panel_w, panel_h)
 	_hit[&"_panel"] = panel
-	var retry_y: float = panel.position.y + (104.0 if opening_mode else 96.0)
+	var retry_y: float = panel.position.y + (104.0 if opening_mode else 170.0)
 	_register(&"retry", Rect2(panel.position.x + (panel_w - 220.0) / 2.0, retry_y, 220.0, 56.0))
 	if not opening_mode:
 		_register(&"map", Rect2(panel.position.x + (panel_w - 120.0) / 2.0, retry_y + 74.0, 120.0, 46.0))
@@ -417,7 +427,7 @@ func _layout_clear() -> void:
 	_hit[&"_panel"] = panel
 	var x := panel.position.x + (panel_w - 220.0) / 2.0
 	var y := panel.position.y + 258.0
-	if run_chapter + 1 < Main.CHAPTERS:
+	if run_chapter + 1 < ChapterCatalog.count():
 		# A second tap on Next must also miss the pins on both sides of the new map.
 		_register(&"replay", Rect2(x - 12.0, y + 14.0, 116.0, 48.0))
 		_register(&"map", Rect2(x + 116.0, y + 14.0, 116.0, 48.0))
@@ -511,7 +521,10 @@ func _draw_fighter() -> void:
 	draw_rect(Rect2(bay.end - Vector2(26, 7), Vector2(14, 3)), AMBER)
 
 	_ride()
-	_text_in("CHOOSE YOUR FIGHTER", Rect2(frame.position.x, frame.position.y + 7.0, frame.size.x, 24.0), 18, IVORY)
+	if session_only:
+		_text_in("SAVE UNAVAILABLE  /  SESSION ONLY", Rect2(frame.position.x, frame.position.y + 7, frame.size.x, 24), 13, AMBER)
+	else:
+		_text_in("CHOOSE YOUR FIGHTER", Rect2(frame.position.x, frame.position.y + 7, frame.size.x, 24), 18, IVORY)
 	var center := _name_row.get_center()
 	var slide := roundf(_name_side * 14.0 * (1.0 - Motion.ease_out(Motion.unit(_name_tick, NAME_TICKS))))
 	_text_in(fighter.title, Rect2(_name_row.position.x + slide, center.y - 23.0, _name_row.size.x, 24.0),
@@ -611,13 +624,46 @@ func _draw_bar(index: int, label: String, value: String) -> void:
 
 # ---- MAP -------------------------------------------------------------------
 
+const MEDALS := [
+	[Progress.UNTOUCHED, "UNTOUCHED", "NO HULL HITS"],
+	[Progress.FULLY_CHARGED, "FULLY CHARGED", "BOTH CELLS"],
+	[Progress.STOCK_GUNS, "STOCK GUNS", "END AT RANK 1"],
+]
+
+
+static func _time(ticks: int) -> String:
+	if ticks == 0:
+		return "--:--.--"
+	return "%d:%02d.%02d" % [ticks / 3600, ticks / 60 % 60, ticks % 60 * 100 / 60]
+
+
+func _draw_records(frame: Rect2, y: float, loadout: String) -> void:
+	var record := _progress.record_for(chapter, difficulty_index)
+	var row := Rect2(frame.position.x + 12, y, frame.size.x - 24, 18)
+	draw_rect(Rect2(row.position - Vector2(2, 2), Vector2(row.size.x + 4, 80)), Color("041224"))
+	var line := "SESSION ONLY  /  " if session_only else ""
+	line += loadout
+	_text_in(line, row, Art.fit_size(FONT, line, 12, row.size.x), AMBER if session_only else IVORY)
+	row.position.y += 19
+	_draw_caption("BEST " + _time(record.best_ticks) + "   /   OPTIONAL MEDALS", row)
+	var w := floorf(row.size.x / 3)
+	for i in MEDALS.size():
+		var medal: Array = MEDALS[i]
+		var earned := (int(record.medals) & int(medal[0])) != 0
+		var box := Rect2(row.position.x + w * i, y + 42, w, 17)
+		var name: String = ("+ " if earned else "") + medal[1]
+		_text_in(name, box, Art.fit_size(FONT, name, 11, w - 4), MINT if earned else AMBER)
+		box.position.y += 17
+		_text_in(medal[2], box, Art.fit_size(FONT, medal[2], 11, w - 4), MUTED)
+
+
 func _draw_map() -> void:
 	if log_open:
 		_draw_log()
 		return
 	var frame := _menu_bounds()
 	_ride()
-	var story: Dictionary = LogBook.STORY[chapter]
+	var story: Dictionary = LogBook.story(chapter)
 	var open := is_open()
 	var prev := visual_rect(&"chapter_prev")
 	var title := Rect2(prev.end.x + 3.0, frame.position.y + 12.0,
@@ -625,10 +671,10 @@ func _draw_map() -> void:
 	var slide := roundf(_name_side * 10.0 * (1.0 - Motion.ease_out(Motion.unit(_name_tick, NAME_TICKS))))
 	_text_in(_stage.title, Rect2(title.position + Vector2(slide, 0), title.size),
 		Art.fit_size(FONT, _stage.title, 17, title.size.x), IVORY)
-	_text_in("STAGE %d OF %d" % [chapter + 1, Main.CHAPTERS], Rect2(title.position + Vector2(0, 22), Vector2(title.size.x, 14)), 10, AMBER)
+	_text_in("STAGE %d OF %d" % [chapter + 1, ChapterCatalog.count()], Rect2(title.position + Vector2(0, 22), Vector2(title.size.x, 14)), 10, AMBER)
 	_draw_panel(_brief, 6.0, STEEL)
 	var order: String = story.order if open else "NO SIGNAL YET."
-	var line: String = story.need if open else "CLEAR %s TO OPEN." % LogBook.STORY[chapter - 1].title
+	var line: String = story.need if open else "CLEAR %s TO OPEN." % LogBook.story(chapter - 1).title
 	var size := Art.fit_size(FONT, line, 14, _brief.size.x - 26.0)
 	size = Art.fit_size(FONT, order, size, _brief.size.x - 26.0)
 	var y := _brief.get_center().y
@@ -644,21 +690,23 @@ func _draw_map() -> void:
 
 	var row_y := visual_rect(&"launch").end.y + 20.0
 	var x := frame.position.x + 18.0
-	Art.frame(self, PILOT_LOG, Vector2i(64, 64), 4, 0, Vector2.ZERO, Vector2(x, row_y))
 	var ship := Main.FIGHTERS[selected_fighter]
 	var loadout := "%s  /  %s  /  %s" % [ship.title, ship.mode_title(gun_mode),
 		Main.DIFFICULTIES[difficulty_index].title]
-	var width := frame.size.x - 104
-	_text_in("IRI VALE  /  PILOT", Rect2(x + 74, row_y + 2, width, 17), 12, MINT, false)
-	_text_in(loadout, Rect2(x + 74, row_y + 22, width, 19), Art.fit_size(FONT, loadout, 15, width), IVORY, false)
-	# A locked preview must not give away the next dispatch.
-	var pilot_line: String = LogBook.STORY[mini(chapter, chapters_cleared)].pilot
-	_text_in(pilot_line, Rect2(x + 74, row_y + 44, width, 16), 11, MUTED, false)
+	if open:
+		_draw_records(frame, row_y - 10, loadout)
+	else:
+		Art.frame(self, PILOT_LOG, Vector2i(64, 64), 4, 0, Vector2.ZERO, Vector2(x, row_y))
+		var width := frame.size.x - 104
+		_text_in("IRI VALE  /  PILOT", Rect2(x + 74, row_y + 2, width, 17), 12, MINT, false)
+		_text_in(loadout, Rect2(x + 74, row_y + 22, width, 19), Art.fit_size(FONT, loadout, 15, width), IVORY, false)
+		var pilot_line: String = LogBook.story(mini(chapter, chapters_cleared)).pilot
+		_text_in(pilot_line, Rect2(x + 74, row_y + 44, width, 16), Art.fit_size(FONT, pilot_line, 11, width), MUTED, false)
 	_hold()
 
 	_draw_button(&"back", "BACK", false, 14)
 	_draw_arrow(&"chapter_prev", -1, chapter > 0)
-	_draw_arrow(&"chapter_next", 1, chapter < Main.CHAPTERS - 1)
+	_draw_arrow(&"chapter_next", 1, chapter < ChapterCatalog.count() - 1)
 	if not open:
 		_draw_locked()
 		return
@@ -767,6 +815,13 @@ func _draw_lost() -> void:
 		return
 	# Broken core emblem above the title.
 	Art.frame(self, TEX_EMBLEMS, EMBLEM_FRAME, 2, 0, EMBLEM_PIVOT, Vector2(cx, panel.position.y + 34.0))
+	var tip := LogBook.loss_tip(run_chapter, damage_source)
+	var line := Rect2(panel.position.x + 12, panel.position.y + 96, panel.size.x - 24, 18)
+	_text_in(tip[0], line, Art.fit_size(FONT, tip[0], 15, line.size.x), AMBER)
+	line.position.y += 23
+	for part: String in LogBook._wrap(tip[1], 13, line.size.x):
+		_text_in(part, line, 13, IVORY)
+		line.position.y += 17
 	_text_in("HULL LOST", Rect2(panel.position.x, panel.position.y + 62.0, panel.size.x, 30.0), 22, IVORY)
 	_hold()
 	_draw_button(&"retry", "RETRY", true, 20)
@@ -780,23 +835,26 @@ func _draw_clear() -> void:
 	var panel: Rect2 = panel_rect()
 	_ride()
 	_draw_panel(panel, 10.0, Color("6f8db0"))
-	var story: Dictionary = LogBook.STORY[run_chapter]
-	var last := run_chapter + 1 == Main.CHAPTERS
+	var story: Dictionary = LogBook.story(run_chapter)
+	var last := run_chapter + 1 >= ChapterCatalog.count()
 	var w := panel.size.x
 	var x := panel.position.x
-	_text_in("STAGE %d CLEAR" % (run_chapter + 1), Rect2(x, panel.position.y + 20.0, w, 36.0), 24, IVORY)
-	var first_y := 63 if story.clear.size() == 2 else 54
+	_text_in("STAGE %d CLEAR" % (run_chapter + 1), Rect2(x, panel.position.y + 12.0, w, 36.0), 24, IVORY)
+	var first_y := 53 if story.clear.size() == 2 else 45
 	for i in story.clear.size():
 		var line: String = story.clear[i]
-		_text_in(line, Rect2(x, panel.position.y + first_y + 21 * i, w, 18), Art.fit_size(FONT, line, 13, w - 24.0), MINT if i == 0 else IVORY)
+		_text_in(line, Rect2(x, panel.position.y + first_y + 18 * i, w, 18), Art.fit_size(FONT, line, 13, w - 24.0), MINT if i == 0 else IVORY)
 	# What the clear opened, or how it all ended.
-	var card := Rect2(x + 18.0, panel.position.y + 119.0, w - 36.0, 112.0)
+	var card := Rect2(x + 18.0, panel.position.y + 106.0, w - 36.0, 112.0)
 	Art.fill_cut(self, Rect2(card.position.x, card.position.y + 3.0, card.size.x, card.size.y), 6.0, DEEP_SHADOW)
 	Art.fill_cut(self, card, 6.0, Color("0b2036"))
 	Art.stroke_cut(self, card, 6.0, MINT if last else Color("6f8db0"), 2.0)
 	var mark := Vector2(card.position.x + 38.0, card.get_center().y - 8.0)
-	if last:
+	if last or run_chapter == 2:
 		_draw_convoy_mark(mark)
+	elif ChapterCatalog.presentation(run_chapter) != null:
+		var view := ChapterCatalog.presentation(run_chapter)
+		view.portrait(self, view.roster.keys().back(), Rect2(mark - Vector2(30, 30), Vector2(60, 60)), false)
 	elif run_chapter == 1:
 		ChapterArt.draw(self, &"transmitter_1", mark)
 	else:
@@ -814,6 +872,22 @@ func _draw_clear() -> void:
 	if story.has("follow_up"):
 		hook_box.position.y += 15
 		_text_in(story.follow_up, hook_box, Art.fit_size(FONT, story.follow_up, 11, card.size.x - 12.0), AMBER)
+	if _clear_result.get("accepted", false):
+		var summary := ("NEW BEST " if _clear_result.new_best else "TIME ") + _time(_run_ticks)
+		if session_only:
+			summary += "  /  SESSION ONLY"
+		elif not _clear_result.new_best:
+			summary += "  /  BEST " + _time(_progress.record_for(run_chapter, difficulty_index).best_ticks)
+		var awards := PackedStringArray()
+		for medal in MEDALS:
+			if int(_clear_result.new_medals) & int(medal[0]):
+				awards.append(medal[1])
+		var row := Rect2(x, panel.position.y + (222 if not awards.is_empty() else 229), w, 17)
+		_text_in(summary, row, Art.fit_size(FONT, summary, 13, w - 22), IVORY)
+		if not awards.is_empty():
+			row.position.y += 16
+			var earned := "NEW  /  " + " + ".join(awards)
+			_text_in(earned, row, Art.fit_size(FONT, earned, 11, w - 20), MINT)
 	_hold()
 	if not last:
 		_draw_button(&"next", "NEXT CHAPTER", true, 18)

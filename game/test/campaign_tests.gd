@@ -601,12 +601,17 @@ func _tap(main: Node, action: StringName) -> void:
 ## Hangar to the last ending in one sitting, by touch: a loss and Retry, a win, Replay
 ## and Map in every chapter, then a fresh start that knows nothing of it.
 func test_one_session_goes_through_all_three_chapters() -> void:
-	var main: Node = await t.start_main()
+	var store := ProgressStore.memory()
+	var main: Node = await t.start_main(store)
 	_tap(main, &"choose")
+	main._select_chapter(999)
+	t.check(main.chapter_index, ChapterCatalog.count() - 1, "right arrow stops at the last registered chapter")
+	main._select_chapter(-1)
+	t.check([main.is_open(-1), main.is_open(ChapterCatalog.count())], [false, false], "invalid chapters stay locked")
 	for chapter in 3:
 		var label := "chapter %d" % (chapter + 1)
 		t.check([main.screen, main.chapter_index, main.is_open(chapter)], [Main.Screen.MAP, chapter, true], label + " is on the map and open")
-		if chapter < 2:
+		if chapter + 1 < ChapterCatalog.count():
 			_tap(main, &"chapter_next")
 			t.check([main.chapter_index, main.is_open(chapter + 1)], [chapter + 1, false], "the next one shows but is locked")
 			_tap(main, &"launch")
@@ -620,7 +625,11 @@ func test_one_session_goes_through_all_three_chapters() -> void:
 		_lose(main)
 		t.check(main.screen, Main.Screen.LOST, label + ": a parked fighter is lost")
 		t.tick_main(main, 48)
+		t.check(main.hud.menu.damage_source, main.encounter.last_damage_source, "loss names the lethal collision")
+		t.check(main.hud.menu.damage_source != &"", true, "loss has a source")
+		t.check(store.load_progress().progress.chapters_cleared, chapter, "loss earns nothing")
 		_tap(main, &"retry")
+		t.check(main.hud.menu.damage_source, &"", "retry clears feedback")
 		t.check([main.screen, main.encounter.stage.chapter, main.encounter.ticks], [Main.Screen.PLAYING, chapter, 0], label + ": Retry restarts it")
 		if chapter == 0:
 			t.check_fresh_run(main, t.SHIPPED[1], label + " retry")
@@ -628,13 +637,26 @@ func test_one_session_goes_through_all_three_chapters() -> void:
 		_play(main)
 		t.check([main.screen, main.encounter.rank], [Main.Screen.VICTORY, 1], label + ": won at rank 1")
 		t.check(main.chapters_cleared, chapter, "nothing opens before the ending is over")
+		t.check(store.load_progress().progress.chapters_cleared, chapter, "interrupted victory has no save")
 		t.tick_main(main, 420)
+		var saved: Progress = store.load_progress().progress
+		t.check(saved.record_for(chapter, Main.NORMAL).best_ticks, main.encounter.ticks, "dispatch saves simulation ticks")
+		t.check(main.clear_result.new_best, true, "first time sets a best")
+		t.check(main.clear_result.new_medals & Progress.STOCK_GUNS, Progress.STOCK_GUNS, "rank one medal")
 		t.check([main.screen, main.chapters_cleared], [Main.Screen.CLEAR, chapter + 1], label + " is clear")
-		t.check(main.hud.menu.hit_rect(&"next").has_area(), chapter < 2, "NEXT CHAPTER shows unless it is the last")
+		t.check(main.hud.menu.hit_rect(&"next").has_area(), chapter + 1 < ChapterCatalog.count(), "NEXT CHAPTER shows unless it is the last")
 		_tap(main, &"replay")
 		t.check([main.screen, main.encounter.stage.chapter, main.encounter.rank], [Main.Screen.PLAYING, chapter, 1], label + ": Replay flies it again")
-		main._enter_clear()
-		if chapter < 2:
+		if chapter == 0:
+			t.run_scripted_stage(main)
+			t.tick_main(main, Main.VICTORY_TICKS)
+			t.check(main.clear_result.new_medals, Progress.FULLY_CHARGED, "replay earns the other cell medal")
+			var replay: Dictionary = store.load_progress().progress.record_for(0, Main.NORMAL)
+			t.check(replay.medals & Progress.STOCK_GUNS, Progress.STOCK_GUNS, "replay preserves rank one medal")
+			t.check(replay.best_ticks, mini(saved.record_for(0, Main.NORMAL).best_ticks, main.encounter.ticks), "replay keeps faster time")
+		else:
+			main._enter_clear()
+		if chapter + 1 < ChapterCatalog.count():
 			var next: Vector2 = main.hud.menu.hit_rect(&"next").get_center()
 			t.tap(0, next)
 			t.tap(0, next)
@@ -644,12 +666,18 @@ func test_one_session_goes_through_all_three_chapters() -> void:
 		else:
 			_tap(main, &"map")
 			t.check([main.screen, main.chapter_index], [Main.Screen.MAP, 2], "MAP stays on the last chapter")
-	for chapter in [1, 0]:
+	for chapter in range(main.chapter_index - 1, -1, -1):
 		_tap(main, &"chapter_prev")
 		t.check([main.chapter_index, main.is_open(chapter)], [chapter, true], "every chapter can be flown again")
 	_tap(main, &"chapter_prev")
 	t.check(main.chapter_index, 0, "the first arrow stops at chapter 1")
 	main.free()
+	var returning: Node = await t.start_main(store)
+	_tap(returning, &"choose")
+	t.check([returning.chapter_index, returning.chapters_cleared], [mini(3, ChapterCatalog.count() - 1), 3], "returning map opens at highest available")
+	t.check(returning.progress.record_for(0, Main.NORMAL).best_ticks > 0, true, "best survives restart")
+	t.check(returning.progress.record_for(0, 0).best_ticks, 0, "difficulty has its own records")
+	returning.free()
 	var fresh: Node = await t.start_main()
 	t.check([fresh.chapter_index, fresh.is_open(0), fresh.is_open(1), fresh.is_open(2)], [0, true, false, false], "a fresh start locks 2 and 3 again")
 	fresh.free()
@@ -660,8 +688,8 @@ func test_one_session_goes_through_all_three_chapters() -> void:
 func test_a_double_tap_on_the_clear_screen_never_launches() -> void:
 	for height in [640, 800]:
 		for large in [false, true]:
-			for chapter in 3:
-				for action: StringName in ([&"map", &"next"] if chapter < 2 else [&"map"]):
+			for chapter in ChapterCatalog.count():
+				for action: StringName in ([&"map", &"next"] if chapter + 1 < ChapterCatalog.count() else [&"map"]):
 					var main: Node = await t.start_main()
 					t.root.size = Vector2i(720, height * 2)
 					await t.process_frame
@@ -724,11 +752,14 @@ func test_a_retry_at_a_boss_leaves_nothing_of_it_behind() -> void:
 func test_the_chapter_switch_starts_any_chapter_for_a_check() -> void:
 	var main: Node = await t.start_main()
 	main._debug_key(KEY_F3)
-	for chapter in [1, 2, 0]:
+	for step in ChapterCatalog.count():
+		var chapter := (step + 1) % ChapterCatalog.count()
 		main._debug_key(KEY_F6)
 		main.advance_tick()
-		var expected: StringName = [&"deadbolt", &"shear", &"choirmaster"][chapter]
+		var expected: StringName = ChapterCatalog.stage(chapter).boss
 		t.check([main.run_chapter, main.encounter.stage.boss], [chapter, expected], "F6 moves the boss shortcut to chapter %d" % (chapter + 1))
+	main.sfx.stop_all()
+	await t.process_frame
 	main.free()
 
 
@@ -754,7 +785,7 @@ func test_campaign_menus_fit_both_phones_and_large_text() -> void:
 			main.hud.fit(area, 1.25 if large else 1.0)
 			var menu: Control = main.hud.menu
 			main._choose()
-			for chapter in 3:
+			for chapter in ChapterCatalog.count():
 				main.chapters_cleared = chapter
 				main.chapter_index = chapter
 				main._refresh_view()
@@ -773,12 +804,12 @@ func test_campaign_menus_fit_both_phones_and_large_text() -> void:
 				for line: String in ["STAGE 3", "EASY", "NORMAL", "HARD"]:
 					t.check(menu.Art.text_width(menu.FONT, line, 11) <= menu.log_heading_rect().size.x, true, label + " log heading: " + line)
 				main._close_log()
-			for chapter in 3:
+			for chapter in ChapterCatalog.count():
 				main.run_chapter = chapter
 				main.screen = Main.Screen.CLEAR
 				main._refresh_view()
 				var ways: Array = [&"replay", &"map"]
-				if chapter < 2:
+				if chapter + 1 < ChapterCatalog.count():
 					ways.append(&"next")
 				_targets_apart(menu, area, ways, "%d high, large %s, clear %d" % [height, large, chapter + 1])
 			main.screen = Main.Screen.FIGHTER
@@ -791,9 +822,11 @@ func test_campaign_copy_fits_its_boxes() -> void:
 	var log_book: GDScript = load("res://field_log.gd")
 	var font: Font = log_book.FONT
 	var width := func(text: String, size: int) -> float: return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	for chapter in 3:
+	for tip: Array in log_book.LOSS_TIPS.values():
+		t.check(log_book._wrap(tip[1], 13, 272).size() <= 2, true, "loss tip fits: " + tip[0])
+	for chapter in ChapterCatalog.count():
 		var stage: LaunchRail = t.DIFFICULTY_LIST[1].build_stage(chapter)
-		var story: Dictionary = log_book.STORY[chapter]
+		var story: Dictionary = log_book.story(chapter)
 		for line: String in [story.order, story.need]:
 			t.check(width.call(line, 12) <= 310.0, true, "brief: " + line)
 		t.check(width.call(story.pilot, 11) <= 256.0, true, "pilot: " + story.pilot)
@@ -805,9 +838,9 @@ func test_campaign_copy_fits_its_boxes() -> void:
 			t.check(width.call(story.follow_up, 11) <= 256.0, true, "follow-up: " + story.follow_up)
 		for name in stage.sector_names:
 			t.check(name.split(" ").size(), 2, name + " is two words, as the pins need")
-		for row: String in log_book.ROUTES[chapter]:
+		for row: String in log_book.routes(chapter):
 			t.check(log_book._wrap(row, 10, 236.0).size() <= 5, true, "route: " + row)
-		t.check(log_book.ROUTES[chapter].size(), 5, "four sectors and what the clear adds")
+		t.check(log_book.routes(chapter).size(), 5, "four sectors and what the clear adds")
 		for action: StringName in log_book.roster(chapter):
 			var entry: Dictionary = log_book.roster(chapter)[action]
 			var stats: Vector2i = log_book.threat_stats(stage, action)
@@ -891,4 +924,31 @@ func test_new_mechanics_have_their_own_sounds() -> void:
 	var main: Node = await t.start_main()
 	for id: StringName in [&"winch", &"clank", &"steal", &"sweep", &"chute", &"jam", &"gate_warn", &"gate_live", &"echo", &"shield", &"link", &"blink_one", &"blink_two", &"ring"]:
 		t.check(main.sfx._streams.has(id), true, "%s is synthesized" % id)
+	main.free()
+
+func test_unavailable_store_keeps_session_and_warns() -> void:
+	var store := ProgressStore.memory(false)
+	var main: Node = await t.start_main(store)
+	t.check(main.hud.menu.session_only, true, "storage warning on startup")
+	_tap(main, &"choose")
+	_tap(main, &"launch")
+	t.tick_main(main, Main.LAUNCH_TICKS)
+	_play(main)
+	t.tick_main(main, Main.VICTORY_TICKS)
+	t.check([main.is_open(1), main.hud.menu.session_only], [true, true], "session unlock even when save fails")
+	main.free()
+	var fresh: Node = await t.start_main(store)
+	t.check(fresh.is_open(1), false, "unavailable store cannot promise a saved unlock")
+	fresh.free()
+
+
+func test_debug_boss_never_records_a_clear() -> void:
+	var store := ProgressStore.memory()
+	var main: Node = await t.start_main(store)
+	main._debug_rank = 3
+	main.start_boss_debug()
+	t.run_scripted_stage(main)
+	t.tick_main(main, Main.VICTORY_TICKS)
+	t.check([main.screen, main.chapters_cleared], [Main.Screen.CLEAR, 1], "shortcut opens only the practice map")
+	t.check([main.progress.chapters_cleared, store.load_progress().progress.chapters_cleared], [0, 0], "practice earns nothing")
 	main.free()
