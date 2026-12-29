@@ -159,7 +159,7 @@ func _enter_map() -> void:
 	encounter = null
 	arena.encounter = null
 	arena.enter_screen()
-	_reset_log()
+	_prepare_map()
 	paused = false
 	state_ticks = 0
 	_forget_touch()
@@ -209,9 +209,17 @@ func _select_chapter(index: int) -> void:
 		return
 	hud.menu.turn(signi(index - chapter_index))
 	chapter_index = index
-	_reset_log()
+	_prepare_map()
 	sfx.play(&"button")
 	_refresh_view()
+
+
+func _prepare_map() -> void:
+	# Locked previews and log portraits can draw before the first flight.
+	var view := ChapterCatalog.presentation(chapter_index)
+	if view != null:
+		view.warm()
+	_reset_log()
 
 
 func _launch() -> void:

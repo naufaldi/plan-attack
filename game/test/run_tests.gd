@@ -108,7 +108,10 @@ func _initialize() -> void:
 
 ## Test-only manifest. Never load test code from the production catalog.
 static func registered_suites() -> Array[String]:
-	return ["campaign_tests", "foundation_tests", "progress_tests"]
+	return [
+		"campaign_tests", "foundation_tests", "progress_tests",
+		"solar_furnace_tests", "ghost_fleet_tests", "event_horizon_tests",
+	]
 
 
 ## Factories create a fresh untuned stage and a pilot with drag(encounter) per run.
