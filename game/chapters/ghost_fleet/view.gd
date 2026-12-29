@@ -164,9 +164,13 @@ func boss(v: Node2D, e: Encounter, fall: float) -> void:
 		var progress: float = float(admiral.age - Admiral.SCAN) / e.stage.reveal_ticks
 		for side in range(-1, 2):
 			var tip := admiral.muzzle(side)
-			var socket := tip - admiral.aim.rotated(side * Admiral.SPREAD) * 10
+			var dir := admiral.direction(side)
+			var socket := tip - dir * 10
 			v.draw_line(socket, tip, Art.INK, 7)
 			v.draw_line(socket, tip, AMBER, 3)
+			# Short tracers show the spread beyond the charge lights and hull bar.
+			v.draw_line(tip + dir * 18, tip + dir * 36, Art.INK, 5)
+			v.draw_line(tip + dir * 18, tip + dir * 36, LIGHT, 2)
 			_charge(v, tip, progress * 0.5)
 	v.draw_rect(Rect2(at + Vector2(-34, 34), Vector2(68, 7)), Art.INK)
 	var width := ceili(64.0 * admiral.health / admiral.maximum)

@@ -56,15 +56,23 @@ func test_fleet_openings() -> void:
 	while e.ticks < stage.clamps_tick - 1:
 		e.step(Vector2.ZERO)
 		harmless = harmless and e.enemy_shots.is_empty() and e.boss.targets(e).is_empty()
+		for event in e.events:
+			harmless = harmless and event.type not in [&"boss_warning", &"drive_open"]
 	t.check(harmless, true, "calm has no targets or fire")
 	e.step(Vector2.ZERO)
 	var boss: Admiral = e.boss
 	var slots := {}
 	for cycle in 4:
 		t.check(boss.targets(e).size(), 0, "closed hull")
+		var cues := []
 		# Move off the locked line and leave the opening unused.
 		var x := 55.0 if e.ship.x >= 180 else 305.0
 		for age in boss.period:
+			for event in e.events:
+				if event.type == &"boss_warning":
+					cues.append([age, event.type])
+				elif event.type == &"drive_open":
+					cues.append([age, event.type, event.at])
 			if age == boss.fire_at:
 				var targets := boss.targets(e)
 				t.check(targets.size(), 1, "only command hull takes damage")
@@ -74,7 +82,51 @@ func test_fleet_openings() -> void:
 					t.check(e.enemy_shots[i].prev_position, boss.muzzle(i - 1), "each dart leaves its lit port")
 				slots[boss.slot] = true
 			e.step(Vector2(clampf(x - e.ship.x, -6, 6), 0) if age >= Admiral.SCAN + 12 else Vector2.ZERO)
+		t.check(cues, [[60, &"boss_warning"], [114, &"drive_open", Admiral.BERTHS[Admiral.ORDER[cycle]]]],
+			"exactly one lock and one opening at the command berth")
 	t.check(slots.size(), 3, "all three berths host a real opening")
+
+
+func test_fleet_committed_fans() -> void:
+	var stage := Stage.new()
+	stage.spawns = []
+	var e := Encounter.new(stage)
+	e.ticks = stage.clamps_tick - 1
+	e.step(Vector2.ZERO)
+	var boss: Admiral = e.boss
+	# Skip player fire so every opening is missed. Alternate opposite corners
+	# between lock and launch, including the closest legal flight altitude.
+	var widths := [0.14, 0.14, 0.08, 0.22, 0.08, 0.22, 0.08, 0.22]
+	for cycle in widths.size():
+		e.enemy_shots.clear()
+		e.events.clear()
+		e.ticks = stage.clamps_tick + cycle * boss.period + Admiral.SCAN - 1
+		boss.plan(e)
+		var berth := boss.core_position(stage)
+		t.check([boss.warning, boss.targets(e).size()], [false, 0], "harmless scan before lock")
+		boss.hurt(&"command", 1, e)
+		e.ship = stage.flight_area.position if cycle % 2 else stage.flight_area.end
+		e.ticks += 1
+		boss.plan(e)
+		var aim := berth.direction_to(e.ship)
+		var tips: Array[Vector2] = []
+		for side in range(-1, 2):
+			tips.append(boss.muzzle(side))
+			t.check_near(aim.angle_to(boss.direction(side)), side * widths[cycle], 0.00001, "fan angle")
+		e.ship = stage.flight_area.end if cycle % 2 else stage.flight_area.position
+		e.ticks += stage.reveal_ticks - 1
+		boss.plan(e)
+		t.check([boss.warning, e.enemy_shots.size(), boss.targets(e).size()], [true, 0, 0], "full warning")
+		e.ticks += 1
+		boss.plan(e)
+		boss.hurt(&"echo", 1, e)
+		t.check([boss.health, boss.targets(e).size(), e.enemy_shots.size()], [boss.maximum, 1, 3],
+			"missed opening recurs without decoy or shield damage")
+		for i in e.enemy_shots.size():
+			var shot := e.enemy_shots[i]
+			t.check(shot.position, tips[i], "launch from locked socket")
+			var expected := aim.rotated((i - 1) * widths[cycle]) * stage.dart_speed
+			t.check(shot.velocity.is_equal_approx(expected), true, "launch along locked warning")
 
 
 func test_fleet_pressure_and_cells() -> void:
@@ -133,3 +185,9 @@ func test_fleet_view() -> void:
 		t.check(view.threat_stats(stage, action).x > 0, true, "tuned profile %s" % action)
 	t.check(view.art.skies.size(), 4, "four sector skies")
 	t.check(view.art.ships.size(), 7, "warmed ships and chart")
+	var echo := view.art._echo()
+	for open in [false, true]:
+		var hull := view.art._admiral(open)
+		for x in [41, 50, 59]:
+			t.check(hull.get_pixel(x, 6).get_luminance() > 0.9, true, "bright solid command prong")
+			t.check(echo.get_pixel(x, 6).a, 0.0, "no prongs on copies")

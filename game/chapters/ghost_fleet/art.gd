@@ -78,9 +78,10 @@ static func _admiral(open: bool) -> Image:
 			b.panel(-11, y, 22, 8, 2, IVORY)
 			b.box(-6, y + 3, 12, 2, SLATE[1])
 	# The three-pronged pennant survives both shield states.
-	b.box(-9, -29, 18, 8, Art.GOLD[1])
-	for x in [-8, 0, 8]:
-		b.box(x - 2, -35 if x == 0 else -32, 4, 9, Art.GOLD[0])
+	b.box(-12, -26, 24, 5, Art.GOLD[1])
+	for x in [-9, 0, 9]:
+		var top := -37 if x == 0 else -34
+		b.box(x - 3, top, 6, -25 - top, IVORY[0])
 	return b.inked()
 
 
@@ -88,7 +89,7 @@ static func _echo() -> Image:
 	var image := _admiral(false)
 	for y in image.get_height():
 		for x in image.get_width():
-			if (y < 17 and absi(x - 50) < 13) or y % 4 >= 2 or (y > 22 and y < 54 and absi(x - 50) < 12):
+			if (y < 17 and absi(x - 50) <= 13) or y % 4 >= 2 or (y > 22 and y < 54 and absi(x - 50) < 12):
 				image.set_pixel(x, y, Color.TRANSPARENT)
 			elif image.get_pixel(x, y).a > 0:
 				image.set_pixel(x, y, Color("469794"))
