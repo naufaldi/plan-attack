@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@ui-sdk/web@0.1.0-beta.26/; style-src 'self' 'sha256-cEReegDi9rwqo6z2ihrxKQ8n5PBz6Rqn0LjZkNcUG/8='; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Break Orbit: play in your browser or on Android</title>
-<meta name="description" content="Fly three chapters of Break Orbit, a portrait arcade shooter. Free five transports, recover the evacuation order and silence the relay. Play online or download the Android test build.">
+<meta name="description" content="Fly six chapters of Break Orbit, a portrait arcade shooter. Dodge solar flares, spot cloaked ships and steer through gravity wells. Play online or download the Android test build.">
 <meta name="theme-color" content="#03070f">
 <link rel="icon" href="art/orbit.png" type="image/png">
 <link rel="preload" href="art/orbit_relay.ttf" as="font" type="font/ttf" crossorigin>
@@ -42,7 +42,7 @@
   <div class="hero-copy">
     <h1 id="title" aria-label="Break Orbit"><span data-word="BREAK">BREAK</span> <span data-word="ORBIT">ORBIT</span></h1>
     <p class="premise">Open the rail. The fleet is running out of air.</p>
-    <p class="pitch">Three chapters. Drag to steer. Your guns fire automatically.</p>
+    <p class="pitch">Six chapters. Drag to steer. Your guns fire automatically.</p>
     <div class="actions">
       <ui-button><a class="slab" data-slot="button" data-variant="solid" href="play/">
         <svg class="icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1h2v10H2zM4 2h2v8H4zM6 3h2v6H6zM8 4h1v4H8zM9 5h1v2H9z"/></svg>
@@ -60,7 +60,7 @@
   <div class="wrap">
     <div class="intro">
       <h2 id="hangar-title">Three craft. One gun core.</h2>
-      <p>Iri Vale can arm one fighter. Pick a craft and a gun, then fly on Easy, Normal or Hard. Clear each chapter to open the next in the same session.</p>
+      <p>Iri Vale can arm one fighter. Pick a craft and a gun, then fly on Easy, Normal or Hard. Clear a chapter on any difficulty to open the next.</p>
     </div>
     <ul class="bays">
       <li class="bay latch">
@@ -148,7 +148,63 @@
         </ol>
       </div>
     </li>
+    <li class="chapter solar-furnace">
+      <div class="vista" aria-hidden="true">
+        <svg class="star" viewBox="0 0 48 48">
+          <path fill="#ff632a" d="M19 3h10v2h5v3h5v4h3v6h2v12h-2v6h-3v4h-5v3h-5v2H19v-2h-5v-3H9v-4H6v-6H4V18h2v-6h3V8h5V5h5z"/>
+          <path fill="#ffb434" d="M18 6h12v2h5v4h4v6h2v9h-3v5h-3v4h-6v3H16v-2h-4v-5H8v-4H6V18h3v-6h4V9h5z"/>
+          <path fill="#fff6b1" d="M18 9h10v2h-7v2h-5v4h-3v5h-3v-6h3v-4h5zM7 3h3v2H7zM1 13h3v2H1zM39 5h2v3h-2zM44 34h3v2h-3z"/>
+          <path fill="#ff8427" d="M27 16h5v2h-5zM15 26h9v2h-9zM27 30h5v2h-5zM33 23h5v2h-5z"/>
+          <path fill="#441328" d="M2 26h3v4h4v4h5v3h6v2h11v-2h5v-3h4v-4h4v-5h2v6h-2v4h-4v4h-5v3h-6v2H18v-2h-6v-3H7v-4H4v-4H2z"/>
+        </svg>
+      </div>
+      <div class="mission">
+        <h3><span>Chapter 04</span>Solar Furnace</h3>
+        <p>When an emitter charges, follow the shadow of a rotating shield. After each flare, Heliostat leaves its core exposed.</p>
+        <ol class="legs" aria-label="Solar Furnace sectors">
+          <li>Ember Dock</li><li>Flare Array</li><li>Shadow Arc</li><li>Sun Chamber</li>
+        </ol>
+      </div>
+    </li>
+    <li class="chapter ghost-fleet">
+      <div class="vista viper" aria-hidden="true">
+        <i class="hull"></i><i class="hull"></i><i class="hull"></i>
+      </div>
+      <div class="mission">
+        <h3><span>Chapter 05</span>Ghost Fleet</h3>
+        <p>Watch for ripples. Cloaked ships appear just before they strike. Pick out the Pale Admiral’s command hull among the decoys.</p>
+        <ol class="legs" aria-label="Ghost Fleet sectors">
+          <li>Quiet Reach</li><li>Echo Line</li><li>Veil Gate</li><li>Flagship</li>
+        </ol>
+      </div>
+    </li>
+    <li class="chapter event-horizon">
+      <div class="vista" aria-hidden="true">
+        <svg class="well" viewBox="0 0 80 48">
+          <path fill="#070514" stroke="#ad60ff" d="M34 6h12v2h5v4h4v5h2v14h-2v5h-4v4h-5v2H34v-2h-5v-4h-4v-5h-2V17h2v-5h4V8h5z"/>
+          <path fill="#914ae3" d="M4 23h9v-2h10v-2h4v2h-7v3h-7v2h13v2H9v-2H4zM53 19h9v2h8v2h6v3h-7v2H54v-2h10v-3H53z"/>
+          <path fill="#ffe0be" d="M11 24h14v-2h6v-3h5v-2h8v2h5v3h6v2h14v1H52v-1h-6v-2H34v2h-6v1H11zM29 35h4v2h14v-2h4v3h-4v2H33v-2h-4z"/>
+        </svg>
+      </div>
+      <div class="mission">
+        <h3><span>Chapter 06</span>Event Horizon</h3>
+        <p>Gravity bends your steering and both sides’ shots. Lift to stop. Watch for The Anchor to reverse polarity as you break its stabilizers.</p>
+        <ol class="legs" aria-label="Event Horizon sectors">
+          <li>Drift Rim</li><li>Well Field</li><li>Tidal Path</li><li>Anchor Core</li>
+        </ol>
+      </div>
+    </li>
   </ol>
+  <div class="wrap intro records">
+    <h2>Beat your time</h2>
+    <p>Retry and Replay keep your chapter and loadout, but your gun starts at rank 1. Each chapter tracks your fastest clear and medals separately on Easy, Normal and Hard. A slower run keeps your best.</p>
+    <dl>
+      <div><dt>Untouched</dt><dd>Finish without taking hull damage.</dd></div>
+      <div><dt>Fully Charged</dt><dd>Collect both cells and finish the chapter.</dd></div>
+      <div><dt>Stock Guns</dt><dd>Clear the chapter at rank 1.</dd></div>
+    </dl>
+    <p>Medals are optional. They don’t boost your guns or unlock chapters.</p>
+  </div>
 </section>
 
 <section class="install" aria-labelledby="install-title">
@@ -173,7 +229,8 @@
     </div>
     <div class="build">
       <h3>This is a test build</h3>
-      <p id="build-note">Retry and Replay keep your chapter and loadout. Closing the app, reloading the page or confirming Restart in the browser clears your unlocks. This playtest build includes music and sound effects. Phone performance is still unmeasured. A future signing key change may require a fresh install.</p>
+      <p id="build-note">Unlocks, medals and best times stay on this device. The app and browser save separately. Without local storage, progress lasts only for this session. Restarting ends your run and resets your loadout.</p>
+      <p>Phone performance is still unmeasured. A future signing key change may require a fresh install.</p>
       <dl>
         <div><dt>Version</dt><dd>{{VERSION}} ({{VERSION_CODE}}), {{BUILD_TYPE}}</dd></div>
         <div><dt>Runs on</dt><dd>{{ANDROID}} or later, {{ABI}}</dd></div>

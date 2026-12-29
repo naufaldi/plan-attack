@@ -11,6 +11,31 @@ const MAX_SCALE = 4;
 const page = { pixelRatio: 1 };
 window.breakOrbitPage = page;
 
+// ProgressStore validates the JSON. Keep missing, oversized and unavailable
+// storage distinct so the game can warn without overwriting unknown data.
+const progressKey = 'break-orbit.progress';
+const maxProgressLength = 4096;
+window.BreakOrbitProgress = {
+  read() {
+    try {
+      const value = localStorage.getItem(progressKey);
+      if (value === null) return '';
+      return value.length > maxProgressLength ? '!' : value;
+    } catch {
+      return null;
+    }
+  },
+  write(value) {
+    if (typeof value !== 'string' || value.length > maxProgressLength) return false;
+    try {
+      localStorage.setItem(progressKey, value);
+      return true;
+    } catch {
+      return false;
+    }
+  },
+};
+
 let last = '';
 
 /** Sizes the canvas so the engine's scale stays a whole number (T28). */

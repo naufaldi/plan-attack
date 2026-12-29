@@ -46,12 +46,17 @@ test('Cancel keeps the live frame and confirmation replaces it once', () => {
   tell('playing');
   const game = get('game');
   get('restart').click();
+  assert.equal(get('question').textContent, 'Restart the game?');
+  assert.equal(get('leave').hidden, true);
+  assert.equal(get('confirm').hidden, false);
   assert.equal(loads(), 1);
   assert.equal(document.activeElement, get('cancel'));
   get('cancel').click();
   assert.equal(get('game'), game);
   assert.equal(loads(), 1);
   assert.equal(get('exit').click(), false);
+  assert.equal(get('question').textContent, 'Exit the game?');
+  assert.equal(get('confirm').hidden, true);
   assert.equal(get('leave').hidden, false);
   get('confirm').click();
   assert.equal(loads(), 1);
