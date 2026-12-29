@@ -1256,6 +1256,10 @@ func _draw_enemies() -> void:
 			_draw_carriage_rail(enemy)
 		Art.frame(self, _enemy_sheet(enemy), ENEMY_FRAME, cell.x, cell.y, ENEMY_PIVOT,
 			enemy.position, _impact_tint(enemy.id))
+		if enemy.kind == &"skiff" and enemy.variant != &"escort":
+			# Match the bright caps on the cargo to the cell it drops.
+			for side in [-20, 20]:
+				draw_rect(Rect2(enemy.position.round() + Vector2(side - 4, -11), Vector2(8, 3)), MINT)
 	# Every muzzle light goes above every body, so a bulwark flying ahead of a
 	# gun never hides that gun's warning.
 	for enemy in encounter.enemies:
@@ -1300,11 +1304,11 @@ func _draw_gun_warning(enemy: Encounter.Enemy, start_tick: int, ticks: int) -> v
 		elif enemy.kind == &"turret":
 			_draw_flash(muzzle.round(), fraction * 0.46)
 		else:
-			_draw_flash(muzzle.round(), fraction)
+			_draw_flash(muzzle.round(), fraction, 5)
 
 
-func _draw_flash(muzzle: Vector2, fraction: float) -> void:
-	var r := 3 + int(fraction * 4.0)
+func _draw_flash(muzzle: Vector2, fraction: float, base_radius: int = 3) -> void:
+	var r := base_radius + int(fraction * 4.0)
 	draw_rect(Rect2(muzzle - Vector2(r + 1, r - 1), Vector2(2 * r + 3, 2 * r - 1)), INK)
 	draw_rect(Rect2(muzzle - Vector2(r - 1, r + 1), Vector2(2 * r - 1, 2 * r + 3)), INK)
 	draw_rect(Rect2(muzzle - Vector2(r, r - 2), Vector2(2 * r + 1, 2 * r - 3)), ENEMY_SHOT)
@@ -1380,8 +1384,10 @@ func _draw_cells() -> void:
 func _draw_cell(cell: Encounter.Cell, ticks_now: float) -> void:
 	var ready: bool = int(ticks_now) - cell.born_tick >= encounter.stage.cell_collect_delay
 	var col: int = posmod(int(ticks_now / 4.0), 8)
-	var mod: Color = Color.WHITE if ready else Color(1.0, 1.0, 1.0, 0.55)
+	var mod: Color = Color.WHITE if ready else Color(1.0, 1.0, 1.0, 0.75)
 	Art.frame(self, TEX_OBJECTS, OBJECT_FRAME, col, 1, Vector2(20.0, 22.0), cell.position, mod)
+	for y in [-11, 9]:
+		draw_rect(Rect2(cell.position.round() + Vector2(-4, y), Vector2(8, 3)), Color.WHITE if ready else MINT)
 
 
 func _draw_enemy_shots() -> void:

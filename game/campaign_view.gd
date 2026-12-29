@@ -20,7 +20,7 @@ const SIDE_PERIOD := 340.0
 const ARRIVE_TICKS := 100
 const KINDS: Array[StringName] = [&"wreck", &"winch", &"magpie", &"echo", &"warden", &"gate"]
 ## Where the five ships of the convoy fly, from the middle outward.
-const CONVOY := [Vector2(0, 0), Vector2(-62, 64), Vector2(62, 64), Vector2(-118, 134), Vector2(118, 134)]
+const CONVOY := [Vector2(0, 0), Vector2(-44, 76), Vector2(44, 76), Vector2(-84, 152), Vector2(84, 152)]
 
 
 static func owns(enemy: Encounter.Enemy) -> bool:
@@ -348,17 +348,24 @@ static func _choir_core(v: Node2D, e: Encounter, choir: BossChoirmaster, middle:
 		_meter(v, middle + Vector2(0, 32), 9, float(choir.core_health) / e.stage.choir_core_health)
 
 
-## The mast lamp. It counts: one blink or two. Color only agrees with the count.
-static func _lamp(v: Node2D, at: Vector2, lit: bool, safe: bool) -> void:
+## One solid pane for the ring, two for the opening, even in grayscale.
+static func _lamp(v: Node2D, at: Vector2, lit: bool, double: bool) -> void:
 	v.draw_rect(Rect2(at - Vector2(9, 8), Vector2(18, 16)), INK)
 	if not lit:
 		v.draw_rect(Rect2(at - Vector2(7, 6), Vector2(14, 12)), Color("35264e"))
 		return
-	var ink := MINT if safe else HOT
+	var ink := MINT if double else HOT
 	v.draw_rect(Rect2(at - Vector2(22, 3), Vector2(44, 6)), Color(ink, 0.45))
 	v.draw_rect(Rect2(at - Vector2(15, 14), Vector2(30, 28)), Color(ink, 0.35))
-	v.draw_rect(Rect2(at - Vector2(9, 8), Vector2(18, 16)), ink)
-	v.draw_rect(Rect2(at - Vector2(5, 5), Vector2(10, 10)), Color.WHITE)
+	if double:
+		v.draw_rect(Rect2(at - Vector2(16, 10), Vector2(32, 20)), INK)
+		for x in [-14, 2]:
+			v.draw_rect(Rect2(at + Vector2(x, -8), Vector2(12, 16)), ink)
+			v.draw_rect(Rect2(at + Vector2(x + 3, -5), Vector2(6, 10)), Color.WHITE)
+	else:
+		v.draw_rect(Rect2(at - Vector2(11, 10), Vector2(22, 20)), INK)
+		v.draw_rect(Rect2(at - Vector2(9, 8), Vector2(18, 16)), ink)
+		v.draw_rect(Rect2(at - Vector2(5, 5), Vector2(10, 10)), Color.WHITE)
 
 
 # ---- endings -----------------------------------------------------------------

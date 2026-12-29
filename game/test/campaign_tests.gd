@@ -797,9 +797,12 @@ func test_campaign_copy_fits_its_boxes() -> void:
 		for line: String in [story.order, story.need]:
 			t.check(width.call(line, 12) <= 310.0, true, "brief: " + line)
 		t.check(width.call(story.pilot, 11) <= 256.0, true, "pilot: " + story.pilot)
+		t.check(story.clear.size() <= 3, true, "dispatch fits above the card")
 		for line: String in story.clear:
 			t.check(width.call(line, 10) <= 280.0, true, "clear: " + line)
 		t.check(width.call(story.hook, 10) <= 256.0, true, "hook: " + story.hook)
+		if story.has("follow_up"):
+			t.check(width.call(story.follow_up, 11) <= 256.0, true, "follow-up: " + story.follow_up)
 		for name in stage.sector_names:
 			t.check(name.split(" ").size(), 2, name + " is two words, as the pins need")
 		for row: String in log_book.ROUTES[chapter]:

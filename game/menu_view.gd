@@ -630,6 +630,7 @@ func _draw_map() -> void:
 	var order: String = story.order if open else "NO SIGNAL YET."
 	var line: String = story.need if open else "CLEAR %s TO OPEN." % LogBook.STORY[chapter - 1].title
 	var size := Art.fit_size(FONT, line, 14, _brief.size.x - 26.0)
+	size = Art.fit_size(FONT, order, size, _brief.size.x - 26.0)
 	var y := _brief.get_center().y
 	_text_in(order, Rect2(_brief.position.x, y - 20, _brief.size.x, 19), size, MINT if open else AMBER)
 	_text_in(line, Rect2(_brief.position.x, y, _brief.size.x, 19), size, IVORY)
@@ -784,9 +785,10 @@ func _draw_clear() -> void:
 	var w := panel.size.x
 	var x := panel.position.x
 	_text_in("STAGE %d CLEAR" % (run_chapter + 1), Rect2(x, panel.position.y + 20.0, w, 36.0), 24, IVORY)
-	for i in 2:
+	var first_y := 63 if story.clear.size() == 2 else 54
+	for i in story.clear.size():
 		var line: String = story.clear[i]
-		_text_in(line, Rect2(x, panel.position.y + 63 + 21 * i, w, 18), Art.fit_size(FONT, line, 13, w - 24.0), MINT if i == 0 else IVORY)
+		_text_in(line, Rect2(x, panel.position.y + first_y + 21 * i, w, 18), Art.fit_size(FONT, line, 13, w - 24.0), MINT if i == 0 else IVORY)
 	# What the clear opened, or how it all ended.
 	var card := Rect2(x + 18.0, panel.position.y + 119.0, w - 36.0, 112.0)
 	Art.fill_cut(self, Rect2(card.position.x, card.position.y + 3.0, card.size.x, card.size.y), 6.0, DEEP_SHADOW)
@@ -806,7 +808,12 @@ func _draw_clear() -> void:
 	Art.fill_cut(self, pill, 4.0, Color("0f3a33"))
 	Art.stroke_cut(self, pill, 4.0, MINT, 1.0)
 	_text_in(story.pill, pill, Art.fit_size(FONT, story.pill, 12, pill.size.x - 14.0), MINT)
-	_text_in(story.hook, Rect2(card.position.x, card.position.y + 83, card.size.x, 20), Art.fit_size(FONT, story.hook, 11, card.size.x - 12.0), AMBER)
+	var hook_y := 76 if story.has("follow_up") else 83
+	var hook_box := Rect2(card.position.x, card.position.y + hook_y, card.size.x, 17)
+	_text_in(story.hook, hook_box, Art.fit_size(FONT, story.hook, 11, card.size.x - 12.0), AMBER)
+	if story.has("follow_up"):
+		hook_box.position.y += 15
+		_text_in(story.follow_up, hook_box, Art.fit_size(FONT, story.follow_up, 11, card.size.x - 12.0), AMBER)
 	_hold()
 	if not last:
 		_draw_button(&"next", "NEXT CHAPTER", true, 18)
