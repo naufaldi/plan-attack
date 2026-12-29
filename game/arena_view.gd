@@ -160,6 +160,9 @@ const MOUNT_TICKS := 6
 const DEPART_TICKS := 24
 const EDGE_DEPART_TICKS := 150
 const MAX_CHIPS := 48
+const MAX_EFFECTS := 64
+const OPEN_TICKS := 21
+const SIDES := [-1, 1]
 const MAX_STRAYS := 24
 const CATCH_TICKS := 6
 const BOSS_ARRIVE_TICKS := 90
@@ -172,6 +175,7 @@ const EXIT_TICK := 356
 ## Effects are plain dictionaries: kind, pos, ttl, max_ttl and optional extras.
 var effects: Array[Dictionary] = []
 var main: Node = null
+var _finish := 0
 var encounter: Encounter = null
 ## >= 0 only while drawing the convoy escape in VICTORY (0..1 over 7 s).
 var _victory_progress := -1.0
@@ -215,6 +219,7 @@ var _active_ports := 0
 
 
 func _ready() -> void:
+	ShipColors.prepare()
 	var local_heat := ShaderMaterial.new()
 	local_heat.shader = HEAT
 	for i in 2:
@@ -255,24 +260,38 @@ func enter_clear() -> void:
 
 
 func advance_effects() -> void:
-	effects = _age(effects)
-	_chips = _age(_chips)
-	_departures = _age(_departures)
+	_age(effects)
+	_age(_chips)
+	_age(_departures)
 	if not _catch.is_empty():
 		_catch.ttl -= 1
 		if _catch.ttl <= 0:
 			_catch = {}
 
 
-func _age(list: Array[Dictionary]) -> Array[Dictionary]:
-	if list.is_empty():
-		return list
-	var kept: Array[Dictionary] = []
+func _age(list: Array[Dictionary]) -> void:
+	var kept := 0
 	for fx in list:
 		fx.ttl = int(fx.ttl) - 1
-		if int(fx.ttl) > 0:
-			kept.append(fx)
-	return kept
+		if fx.ttl > 0:
+			list[kept] = fx
+			kept += 1
+	if kept < list.size():
+		list.resize(kept)
+
+
+## Keep loss evidence and newly exposed targets even in a dense volley.
+func _add_effect(fx: Dictionary) -> void:
+	if effects.size() >= MAX_EFFECTS:
+		var drop := 0
+		while drop < effects.size() and effects[drop].kind in [&"hull_hit", &"opening", &"clamp_break", &"socket"]:
+			drop += 1
+		if drop == effects.size():
+			if fx.kind != &"hull_hit":
+				return
+			drop = 0
+		effects.remove_at(drop)
+	effects.append(fx)
 
 
 ## One unpaused tick of everything that is not a combat effect.
@@ -312,11 +331,12 @@ func consume(events: Array[Dictionary], encounter_now: Encounter) -> void:
 	_note_departures(encounter_now, events)
 	if events.is_empty():
 		return
-	var groups: Dictionary = {}
+	var groups: Dictionary[Vector3i, Array] = {}
+	var opened := false
 	for event: Dictionary in events:
 		match event.get("type", &""):
 			&"shot_hit":
-				var key: String = "%d:%d:%d" % [int(event.volley), int(event.group), int(event.target_id)]
+				var key := Vector3i(event.volley, event.group, event.target_id)
 				if not groups.has(key):
 					groups[key] = []
 				groups[key].append(event)
@@ -327,10 +347,10 @@ func consume(events: Array[Dictionary], encounter_now: Encounter) -> void:
 				if kind == &"turret":
 					# Only the head explodes. The empty socket stays on the moving rail.
 					var life := maxi(1, encounter_now.stage.calm_tick - encounter_now.ticks)
-					effects.append({"kind": &"socket", "pos": event.at, "ttl": life, "max_ttl": life,
+					_add_effect({"kind": &"socket", "pos": event.at, "ttl": life, "max_ttl": life,
 						"heavy": event.variant == &"siege_tower"})
 				if kind == &"asteroid":
-					effects.append({"kind": &"shatter", "pos": event.at, "ttl": 20, "max_ttl": 20,
+					_add_effect({"kind": &"shatter", "pos": event.at, "ttl": 20, "max_ttl": 20,
 						"row": int(event.variant == &"large")})
 					continue
 				var row: int = 2
@@ -338,33 +358,40 @@ func consume(events: Array[Dictionary], encounter_now: Encounter) -> void:
 					&"scout", &"magpie": row = 0
 					&"sentry", &"echo", &"warden": row = 1
 					&"skiff", &"battery": row = 2
-				effects.append({"kind": &"explosion", "pos": event.at, "ttl": 15, "max_ttl": 15, "row": row})
+				_add_effect({"kind": &"explosion", "pos": event.at, "ttl": 15, "max_ttl": 15, "row": row})
 			&"cell_collected":
 				_catch = {"from": event.position, "ttl": CATCH_TICKS}
-				effects.append({"kind": &"pickup", "pos": encounter_now.ship, "ttl": 18, "max_ttl": 18, "rank": int(event.rank)})
+				_add_effect({"kind": &"pickup", "pos": encounter_now.ship, "ttl": 18, "max_ttl": 18, "rank": int(event.rank)})
 			&"hull_hit":
-				effects.append({
+				_add_effect({
 					"kind": &"hull_hit", "pos": event.at, "ttl": 30, "max_ttl": 30,
 					"cause": event.get("cause", &""),
 					"lethal_stripe": event.get("lethal_stripe"),
 					"lethal_shot": event.get("lethal_shot"),
 				})
 			&"immune_block":
-				effects.append({"kind": &"immune_block", "pos": event.at, "ttl": 6, "max_ttl": 6})
+				_add_effect({"kind": &"immune_block", "pos": event.at, "ttl": 6, "max_ttl": 6})
 			&"sentry_fired", &"turret_fired", &"echo_fired", &"hopper_fired", &"transmitter_fired":
 				for muzzle: Vector2 in event.muzzles:
-					effects.append({"kind": &"muzzle_enemy", "pos": muzzle, "ttl": 5, "max_ttl": 5, "row": 6})
-			&"clamp_broken":
-				effects.append({"kind": &"clamp_break", "pos": event.at, "ttl": 24, "max_ttl": 24, "row": 3})
-			&"arm_broken", &"transmitter_broken", &"hopper_jammed":
-				effects.append({"kind": &"clamp_break", "pos": event.at, "ttl": 24, "max_ttl": 24, "row": 3})
+					_add_effect({"kind": &"muzzle_enemy", "pos": muzzle, "ttl": 5, "max_ttl": 5, "row": 6})
+			&"clamp_broken", &"arm_broken", &"transmitter_broken":
+				_add_effect({"kind": &"clamp_break", "pos": event.at, "ttl": 24, "max_ttl": 24})
+			&"drive_open", &"choir_open", &"hopper_jammed":
+				# The jam happens at the mouth. Only the core becomes vulnerable.
+				if not opened:
+					var stage := encounter_now.stage
+					var core := stage.drive_position if encounter_now.boss == null else encounter_now.boss.core_position(stage)
+					if event.type != &"hopper_jammed":
+						core = event.get("at", core)
+					_add_effect({"kind": &"opening", "pos": core, "ttl": OPEN_TICKS, "max_ttl": OPEN_TICKS})
+					opened = true
 			&"shot_blocked", &"shield_block":
-				effects.append({"kind": &"ping", "pos": event.at, "ttl": 7, "max_ttl": 7, "shield": event.type == &"shield_block"})
+				_add_effect({"kind": &"ping", "pos": event.at, "ttl": 7, "max_ttl": 7, "shield": event.type == &"shield_block"})
 			&"volley_fired":
 				_spawn_muzzles(event, encounter_now)
 			_:
 				pass
-	for key: String in groups:
+	for key: Vector3i in groups:
 		var list: Array = groups[key]
 		var new_flare: bool = int(list[0].group) >= 0 \
 			and (encounter_now.gun_mode == 1 or bool(_look(encounter_now.fighter).always_flares))
@@ -372,11 +399,11 @@ func consume(events: Array[Dictionary], encounter_now: Encounter) -> void:
 			var sum := Vector2.ZERO
 			for event: Dictionary in list:
 				sum += Vector2(event.at)
-			effects.append({"kind": &"spark_joined", "pos": sum / float(list.size()), "ttl": 12, "max_ttl": 12,
-				"flare": new_flare, "enemy_id": list[0].target_id})
+			_add_effect({"kind": &"spark_joined", "pos": sum / float(list.size()), "ttl": 12, "max_ttl": 12,
+				"first": list[0].at, "second": list[1].at, "enemy_id": list[0].target_id})
 		else:
 			var shot: Dictionary = list[0]
-			effects.append({"kind": &"spark", "pos": shot.at, "ttl": 9, "max_ttl": 9,
+			_add_effect({"kind": &"spark", "pos": shot.at, "ttl": 9, "max_ttl": 9,
 				"flare": new_flare, "enemy_id": shot.target_id})
 
 
@@ -429,13 +456,13 @@ func _spawn_muzzles(event: Dictionary, encounter_now: Encounter) -> void:
 	# A Slug sees side-only volleys. Rapid alternates ports and can fire
 	# twice between diagonals. Use the exact emitted set for this tick.
 	for dx: float in event.forward_offsets:
-		effects.append({
+		_add_effect({
 			"kind": &"muzzle", "pos": encounter_now.ship + Vector2(dx, -36.0),
 			"ttl": 3, "max_ttl": 3, "row": look.ember,
 			"flare": event.mode == 1 or bool(look.always_flares),
 		})
 	for dx: float in event.diagonal_offsets:
-		effects.append({
+		_add_effect({
 			"kind": &"muzzle", "pos": encounter_now.ship + Vector2(dx, -18.0),
 			"ttl": 3, "max_ttl": 3, "row": look.side,
 		})
@@ -459,6 +486,7 @@ func _draw() -> void:
 			aperture.hide()
 		draw_rect(_visible_rect(), SPACE)
 		return
+	_finish = int(main.get(&"active_color")) if &"active_color" in main else 0
 	# Screen ids follow Main.Screen: 0 FIGHTER, 1 MAP, 2 LAUNCH, 3 PLAYING, 4 VICTORY, 5 LOST, 6 CLEAR.
 	match int(main.screen):
 		0:
@@ -690,6 +718,10 @@ func _draw_gameplay() -> void:
 	_draw_effects_layer(&"ping")
 	_draw_effects_layer(&"clamp_break")
 	_draw_chips()
+	_draw_effects_layer(&"spark")
+	_draw_effects_layer(&"spark_joined")
+	_draw_effects_layer(&"opening")
+	_draw_warnings()
 	# The outcome clears combat effects. The first half-second of the rescue
 	# owns this burst, so it can finish even though Encounter no longer steps.
 	var core := encounter.stage.drive_position if encounter.boss == null else encounter.boss.core_position(encounter.stage)
@@ -704,8 +736,6 @@ func _draw_gameplay() -> void:
 	_draw_friendly_shots()
 	_draw_fighter()
 	_draw_cells()
-	_draw_effects_layer(&"spark")
-	_draw_effects_layer(&"spark_joined")
 	_draw_effects_layer(&"pickup")
 	_draw_effects_layer(&"hull_hit")
 	_draw_effects_layer(&"muzzle")
@@ -831,7 +861,7 @@ func _draw_ship(at: Vector2, fighter: Fighter, gun_rank: int, immune: bool, lit:
 		return
 	if lit:
 		_draw_engine_pair(at, fighter, bank_col, ticks, throttle, engines)
-	Art.frame(self, look.sheet, FIGHTER_FRAME, bank_col, _fighter_row(fighter, gun_rank, lit), FIGHTER_PIVOT, at)
+	Art.frame(self, ShipColors.sheet(look.sheet, _finish), FIGHTER_FRAME, bank_col, _fighter_row(fighter, gun_rank, lit), FIGHTER_PIVOT, at)
 	if lit and encounter.gun_mode == 1:
 		_draw_mount(at, fighter, gun_rank, true, ticks - 1, _visible_int())
 
@@ -1305,8 +1335,11 @@ func _draw_enemies() -> void:
 			# Match the bright caps on the cargo to the cell it drops.
 			for side in [-20, 20]:
 				draw_rect(Rect2(enemy.position.round() + Vector2(side - 4, -11), Vector2(8, 3)), MINT)
-	# Every muzzle light goes above every body, so a bulwark flying ahead of a
-	# gun never hides that gun's warning.
+
+
+## Charge lights remain visible through debris and impact sparks.
+func _draw_warnings() -> void:
+	var view := ChapterCatalog.presentation(encounter.stage.chapter)
 	for enemy in encounter.enemies:
 		if enemy.kind == &"battery":
 			var charge: float = _battery_charge(enemy)
@@ -1533,13 +1566,19 @@ func _draw_effect(kind: StringName, fx: Dictionary) -> void:
 		var rows: Vector2i = look.flares
 		var col := clampi(int(6.0 * (max_ttl - ttl) / max_ttl), 0, 5)
 		Art.frame(self, look.flare, FLARE_FRAME, col, rows.y if kind == &"muzzle" else rows.x, FLARE_PIVOT, pos)
-		if kind != &"spark_joined":
-			return
+		return
 	match kind:
 		&"spark":
 			_draw_spark(0, ttl, max_ttl, pos)
 		&"spark_joined":
-			_draw_spark(1, ttl, max_ttl, pos)
+			# Start at both real contacts, then converge into a single expanding ring.
+			var age := max_ttl - ttl
+			if age < 3:
+				var inward := age / 3.0
+				_draw_spark(0, 5 - age, 9, fx.first.lerp(pos, inward))
+				_draw_spark(0, 5 - age, 9, fx.second.lerp(pos, inward))
+			else:
+				_draw_spark(1, ttl, max_ttl - 3, pos)
 		&"pickup":
 			_draw_spark(2, ttl, max_ttl, encounter.ship)
 		&"hull_hit":
@@ -1547,11 +1586,17 @@ func _draw_effect(kind: StringName, fx: Dictionary) -> void:
 		&"immune_block":
 			_draw_immune_block(pos, ttl, max_ttl)
 		&"ping":
-			# A shot that stopped on steel, or on a Warden's shield.
-			var spread := 2.0 + (max_ttl - ttl)
+			# A flat stop and two falling flecks, never a damage star.
+			var age := max_ttl - ttl
 			var ink := Campaign.SHIELD if fx.shield else Color("ffe8c0")
-			for way: Vector2 in [Vector2(-1, 0.4), Vector2(1, 0.4), Vector2(-0.6, 1), Vector2(0.6, 1)]:
-				draw_rect(Rect2((pos + way * spread).round() - Vector2.ONE, Vector2(2, 2)), ink)
+			var half := 7 - age
+			var p := pos.round()
+			draw_rect(Rect2(p - Vector2(half + 1, 2), Vector2(half * 2 + 2, 4)), INK)
+			draw_rect(Rect2(p - Vector2(half, 1), Vector2(half * 2, 2)), ink)
+			for side: int in SIDES:
+				draw_rect(Rect2(p + Vector2(side * (4 + age), 2 + age), Vector2(2, 2)), ink)
+		&"opening":
+			_draw_release(pos.round(), max_ttl - ttl)
 		&"muzzle":
 			_draw_spark(int(fx.get("row", 4)), ttl, max_ttl, pos)
 		&"muzzle_enemy":
@@ -1559,10 +1604,35 @@ func _draw_effect(kind: StringName, fx: Dictionary) -> void:
 		&"shatter":
 			var col := clampi(int(8.0 * (max_ttl - ttl) / max_ttl), 0, 7)
 			Art.frame(self, TEX_SHARDS, ENEMY_FRAME, col, fx.row, ENEMY_PIVOT, pos)
-		&"explosion", &"clamp_break":
+		&"clamp_break":
+			_draw_burst(3, ttl, max_ttl, pos)
+			# Two broken plates tumble apart, with a bright sheared edge.
+			var age := max_ttl - ttl
+			for side: int in SIDES:
+				var p := (pos + Vector2(side * (8 + 1.6 * age), 0.11 * age * age - 2.0 * age)).round()
+				var w := 3 if age % 8 < 4 else 8
+				var fade := minf(1.0, ttl / 8.0)
+				draw_rect(Rect2(p - Vector2.ONE, Vector2(w + 2, 8)), Color(INK, fade))
+				draw_rect(Rect2(p, Vector2(w, 6)), Color(Color("708593"), fade))
+				draw_rect(Rect2(p, Vector2(w, 2)), Color(Color("ffeed0"), fade))
+		&"explosion":
 			_draw_burst(int(fx.get("row", 0)), ttl, max_ttl, pos)
 		_:
 			pass
+
+
+## Paired shutter teeth pull away sideways, leaving the center, muzzle
+## and health strip uncovered. They mark no lane or projectile trajectory.
+func _draw_release(at: Vector2, age: int) -> void:
+	var travel := roundf(19.0 * Motion.ease_out(Motion.unit(age, 15)))
+	var fade := minf(1.0, (OPEN_TICKS - age) / 9.0)
+	for side: int in SIDES:
+		var p := at + Vector2(side * (22 + travel), -4)
+		for tooth in 3:
+			var edge := p + Vector2(side * (3 if tooth == 1 else 0), tooth * 7 - 7)
+			draw_rect(Rect2(edge - Vector2(4, 3), Vector2(8, 7)), Color(INK, fade))
+			draw_rect(Rect2(edge - Vector2(3, 2), Vector2(6, 5)), Color(MINT, fade))
+			draw_rect(Rect2(edge - Vector2(2, 2), Vector2(4, 2)), Color(Color.WHITE, fade))
 
 
 func _draw_immune_block(pos: Vector2, ttl: int, max_ttl: int) -> void:
@@ -1689,7 +1759,7 @@ func _draw_fighter_screen() -> void:
 	for i in _berths.size():
 		var look := _look(Main.FIGHTERS[_berths[i].craft])
 		var berth := Vector2(bay.position.x + 50.0 if i == 0 else bay.end.x - 50.0, _berth_y(bay, pad) - _hoist(bay, pad, i))
-		Art.frame_clipped(self, look.sheet, FIGHTER_FRAME, 2, look.row, FIGHTER_PIVOT, berth, below_strip, Color(0.62, 0.70, 0.80))
+		Art.frame_clipped(self, ShipColors.sheet(look.sheet, _finish), FIGHTER_FRAME, 2, look.row, FIGHTER_PIVOT, berth, below_strip, Color(0.62, 0.70, 0.80))
 	_draw_demo(bay, pad, fighter, tick)
 
 
@@ -1755,7 +1825,7 @@ func _advance_hangar() -> void:
 	for stray in _strays:
 		stray.velocity += stray.push
 		stray.at += stray.velocity
-	_strays = _age(_strays)
+	_age(_strays)
 
 
 ## Rounds and targets from the gun just swapped out finish their flight.
@@ -1898,7 +1968,7 @@ func _draw_hero(bay: Rect2, pad: Vector2, slot: int, tick: int) -> void:
 		var burn := _burn(_bay_flight.surge, _bay_flight.frame, side) * int(HERO_SCALE)
 		_draw_long_flame(TEX_HERO_FLAME, Vector2i(80, 96), posmod(int((tick + side) / 3.0), 4), Vector2(40, 16),
 			craft + Vector2(side * engine, 56), burn, Vector2i(23, 28), bay)
-	Art.frame_clipped(self, TEX_HERO, HERO_FRAME, bank, look.hero, HERO_PIVOT, craft, bay)
+	Art.frame_clipped(self, ShipColors.sheet(TEX_HERO, _finish), HERO_FRAME, bank, look.hero, HERO_PIVOT, craft, bay)
 	var chosen := index == int(main.fighter_index)
 	var mode: int = main.gun_mode if chosen else main.gun_of(index)
 	var seated := _mount if chosen else float(mode)

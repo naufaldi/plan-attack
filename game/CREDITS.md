@@ -139,8 +139,9 @@ or third-party music were used. Project-original work, no external licences.
 | `shot_spread1` to `shot_spread3` | Spread fan by rank |
 | `sector_chime` | Flight crosses into the next sector |
 | `hit` | Friendly shot lands |
+| `hit_pair` | Two shots of the same volley group land together on one target, a short rising double strike |
 | `break` | Enemy destroyed |
-| `warn` | Sentry or hopper starts charging |
+| `warn` | Sentry, hopper or boss starts charging |
 | `warn_low` | Beam gun, turret or transmitter charges |
 | `warn_heavy` | Siege Tower locks its bore |
 | `fan_fire` | Turret, Echo, hopper or transmitter fires |
@@ -149,7 +150,7 @@ or third-party music were used. Project-original work, no external licences.
 | `cell` | Cell collected |
 | `hull` | Fighter takes a hull hit |
 | `clamp_break` | A clamp, arm or transmitter breaks |
-| `drive_open` | Deadbolt drive or Choirmaster core opens |
+| `drive_open` | Boss core opens (the Shear uses its own jam cue) |
 | `clear` | Any boss destroyed |
 | `winch` | Winch charge, pull or slab drop |
 | `clank` | A shot stops on a wreck |
