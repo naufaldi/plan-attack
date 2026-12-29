@@ -2928,7 +2928,9 @@ func test_flow_choose_sweeper_both_cells_loss_retry_win_replay() -> void:
 				hits += 1
 	check(main.encounter.ticks, 7200, "reached 2:00")
 	check(main.encounter.phase, Encounter.Phase.CLAMPS, "Deadbolt's clamp phase begins")
-	check(collects, [[1428, 2], [5190, 3]], "collected both cells: rank 2, then rank 3")
+	# With the delayed W6 flank the pilot breaks the second skiff at 5068.
+	var expected_pickups := [[1428, 2], [5178, 3]]
+	check(collects, expected_pickups, "collected both cells: rank 2, then rank 3")
 	check(main.encounter.rank, 3, "fought the boss at rank 3")
 	check(hits, 0, "approach cleared without a hit")
 	check(main.encounter.hull, 4, "full hull at the boss")
@@ -2971,7 +2973,7 @@ func test_flow_choose_sweeper_both_cells_loss_retry_win_replay() -> void:
 	check(main.encounter.ticks, 1, "retried run ticked once")
 	# 6. Win the retried run: both cells again, then Deadbolt's drive.
 	var win_info: Dictionary = run_scripted_stage(main, true)
-	check(win_info.collects, [[1428, 2], [5190, 3]], "retried run collects both cells again")
+	check(win_info.collects, expected_pickups, "retried run collects both cells again")
 	check(win_info.hull_hits, 0, "retried run takes no hits")
 	check(main.screen, Main.Screen.VICTORY, "winning enters the convoy sequence")
 	check(main.encounter.outcome, Encounter.Outcome.WON, "the retried Sweeper run wins")
