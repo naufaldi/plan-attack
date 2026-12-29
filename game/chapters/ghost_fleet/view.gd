@@ -31,7 +31,7 @@ func _init() -> void:
 			"name": "NEEDLE", "role": "RAIDER", "source": "RAM", "hp": &"needle_health",
 			"sprite": &"needle", "story": "A BOARDING CRAFT HIDES IN THE OLD FLEET'S WAKE.",
 			"attack": "SHOWS ITS HULL, LOCKS YOUR POSITION AND DIVES.",
-			"counter": "STEP OFF THE DOTTED LINE WHEN THE HULL APPEARS.",
+			"counter": "SLIP TO ONE SIDE WHEN ITS NOSE LIGHTS UP.",
 		},
 		&"foe_corsair": {
 			"name": "CORSAIR", "role": "AMBUSH", "source": "SHOT/RAM", "hp": &"corsair_health",
@@ -59,7 +59,7 @@ func _init() -> void:
 		},
 	}
 	tips = {
-		&"needle": ["NEEDLE", "MOVE OFF THE LINE ON REVEAL."],
+		&"needle": ["NEEDLE", "DODGE WHEN ITS NOSE LIGHTS UP."],
 		&"corsair": ["CORSAIR", "DODGE THE DART AND THE DIVE."],
 		&"pale_admiral": ["PALE ADMIRAL", "MOVE PAST THE OUTER DART."],
 	}
@@ -107,10 +107,10 @@ func owns(body: Encounter.Enemy) -> bool:
 func enemy(v: Node2D, body: Encounter.Enemy, _e: Encounter, tint: Color) -> void:
 	var at := body.position.round()
 	var age := body.move_ticks
-	var dir := Vector2.DOWN if age < Rules.REVEAL or body.flashing else body.lock_direction
+	var dir := Vector2.DOWN if age < Rules.REVEAL else body.lock_direction
 	for s: int in [-1, 1]:
 		for i in 8:
-			var p := at - dir * (12 + i * 6 + age % 6) + Vector2(s * (6 + i), 0)
+			var p := at - dir * (12 + i * 6 + age % 6) + dir.orthogonal() * s * (6 + i)
 			v.draw_rect(Rect2(p.round(), Vector2(2, 5)), Color(Art.WAKE, 0.8 - i * 0.09))
 	if age < Rules.REVEAL:
 		# Broken, oppositely shifting scan lines. No solid plate before lock.
@@ -122,33 +122,26 @@ func enemy(v: Node2D, body: Encounter.Enemy, _e: Encounter, tint: Color) -> void
 			v.draw_rect(Rect2(p, Vector2(5, 2)), Art.WAKE)
 			v.draw_rect(Rect2(p + Vector2(2 * w - 5, 0), Vector2(5, 2)), Art.WAKE)
 	else:
-		art.draw(v, body.kind, at, tint)
+		# Point the bow at the committed target. No aim guides across the playfield.
+		v.draw_set_transform(at, Vector2.DOWN.angle_to(dir))
+		art.draw(v, body.kind, Vector2.ZERO, tint)
+		v.draw_set_transform(Vector2.ZERO)
 
 
 func overlay(v: Node2D, e: Encounter) -> void:
 	for body in e.enemies:
 		if owns(body) and body.flashing:
 			var progress: float = float(e.ticks - body.flash_start_tick) / e.stage.reveal_ticks
-			_lock(v, body.position, body.lock_direction, progress)
-			_charge(v, body.position + Vector2(0, -28), progress)
-			var p := body.position + body.lock_direction * 20
-			v.draw_rect(Rect2(p.round() - Vector2(3, 3), Vector2(6, 6)), LIGHT)
-
-
-static func _lock(v: Node2D, origin: Vector2, dir: Vector2, progress: float) -> void:
-	for i in range(32, 640, 18):
-		var p := (origin + dir * i).round()
-		if not Rect2(0, 72, 360, 568).has_point(p):
-			break
-		var q := (p + dir * 6).round()
-		v.draw_line(p, q, Art.INK, 4)
-		v.draw_line(p, q, LIGHT if progress > 0.72 else AMBER, 2)
+			_charge(v, Rules.nose(body), progress)
 
 
 static func _charge(v: Node2D, pos: Vector2, progress: float) -> void:
-	var half := 25 - roundi(clampf(progress, 0, 1) * 23)
-	v.draw_rect(Rect2(pos.x - 25, pos.y, 50, 4), Art.INK)
-	v.draw_rect(Rect2(pos.x - half, pos.y + 1, half * 2, 2), AMBER)
+	var center := pos.round()
+	var radius := 3 + roundi(progress * 5)
+	v.draw_rect(Rect2(center - Vector2.ONE * (radius + 1), Vector2.ONE * (radius + 1) * 2), Art.INK)
+	v.draw_rect(Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2), AMBER)
+	var core := 1 + roundi(progress * 4)
+	v.draw_rect(Rect2(center - Vector2.ONE * core, Vector2.ONE * core * 2), LIGHT)
 
 
 func boss(v: Node2D, e: Encounter, fall: float) -> void:
@@ -168,14 +161,12 @@ func boss(v: Node2D, e: Encounter, fall: float) -> void:
 		return
 	if admiral.warning:
 		var progress: float = float(admiral.age - Admiral.SCAN) / e.stage.reveal_ticks
-		_charge(v, at + Vector2(0, -44), progress)
 		for side in range(-1, 2):
-			_lock(v, at, admiral.aim.rotated(side * Admiral.SPREAD), progress)
-	if admiral.exposed:
-		for side in [-1, 1]:
-			var edge := at + Vector2(34 * side, 24)
-			v.draw_line(edge, edge + Vector2(-side * 9, 0), LIGHT, 3)
-			v.draw_line(edge, edge + Vector2(0, -8), LIGHT, 3)
+			var tip := admiral.muzzle(side)
+			var socket := tip - admiral.aim.rotated(side * Admiral.SPREAD) * 10
+			v.draw_line(socket, tip, Art.INK, 7)
+			v.draw_line(socket, tip, AMBER, 3)
+			_charge(v, tip, progress * 0.5)
 	v.draw_rect(Rect2(at + Vector2(-34, 34), Vector2(68, 7)), Art.INK)
 	var width := ceili(64.0 * admiral.health / admiral.maximum)
 	v.draw_rect(Rect2(at + Vector2(-32, 36), Vector2(width, 3)), Art.WAKE)

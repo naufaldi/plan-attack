@@ -97,7 +97,7 @@ static func rotor(heart: bool) -> Image:
 	return b.inked()
 
 
-static func needle() -> Image:
+static func auger() -> Image:
 	var b := Brush.new(34, 40)
 	for side: int in [-1, 1]:
 		b.plate([side * 14, -15, side * 12, 3, side * 4, 10, 0, -4], BRASS)

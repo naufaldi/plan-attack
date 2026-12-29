@@ -1,6 +1,6 @@
 extends ChapterRules
 ## A wake settles at the top of the field. Its lock is sampled exactly once,
-## when the hull appears. Both the dart and the dive follow the drawn line.
+## when the hull appears. The lit nose, dart and dive share that bearing.
 
 const REVEAL := 64
 const PERCH := 120.0
@@ -40,11 +40,15 @@ func move(e: Encounter) -> void:
 		elif age == launch:
 			body.flashing = false
 			if body.kind == &"corsair":
-				dart(e, body.position + body.lock_direction * 20, body.lock_direction, body.kind)
+				dart(e, nose(body), body.lock_direction, body.kind)
 		elif age > launch:
 			body.position += body.lock_direction * e.stage.rush_speed / 60.0
 			if not Rect2(Vector2.ZERO, Encounter.ARENA).grow(26).has_point(body.position):
 				body.leave_tick = e.ticks
+
+
+static func nose(body: Encounter.Enemy) -> Vector2:
+	return body.position + body.lock_direction * 20
 
 
 static func dart(e: Encounter, at: Vector2, direction: Vector2, source: StringName) -> void:

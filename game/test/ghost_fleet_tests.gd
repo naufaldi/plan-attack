@@ -40,6 +40,7 @@ func test_fleet_reveal_and_commit() -> void:
 	var origin := body.position
 	e.step(Vector2.ZERO)
 	t.check([e.enemy_shots.size(), e.rules.can_contact(e, body)], [1, true], "launch after reveal")
+	t.check(e.enemy_shots[0].prev_position, Rules.nose(body), "dart starts at the charging nose")
 	var direction := origin.direction_to(target)
 	t.check(e.enemy_shots[0].velocity.normalized().is_equal_approx(direction), true, "dart ignores later steering")
 	e.step(Vector2.ZERO)
@@ -68,6 +69,9 @@ func test_fleet_openings() -> void:
 				var targets := boss.targets(e)
 				t.check(targets.size(), 1, "only command hull takes damage")
 				t.check(targets[0].pos, Admiral.BERTHS[boss.slot], "real target matches insignia")
+				t.check(e.enemy_shots.size(), 3, "one dart per port")
+				for i in e.enemy_shots.size():
+					t.check(e.enemy_shots[i].prev_position, boss.muzzle(i - 1), "each dart leaves its lit port")
 				slots[boss.slot] = true
 			e.step(Vector2(clampf(x - e.ship.x, -6, 6), 0) if age >= Admiral.SCAN + 12 else Vector2.ZERO)
 	t.check(slots.size(), 3, "all three berths host a real opening")

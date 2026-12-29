@@ -178,5 +178,5 @@ func test_view() -> void:
 	for key in view.roster:
 		var stats := view.threat_stats(stage, key)
 		t.check(stats.x > 0 or key == &"foe_well", true, "profile reads tuned health")
-	for source in [&"needle", &"anchor_pulse", &"sentry"]:
+	for source in [&"auger", &"anchor_pulse", &"sentry"]:
 		t.check(view.tips.has(source), true, "counter for %s" % source)

@@ -3,16 +3,16 @@ extends ChapterRules
 const RADIUS := 128.0
 const ACCELERATION := 255.0
 const STEER := 0.26
-const NEEDLE_SIZE := Vector2(26, 32)
+const AUGER_SIZE := Vector2(26, 32)
 
 var wells := PackedVector2Array()
 var polarity := 1
 
 
 func configure_enemy(e: Encounter, enemy: Encounter.Enemy, _entry: Dictionary) -> void:
-	if enemy.kind == &"needle":
-		enemy.size = NEEDLE_SIZE
-		enemy.health = e.stage.needle_health
+	if enemy.kind == &"auger":
+		enemy.size = AUGER_SIZE
+		enemy.health = e.stage.auger_health
 
 
 func plan(e: Encounter) -> void:
@@ -70,7 +70,7 @@ func move_shot(_e: Encounter, shot: Encounter.Projectile, _friendly: bool) -> vo
 
 func move(e: Encounter) -> void:
 	for body in e.enemies:
-		if body.kind == &"needle":
+		if body.kind == &"auger":
 			var age := e.ticks - body.entry_tick
 			var side := 1 if body.move_start.x < 180 else -1
 			body.position = body.move_start + Vector2(side * 38 * sin(age * TAU / 180.0), age * 3)

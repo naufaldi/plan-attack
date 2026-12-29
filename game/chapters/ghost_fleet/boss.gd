@@ -46,7 +46,12 @@ func plan(e: Encounter) -> void:
 	if age == fire_at and not preview:
 		for side in range(-1, 2):
 			var direction := aim.rotated(side * SPREAD)
-			Rules.dart(e, core_position(e.stage) + direction * 28, direction, &"pale_admiral")
+			Rules.dart(e, muzzle(side), direction, &"pale_admiral")
+
+
+func muzzle(side: int) -> Vector2:
+	# The three barrels pivot on separate sockets across the Admiral's bow.
+	return BERTHS[slot] + Vector2(-side * 15, 18) + aim.rotated(side * SPREAD) * 10
 
 
 func core_position(_stage: LaunchRail) -> Vector2:

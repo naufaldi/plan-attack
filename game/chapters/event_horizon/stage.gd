@@ -3,7 +3,7 @@ extends LaunchRail
 const Rules = preload("rules.gd")
 const Anchor = preload("boss.gd")
 
-var needle_health := 5
+var auger_health := 5
 var stabilizer_health := 36
 var anchor_health := 84
 var pulse_speed := 205.0
@@ -30,7 +30,7 @@ func make_boss() -> BossFight:
 
 func apply_chapter_difficulty(difficulty: Difficulty) -> void:
 	var hp := difficulty.health_percent / 100.0
-	needle_health = roundi(needle_health * hp)
+	auger_health = roundi(auger_health * hp)
 	stabilizer_health = roundi(stabilizer_health * hp)
 	anchor_health = roundi(anchor_health * hp)
 	pulse_speed *= difficulty.shot_speed_percent / 100.0
@@ -81,7 +81,7 @@ func schedule(level: int) -> Array[Dictionary]:
 			"y": 136, "flashes": PackedInt32Array(row.slice(2)), "leave_tick": row.back() + 100})
 	for row: Array in flights:
 		for x: int in row.slice(1):
-			entries.append({"tick": row[0], "kind": &"needle", "move": &"chapter",
+			entries.append({"tick": row[0], "kind": &"auger", "move": &"chapter",
 				"x": x, "y": -16, "leave_tick": row[0] + 224})
 	for tick in [1200, 4860]:
 		entries.append({"tick": tick, "kind": &"skiff", "move": &"skiff_down",

@@ -30,8 +30,8 @@ func _init() -> void:
 		"NELL COUNTS THE ESCORTS INTO PORT. AT THE LAST TWO BLINKS SHE SWITCHES OFF THE BEACON.",
 	]
 	roster = {
-		&"foe_needle": {
-			"name": "NEEDLE", "role": "INTERCEPTOR", "source": "RAM", "hp": &"needle_health",
+		&"foe_auger": {
+			"name": "AUGER", "role": "INTERCEPTOR", "source": "RAM", "hp": &"auger_health",
 			"story": "A ROUTE PROBE WITH A CUTTING TIP FOR ICE.",
 			"attack": "SWINGS IN AND OUT AS IT DIVES. THE TIP CAN RAM YOU.",
 			"counter": "CROSS BEHIND ITS TAIL OR FIRE INTO THE TURN.",
@@ -68,7 +68,7 @@ func _init() -> void:
 		},
 	}
 	tips = {
-		&"needle": ["NEEDLE", "SLIP PAST THE SIDE OF ITS DIVE."],
+		&"auger": ["AUGER", "SLIP PAST THE SIDE OF ITS DIVE."],
 		&"sentry": ["SENTRY", "DODGE AFTER THE FLASH. WATCH THE CURVE."],
 		&"anchor_pulse": ["THE ANCHOR", "SLIP BETWEEN THE THREE CURVING SHOTS."],
 	}
@@ -81,7 +81,7 @@ func warm() -> void:
 	textures[&"bridge"] = ImageTexture.create_from_image(Art.bridge())
 	textures[&"foe_stabilizer"] = ImageTexture.create_from_image(Art.rotor(false))
 	textures[&"foe_anchor"] = ImageTexture.create_from_image(Art.rotor(true))
-	textures[&"foe_needle"] = ImageTexture.create_from_image(Art.needle())
+	textures[&"foe_auger"] = ImageTexture.create_from_image(Art.auger())
 	textures[&"foe_well"] = ImageTexture.create_from_image(Art.well())
 	textures[&"escort"] = ImageTexture.create_from_image(Art.escort())
 	textures[&"shard"] = ImageTexture.create_from_image(Art.shard())
@@ -155,11 +155,11 @@ func _arrows(v: Node2D, center: Vector2, polarity: int, tick: int) -> void:
 
 
 func owns(body: Encounter.Enemy) -> bool:
-	return body.kind == &"needle"
+	return body.kind == &"auger"
 
 
 func enemy(v: Node2D, body: Encounter.Enemy, _e: Encounter, tint: Color) -> void:
-	_sprite(v, &"foe_needle", body.position, tint)
+	_sprite(v, &"foe_auger", body.position, tint)
 
 
 func overlay(v: Node2D, e: Encounter) -> void:
@@ -169,12 +169,15 @@ func overlay(v: Node2D, e: Encounter) -> void:
 		for center in [Vector2(128, 348), Vector2(232, 348)]:
 			_arrows(v, center, e.boss.polarity, e.ticks)
 	if e.boss.charging:
+		var muzzle := Anchor.MUZZLE
 		for angle: float in Anchor.FAN:
 			var aim: Vector2 = e.boss.locked.rotated(angle)
-			var muzzle := Anchor.MUZZLE
-			v.draw_line(muzzle, muzzle + aim * 22, Art.INK, 6)
-			v.draw_line(muzzle, muzzle + aim * 22, Art.FIRE, 4)
-			v.draw_rect(Rect2((muzzle + aim * 22).round() - Vector2(2, 2), Vector2(5, 5)), Art.LIGHT)
+			v.draw_line(muzzle - aim * 16, muzzle, Art.INK, 6)
+			v.draw_line(muzzle - aim * 16, muzzle, Art.FIRE, 4)
+		var charge: float = 1.0 - float(e.stage.cycle_ticks - 1 - e.boss.age) / e.stage.lock_ticks
+		var radius := 3 + roundi(charge * 5)
+		v.draw_rect(Rect2(muzzle - Vector2.ONE * (radius + 2), Vector2.ONE * (radius + 2) * 2), Art.INK)
+		v.draw_rect(Rect2(muzzle - Vector2.ONE * radius, Vector2.ONE * radius * 2), Art.LIGHT)
 
 
 func boss(v: Node2D, e: Encounter, fall: float) -> void:
@@ -224,6 +227,6 @@ func portrait(canvas: Control, action: StringName, box: Rect2, detailed: bool) -
 			Atlas.frame_clipped(canvas, textures[action], Vector2i(258, 258), 0, 0,
 				Vector2(129, 129), pos, box)
 			return
-		elif detailed and action == &"foe_needle":
+		elif detailed and action == &"foe_auger":
 			scale = 1.6
 		_sprite(canvas, action, pos, Color.WHITE, scale)

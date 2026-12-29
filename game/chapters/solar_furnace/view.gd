@@ -120,13 +120,15 @@ func scenery(v: Node2D, e: Encounter, scroll: float, visible: Rect2) -> void:
 		_projection(v, e, visible.end.y)
 
 
-## The projected strip is the full width of the shade. Broken edges mean
-## charge, continuous edges and falling streaks mean discharge.
+## The shield casts its actual moving shadow on the deck. Only the lamp
+## signals the charge. Falling sparks and bright edges start at discharge.
 func _projection(v: Node2D, e: Encounter, bottom: float) -> void:
 	var width: float = e.stage.shade_width
 	var left := roundf(e.rules.shade_x - width * 0.5)
 	var right := left + width
 	var y := _blade_y(e)
+	if e.rules.charging:
+		v.draw_rect(Rect2(0, y, 360, bottom - y), Color("ffc76a70"))
 	v.draw_rect(Rect2(left, y, width, bottom - y), SHADE)
 	if e.rules.live:
 		for area in [Rect2(0, y, left, bottom - y), Rect2(right, y, 360 - right, bottom - y)]:
@@ -136,15 +138,6 @@ func _projection(v: Node2D, e: Encounter, bottom: float) -> void:
 				v.draw_rect(Rect2(x, top, 2, 36 + x % 59), Color("ffbb6380"))
 		for x in [left, right - 3]:
 			v.draw_rect(Rect2(x, y, 3, bottom - y), Art.WHITE)
-	else:
-		for row in range(int(y), int(bottom), 20):
-			for x in [left, right - 3]:
-				v.draw_rect(Rect2(x, row, 3, 12), Art.LIGHT)
-		for s in [-1, 1]:
-			var edge := left if s == -1 else right
-			for row in [264, 400, 536]:
-				for j in 6:
-					v.draw_rect(Rect2(edge + s * (5 + j * 2) - 1, row - j * 2, 3, 4 + j * 4), Art.WHITE)
 
 
 func _blade_y(e: Encounter) -> float:
