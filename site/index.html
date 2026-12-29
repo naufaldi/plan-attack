@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@ui-sdk/web@0.1.0-beta.26/; style-src 'self' 'sha256-cEReegDi9rwqo6z2ihrxKQ8n5PBz6Rqn0LjZkNcUG/8='; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Break Orbit: play in your browser or on Android</title>
-<meta name="description" content="Fly six chapters of Break Orbit, a portrait arcade shooter. Dodge solar flares, spot cloaked ships and steer through gravity wells. Play online or download the Android test build.">
+<meta name="description" content="Fly six chapters of Break Orbit, race the Daily clock or survive Endless laps. Play this portrait arcade shooter in your browser or download the Android test build.">
 <meta name="theme-color" content="#03070f">
 <link rel="icon" href="art/orbit.png" type="image/png">
 <link rel="preload" href="art/orbit_relay.ttf" as="font" type="font/ttf" crossorigin>
@@ -53,6 +53,17 @@
     </div>
     <p class="facts" id="apk-facts">Android test build {{VERSION}}, {{APK_MB}} MB. Needs {{ANDROID}} or later on a {{ABI}} phone.</p>
   </div>
+</section>
+
+<section class="wrap intro records" aria-labelledby="arcade-title">
+  <h2 id="arcade-title">Arcade in {{VERSION}}</h2>
+  <p>Open Arcade in the hangar to fly Launch Rail two more ways. Both challenges are open from the start. Only campaign flights unlock chapters and earn medals.</p>
+  <dl>
+    <div><dt>Daily</dt><dd>Beat your best time on Normal. Each UTC day sets the fighter, gun and attack pattern. Retry keeps the same setup, even past midnight.</dd></div>
+    <div><dt>Endless</dt><dd>Pick your fighter and gun. Lap two switches from Normal to Hard. Hull damage carries over. Beat your best by surviving more laps and sectors.</dd></div>
+    <div><dt>Colors</dt><dd>Clear Chapter 1 for Ember and Chapter 3 for Aurora. Earlier clears count. Preview and equip a color without changing how your fighter flies.</dd></div>
+  </dl>
+  <p><strong>Playtest</strong> is off by default. Start it to keep anonymous notes on this device for this session only. Nothing uploads. Stop and view the last 20 attempts before you leave. Clear the notes before handing over the device.</p>
 </section>
 
 <section class="hangar" aria-labelledby="hangar-title">
@@ -196,14 +207,14 @@
     </li>
   </ol>
   <div class="wrap intro records">
-    <h2>Beat your time</h2>
+    <h2>Beat your time. Earn an S.</h2>
     <p>Retry and Replay keep your chapter and loadout, but your gun starts at rank 1. Each chapter tracks your fastest clear and medals separately on Easy, Normal and Hard. A slower run keeps your best.</p>
     <dl>
       <div><dt>Untouched</dt><dd>Finish without taking hull damage.</dd></div>
       <div><dt>Fully Charged</dt><dd>Collect both cells and finish the chapter.</dd></div>
       <div><dt>Stock Guns</dt><dd>Clear the chapter at rank 1.</dd></div>
     </dl>
-    <p>Medals are optional. They don’t boost your guns or unlock chapters.</p>
+    <p>The map shows your mastery grade for each chapter and difficulty. Clear with no medals for C. One distinct medal earns B, two earn A and all three earn S. Medals add up across runs, even slower ones. They don’t boost your guns or unlock chapters.</p>
   </div>
 </section>
 
@@ -229,7 +240,7 @@
     </div>
     <div class="build">
       <h3>This is a test build</h3>
-      <p id="build-note">Unlocks, medals and best times stay on this device. The app and browser save separately. Without local storage, progress lasts only for this session. Restarting ends your run and resets your loadout.</p>
+      <p id="build-note">Unlocks, medals, best times, Endless records and your equipped color stay on this device. The app and browser save separately. Without local storage, progress lasts only for this session. Restarting ends your run, resets your loadout and erases Playtest notes.</p>
       <p>Phone performance is still unmeasured. A future signing key change may require a fresh install.</p>
       <dl>
         <div><dt>Version</dt><dd>{{VERSION}} ({{VERSION_CODE}}), {{BUILD_TYPE}}</dd></div>
