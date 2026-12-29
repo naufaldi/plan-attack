@@ -6,17 +6,19 @@ Use the [product requirements](prd.md) and [technical requirements](trd.md) for 
 
 ## Play the prototype
 
-[Play on Cloudflare](https://break-orbit.pages.dev/play/) or [download the Android test APK](https://break-orbit.pages.dev/#install-title). Drag with a finger or a held mouse button. The Android build runs offline after installation. These links serve the published build. Check its version before comparing it with the 0.4 playtest candidate.
+[Play on Cloudflare](https://break-orbit.pages.dev/play/) or [download the Android test APK](https://break-orbit.pages.dev/#install-title). Drag with a finger or a held mouse button. The Android build runs offline after installation. These links serve the published build. Check its version before comparing it with the 0.5 playtest candidate (Android code 5).
 
 Build both exports from the same revision with [the site script](../AGENTS.md#tools). The browser uses a WebGL 2 release export. The arm64 Android APK is a debug build signed for testing. Compare its package, signing certificate and increasing version code with the previous download before testing an update. Check the generated filename, size, minimum Android version, permissions and SHA-256 against the APK.
 
-**Candidate restart check.** With a later chapter unlocked, open browser Restart from the map and again during a warning. Cancel or press Escape. Check that selections and unlocks survive and the warning stays paused until Resume. Confirm Restart and expect Rail Sweeper, Twin and Normal. Continue should show the furthest open chapter. Return to an earlier chapter to check its records. Repeat after a page reload and an Android process restart. During loading, Restart retries directly. On failure, check Try again and the APK link.
+**Candidate restart check.** With a later chapter unlocked, open browser Restart from the map and again during a warning. Cancel or press Escape. Check that selections and unlocks survive and the warning stays paused until Resume. Confirm Restart and expect Rail Sweeper, Twin and Normal. Tap **Choose** to see the furthest open chapter. Return to an earlier chapter to check its records. Repeat after a page reload and an Android process restart. During loading, Restart retries directly. On failure, check Try again and the APK link.
 
-**Local progress.** Only a completed dispatch can earn a record. Compare a faster replay with a slower one that earns a different medal. Check another difficulty separately. Closing during victory must leave the previous save intact. The app writes bounded JSON to `user://progress.json` and keeps a backup. Web also writes a synchronous copy under `break-orbit.progress` so a quick iframe restart can recover it. Saves merge the furthest completed chapter, fastest time and all medals before writing. Sequential stale tabs can merge achievements. Two tabs writing at exactly the same time can still race. The records are player-controlled, local and separate between the app and browser. With storage blocked, check the session warning and confirm you can still play and advance.
+**Local progress.** Only a completed campaign dispatch can earn campaign progress. Compare a faster replay with a slower one that earns a different medal. Check another difficulty separately. Closing during victory must leave the previous save intact. The app writes bounded JSON to `user://progress.json` and keeps a backup. Web also writes a synchronous copy under `break-orbit.progress` so a quick iframe restart can recover it. Saves merge the furthest completed chapter, fastest time and all medals before writing. Sequential stale tabs can merge achievements. Two tabs writing at exactly the same time can still race. The records are player-controlled, local and separate between the app and browser. With storage blocked, check the session warning and confirm you can still play and advance.
 
-**iPhone.** Safari support is unverified. Try the browser build on an iPhone and record model, OS and browser version. Check WebGL 2 startup, drag, first-touch sound, switching apps, Resume and Retry. Desktop emulation cannot confirm these. A native iOS app is outside the MVP and would need a separate Godot export, a Mac with Xcode, an app ID, signing, provisioning and device testing. Store delivery would also need developer accounts, distribution signing, listings, privacy disclosures and review. Neither store delivery nor release credentials are assumed.
+**Later work.** Defer iOS and Google Play upload beyond 0.5. Safari support is unverified. For future iPhone testing, record model, OS and browser version. Check WebGL 2 startup, drag, first-touch sound, switching apps, Resume and Retry. Desktop emulation cannot confirm these. A native iOS app is outside the MVP and would need a separate Godot export, a Mac with Xcode, an app ID, signing, provisioning and device testing. Store delivery would also need developer accounts, distribution signing, listings, privacy disclosures and review. Neither store delivery nor release credentials are assumed.
 
-GitHub Actions publishes only to [Cloudflare Pages](https://break-orbit.pages.dev/) after a successful push to `main`, including a merge. A pull request builds and checks the complete site with a throwaway key. It cannot publish. The [Netlify address](https://break-orbit.netlify.app/) still serves the older single-stage build. Use the [Cloudflare commands](../AGENTS.md#tools) for a local rehearsal or an approved manual release.
+GitHub Actions targets [Cloudflare Pages](https://break-orbit.pages.dev/) after a successful push to `main`, including a merge. A pull request builds and checks the complete site with a throwaway key. It cannot publish. The [Netlify address](https://break-orbit.netlify.app/) still serves the older single-stage build. Keep the production token gap separate from PR results. A passing PR cannot establish that the publish job has a working Cloudflare credential. Treat automatic publication as unverified until the owner resolves that gap.
+
+For a local rehearsal, follow the [Cloudflare commands](../AGENTS.md#tools) through the loopback check. Stop there for a review PR. A merge triggers the production workflow and requires Naufaldi’s approval. Only with separate authorization to publish to `break-orbit` may the owner use the documented Wrangler fallback on the checked current main build. Confirm the signing certificate, packed files and destination first, then run the live check after upload. A failed live check leaves the upload in place. Rollback also needs approval.
 
 After the [project setup](../AGENTS.md#tools), run these commands from the repository root. Import once in a fresh checkout.
 
@@ -25,7 +27,7 @@ tools\godot.cmd --headless --path game --import
 tools\godot.cmd --path game
 ```
 
-In the hangar, use **<** and **>** to change craft, pick one of its two guns and a difficulty, press **Continue**, then **Launch**. The bay fires the gun you picked. On the map, **Field Log** or a sector pin opens the optional Field Log. On **Threats**, tap a portrait for health, damage and a dodge tip. Closing the log resets the selection. Drag with one finger or the left mouse button on Windows. The gun fires automatically. A new touch starts a new drag without moving the ship. Use **Pause** and **Resume** to stop and continue.
+In the hangar, use **<** and **>** to change craft, pick one of its two guns and a difficulty, press **Choose**, then **Launch**. The bay fires the gun you picked. On the map, **Field Log** or a sector pin opens the optional Field Log. On **Threats**, tap a portrait for health, damage and a dodge tip. Closing the log resets the selection. Drag with one finger or the left mouse button on Windows. The gun fires automatically. A new touch starts a new drag without moving the ship. Use **Pause** and **Resume** to stop and continue.
 
 After a clear, use **Next Chapter** for the next briefing, **Replay** to repeat that flight or **Map** to return to route selection. Retry after a loss keeps the chapter and loadout. Every new flight restores hull, starts the gun at rank 1 and puts both supply skiffs back on the route.
 
@@ -154,7 +156,7 @@ Tune health with rank 1 first, in every fighter. Count how many forward shots la
 
 ## 7. Connect the endings and reset
 
-Resolve damage together at the end of each simulation tick. Check for a defeated boss before zero hull so a simultaneous finish awards the clear. Trigger only one ending.
+For Campaign, resolve damage together at the end of each simulation tick. Check for a defeated boss before zero hull so a simultaneous finish awards the clear. Trigger only one ending.
 
 - **Before launch:** Show the selected fighter firing its selected gun in the hangar, with the difficulty picked, then the map with its four-sector picture, the briefing, **Launch**, **Back**, **Field Log** and sector pins. The optional log opens over the map on Route, Craft or Threats. A sector pin opens Route on that sector. Close and Back return to the map, and the log never lets a tap through to Launch or Back behind it. Back on the plain map returns to the fighters.
 - **During flight:** Keep the four-sector backdrop changes and HUD progress strip driven by encounter state. The strip fills over 0:00 to 1:50 and lights the lock pip at 2:00.
@@ -164,16 +166,31 @@ Resolve damage together at the end of each simulation tick. Check for a defeated
 
 Lose after collecting both cells, retry, win and replay. Check for leftover projectiles, live gates, missing drops or a boss already taking damage. Pause a warning and confirm that it has the same time left on Resume. Open the log from a sector pin and confirm the controls behind it stay inactive. After all six clears, change the fighter and replay an earlier chapter. A cold start should restore the initial loadout and all six unlocks.
 
+### Check Arcade on Android and Web
+
+Start from a returning campaign profile. Note the selected craft, gun, difficulty, locked chapters and bests. Open **Arcade** from the hangar.
+
+- **Daily.** Read the date, pattern and loadout. Lose, Retry, finish and Replay. Use an injected day in tests to cross UTC midnight. Reopen Daily to rotate. A slower clear must leave the faster time intact.
+- **Endless.** Finish the first lap with hull missing. Check that Hard starts with that hull, two available cells, rank 1 and an empty field. Continue past lap two, lose and Retry. Confirm the distance record survives and the new flight starts on Normal with full hull.
+- **Pause.** Leave during a warning. Return, cancel End run and Resume. The warning should continue from the same point. Confirm End run on a later attempt and check that no best changes. Return through Arcade to verify the original campaign selections and records.
+- **Colors and mastery.** Preview locked accents and try to equip one. Compare a Chapter 1 clear with a returning Chapter 3 profile. Equip an earned color, restart and check the hangar and flight. On one chapter and difficulty, earn Stock Guns and Fully Charged on separate clears. Check the cumulative grade and remaining goal, then switch difficulty to inspect a separate record.
+
+Repeat with storage unavailable. Check that the affected record shows a warning and play remains available. Restart should discard session notes even when durable campaign and Arcade records survive.
+
 ## 8. Hand over the phone
 
 Naufaldi runs [step 7](implementation-plan.md#7-decide-whether-it-is-fun) on the smallest available Android phone. Human testing and phone measurements are pending.
 
-1. Recruit five people who have never played or seen the game, even on video. Test them separately. Use anonymous paper notes, no analytics. Mute the phone and use a fresh test profile for each player. Record ID, phone and build.
-2. Say only "Try this flight." Give no hints. Time app open to first flight. Note craft, gun, difficulty, first confusion, W1 behavior, pickups sought or missed, and time and cause of loss or time to clear.
+**Optional notes.** Ask permission before enabling anything. Explain that the game keeps only this session’s attempt summaries in memory and sends nothing. Declining leaves recording off. For a volunteer, open **Arcade → Playtest → Start** before handing over the fresh profile, then return to the untouched hangar. Keep first-flight timing separate from setup. Never show other players’ data.
+
+After observation, return to **Playtest**, press **Stop** and use **View** with the player before closing the app or tab. Compare the route, loadout, sector, elapsed time, outcome, lethal cause, coarse location and follow-up with the observed run. Only the latest 20 attempts have individual rows. Flag truncation or a missing row. Record anonymous counts on paper, then confirm **Clear** and check the empty view with recording off before the next participant. An explicit End run counts as a quit. Pausing, losing focus or closing the app gives no evidence of intent.
+
+1. Recruit five people who have never played or seen the game, even on video. Test them separately. Use anonymous paper notes, no analytics. Mute the phone and use a fresh test profile for each player. Record only a participant number, phone model and build. Use the same starting conditions for all five.
+2. Say only "Try this flight." Give no hints. Time first sight of the hangar to first flight. Record startup time separately so setup never counts as player hesitation. Note craft, gun, difficulty, first confusion, W1 behavior, pickups sought or missed, and time and cause of loss or time to clear.
 3. When the first result controls appear, wait silently for 20 seconds. Record the first action and delay. Count a voluntary Retry or Replay once per person. Log map starts, Next Chapter, prompted runs and assisted skips separately. Let a repeat finish before asking questions.
 4. Ask "Talk me through that." Let them finish. Then ask "What changed your ship? What did the first enemies do? What hit you? What happened to the convoy?" Record their words without correcting them. Have them fly both remaining craft muted and ask "How did the three feel different?"
-5. Watch the first two unlocks and access to earlier chapters. Note use of cover, crossing a dark gate and responses to one and two blinks. Ask "Why did the order change?" before showing the Field Log. Listen for the missing Sable-4, Nell breaking the seal, Directive 4 targeting all five ships and the corrected order. Record how many reached each moment unaided and how many understood it. Keep log readers and assisted attempts separate.
-6. For players who continue, note who follows the shadow, recognizes the real command ship and adjusts to a reversed well without help. After a restart, watch which route they choose. Ask what they hope to improve on their next run.
+5. Verify a real first clear opens Scrap Belt and its briefing while Launch Rail stays available (A13). Track all five unlocks as reached, missed or assisted. Note use of cover, crossing a dark gate and responses to one and two blinks. Ask "Why did the order change?" before showing the Field Log. Listen for the missing Sable-4, Nell breaking the seal, Directive 4 targeting all five ships and the corrected order. Record how many reached each moment unaided and how many understood it. Keep log readers and assisted attempts separate.
+6. For players who continue, note who follows the shadow, recognizes the real command ship and adjusts to a reversed well without help. Review and clear optional notes before restarting, then watch which route they choose. Ask what they hope to improve on their next run.
 
 | Step 7 decision | Required out of five |
 | --- | --- |
@@ -181,7 +198,9 @@ Naufaldi runs [step 7](implementation-plan.md#7-decide-whether-it-is-fun) on the
 | A12 | At least four distinguish Latch, Rail Sweeper and Viper after flying all three muted |
 | A14 | At least four describe two different enemy behaviors after W1, such as scouts crossing and a sentry aiming |
 
-Report each count out of five. Mark missing observations and hold incomplete gates. A majority reaching flight within 20 seconds is a tentative usability signal. For a miss, follow step 7, change one thing and retest with fresh players. Bots cannot answer these questions.
+Report each count out of five. For each difficulty, record attempts to first clear, the number who tried it and how many stopped without clearing. Compare with tentative Easy 1–2, Normal 2–4 and Hard 5–10 attempts. Of the players who lost after 2:00, report how many started another run. Give the numerator and denominator and list map starts separately. Check a rank 1 and an upgraded clear per craft separately from first impressions. A session summary can corroborate a hit or replay. Only the player’s own explanation demonstrates understanding.
+
+Mark missing observations and hold incomplete gates. For the tentative 20-second app-to-flight signal, add startup and hangar-to-flight time. Flag any missing timing. For a miss, follow step 7, change one thing and retest with fresh players. Bots cannot answer these questions.
 
 ## 9. Check the candidate on phones
 
