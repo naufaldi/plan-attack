@@ -538,6 +538,8 @@ New shot cues stay below the warning level in amplitude; `warn_heavy` stays audi
 - **Text.** The display font leaves out a few marks, such as the comma and percent sign. Android supplies them from a system font. A browser doesn't, so the web build falls back to Godot's built-in font.
 - **Input.** `emulate_touch_from_mouse` is on for the web, so a held mouse button is the steering finger. The frame hides key presses from the engine. The game uses none, and the engine would otherwise block Tab and the browser's shortcuts.
 - **Pause.** `Main` also pauses on `NOTIFICATION_WM_WINDOW_FOCUS_OUT`, because the web build never sends `APPLICATION_FOCUS_OUT`. When the tab hides, the window loses focus or the frame gets too small, the frame takes focus off the canvas, which sends that notification.
+- **Session controls.** Once the game starts, Restart and Exit ask before discarding progress. Cancel and Escape leave the same game paused until Resume. During loading or after a failure, retry immediately. Each load gets a fresh frame so messages from an earlier attempt cannot replace the new game.
+- **Graphics recovery.** A WebGL 2 context can start and still display a black screen. A visible, focused frame checks a tiny local copy of the game at startup. A picture with color ends the check. Three opaque black samples a second apart show Try again and the APK link. Hidden, unreadable or inconclusive samples leave the game alone. No pixels leave the page.
 - **Sound** starts with the player's first press, as browsers require.
 - T12's target is for phones and stays unmeasured there. Report browser measurements with the computer they came from.
 
