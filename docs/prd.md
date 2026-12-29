@@ -77,7 +77,7 @@ The player gets one of everything the stage is about before 0:34: a target to ch
 | 0:20 | Chases the skiff and catches the cell | That made my gun bigger |
 | 0:30 | Watches the side shots hit scouts on both flanks | I want to see what it does next |
 
-- **R46.** The opening offers all six rows before 0:34 on Normal, in every fighter. A quick pilot can silence a sentry before it flashes, and anyone can miss the cell. The first scouts the side shots can reach arrive at 0:30 (tentative), so a player with a new gun soon has something to use it on. A parked fighter can survive the first 34 seconds on Normal, even with Viper's three hull points. Pilots who fly into scouts can lose earlier.
+- **R46.** The opening offers all six rows before 0:34 on Normal, in every fighter. A quick pilot can silence a sentry before it flashes, and anyone can miss the cell. Two unarmed scouts take turns on the flanks after the skiff. The first matched pair still arrives at 0:30. A third sentry warns at 0:32.5 and fires at 0:33.1 unless destroyed. A parked fighter can survive the first 34 seconds on Normal, even with Viper's three hull points. Pilots who fly into scouts can lose earlier.
 
 These are aims. No one has played it. Step 4 builds this part first, so it can be tried [in plain shapes](implementation-plan.md#4a-fly-the-opening) before the later waves and Deadbolt exist. Showing it to a few new people then is recommended, not required.
 
@@ -129,7 +129,7 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 
   The fighter still moves by the distance dragged (R1). Top speed only limits a fast swipe. Movement past the limit is dropped, so the fighter stops when the finger does.
 - **R54.** The hangar shows four bars of five steps: **HULL**, **SPEED**, **FIREPOWER** and **COVERAGE**. Hull and speed also show their real values. Firepower counts the damage one trigger pull puts straight ahead at rank 1, so it follows the gun mode. Coverage rates how wide the mode reaches. A line under the bay gives the real damage and rate.
-- **R55.** Three difficulties fly the same route, story and boss with different schedules and tuning. Normal is the Arcade pass, unchanged.
+- **R55.** Three difficulties fly the same route, story and boss with different schedules and tuning. Normal uses the Arcade balance with the flank formations in R46 and R49.
 
 | | Easy | Normal | Hard |
 | --- | --- | --- | --- |
@@ -202,6 +202,7 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 
 - **R42.** Pressure has a ceiling on every difficulty. At most two armed enemies are on screen at once, and only one of them warns at a time. Destroying an armed enemy cancels any attack it hasn't fired yet. Asteroids never attack and never count as armed. At most six scheduled enemies are on screen at once; a Large Asteroid's two Small fragments replace its body and never push the active count past eight.
 - **R49.** The original four subtypes and escort are joined by anchored rail towers and drifting shootable asteroids. All keep their rules in every fighter, gun mode and rank. The numbers here are for Normal. R55 lists what Easy and Hard change.
+  - **Scout:** a flanking scout banks out, dives back in and peels off. It commits to its route at entry. The pair escorting the W4 twin splits symmetrically and never shoots.
   - **Weave Scout:** a scout that weaves side to side as it descends. It never shoots and has 3 health.
   - **Bulwark:** a slow, heavy scout-role blocker with 12 health. In W5, W7 and W8 it flies ahead of a gun. Ramming its hull hurts the fighter on contact like every enemy body. It soaks shots aimed through its lane.
   - **Twin-Arc Sentry:** a sentry with 14 health and two visible muzzles that alternates two volleys, always starting with a pinch. In a **pinch**, each barrel locks its own line from its muzzle to the fighter. In a **spread**, the pair locks a symmetric narrow V, 14 degrees either side of its aim line. Aim is clamped so both shots head safely down. Each volley has its own 0.6 s flash and a fresh lock, and both barrels glow during it. Destroying it during the flash fires neither shot.
@@ -220,15 +221,15 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 | --- | --- | --- |
 | W1 Crossing | 0:00 | Chase the crossing scouts, or turn on the sentry before it fires |
 | W2 Bait | 0:09 | Draw the sentry's shot to one side, then swing back for the scouts |
-| W3 First skiff | 0:20 | Destroy the skiff and catch the cell in a quiet stretch |
-| W4 Flanks | 0:30 | See the side shots catch scouts while a right-flank Rail Turret sweeps three shots. A twin-arc sentry then takes over the middle among weaving scouts, before asteroids drift in that can crack and split |
+| W3 First skiff | 0:20 | Catch the cell while scouts enter on alternating flanks |
+| W4 Flanks | 0:30 | See the side shots catch scouts, dodge the right sentry, then face the Rail Turret. A diving pair and weavers screen the twin before the asteroids arrive |
 | W5 Battery | 0:52 | Break the bulwark or shoot past its edge at the battery behind it, and leave the center column each time that battery's muzzle charges |
 | W6 Turret and carriage | 1:05 | Pick a target while the left Rail Turret's sweeps take turns with the carriage battery, whose locked muzzle beams now cross the middle, and a Large Asteroid drifts through |
-| W7 Covered skiff | 1:20 | Bait the shielded twin-arc sentry away from the paused skiff drop, or let the cell go. Then slip between two closing scouts while a second twin-arc takes over |
+| W7 Covered skiff | 1:20 | Bait the shielded twin-arc sentry away from the paused skiff drop, or let the cell go. Then break the left scout screen or dodge the twin behind it as a scout crosses from the right |
 | W8 Siege gate | 1:38 | Choose which threat to silence first. A bulwark covers part of the Siege Tower, a twin-arc fires between its 2-hull shells, and a weaver and a Large Asteroid drift through. At rank 1, landing 60% of shots leaves some targets alive |
 | W9 Calm | 1:50 | Breathe, see the clamps close and preview the local clamp charge safely |
 
-- **R11.** Every attack warns first at its own emitter. A sentry locks its aim as its muzzle light grows; a twin-arc sentry lights both of its muzzles. Batteries, clamps, the drive and anchored towers charge locally on their own emitters, ports or housing. A tower locks its snapped base angle during its charge and keeps that aim while it keeps scrolling and fires. Every warning, shot and active beam starts from the exact visible emitter muzzle (battery beam 40 units wide, clamp beam 48 units wide), and every active beam hits exactly where it is drawn. Keep every warning on the enemy itself, with no projected paths, lanes, lane fills, outlines, hatching, arrows, connectors, safe-lane bands or gap markers.
+- **R11.** Every attack warns first at its own emitter. A sentry tracks the fighter, locks when its muzzle starts to glow and holds that bearing through recoil. A twin-arc sentry lights both of its muzzles. Batteries, clamps, the drive and anchored towers charge locally on their own emitters, ports or housing. A tower locks its snapped base angle during its charge and keeps that aim while it keeps scrolling and fires. Every warning, shot and active beam starts from the exact visible emitter muzzle (battery beam 40 units wide, clamp beam 48 units wide), and every active beam hits exactly where it is drawn. Keep every warning on the enemy itself, with no projected paths, lanes, lane fills, outlines, hatching, arrows, connectors, safe-lane bands or gap markers.
 - **R12.** No attack originates offscreen or under the HUD. Charged attacks never overlap in time: only one warning runs at once and the next starts at least 0.25 s after it, its strike or the last round of its sweep ends. Every warned attack has a reachable escape at rank 1 in every mode.
 - **R43.** W1 mixes at least two crossing scouts with one sentry. Its only attack is that sentry's one warned shot.
 
@@ -338,9 +339,9 @@ Five players is enough to find problems. It doesn't prove the game suits a wider
 
 Naufaldi accepted the first five with the first version of this page. He approved the two about fighters and the full loop on December 23, 2026, and asked for the last one the same day. He also requested more variety, story and a demonstration of the time to Deadbolt. R47 to R52 describe the Stage 1 design for that request. In response to his feedback on missed Slugs and sentry clutter, R50 gives Slug limited aim correction and R11 keeps shot warnings on the guns. Later play feedback on the same day supersedes the harmless-body and tiny-center rules and the remaining projected guides: enemy bodies and active beams damage the solid hull, and every enemy warning stays local to its own emitter (R4, R5, R11, R13, R14, R29, R46, R49). On December 24, Naufaldi reported a beam firing in a different column from the gun and requested turrets, asteroids and an enemy list with patterns and damage. The two tower designs, shell damage and 15-entry layout are implementation choices for that request (R5, R11, R13, R41, R42, R49, R51, A23 to A26).
 
-Later on December 24, Naufaldi found that enemies died too fast and their attacks were too easy to dodge, and chose the Arcade pass. Armed enemies and bulwarks after 0:34 have more health, the twin-arc pinches before it spreads, the Rail Turret sweeps, and W4 to W8 have more locks. The opening to 0:34 is unchanged. The aim is a stage that takes most players two to four tries. That is a goal for the step 7 playtest, not something a test here can prove (R10, R12, R41, R49, A23, A24, A27).
+Later on December 24, Naufaldi found that enemies died too fast and their attacks were too easy to dodge, and chose the Arcade pass. Armed enemies and bulwarks after 0:34 have more health, the twin-arc pinches before it spreads, the Rail Turret sweeps, and W4 to W8 have more locks. That pass left the opening unchanged. The later flank pass adds two scouts and a third warning while keeping the two parked hits. The aim is a stage that takes most players two to four tries. That is a goal for the step 7 playtest, not something a test here can prove (R10, R12, R41, R49, A23, A24, A27).
 
-The same day he approved a third fighter, different hulls and speeds, a new hangar and three difficulties (R53 to R55, A28 to A31). Normal keeps the Arcade pass exactly as it was.
+The same day he approved a third fighter, different hulls and speeds, a new hangar and three difficulties (R53 to R55, A28 to A31). At that point Normal retained the original Arcade schedule.
 
 On December 25 he asked for smooth motion everywhere, naming dodging and changing fighter (R56, A32). It changes only what is drawn. Rules, timings and controls are the same.
 

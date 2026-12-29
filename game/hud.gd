@@ -183,8 +183,18 @@ func fit(area: Rect2, units_per_dp: float) -> void:
 	safe.position = area.position.ceil()
 	safe.size = area.end.floor() - safe.position
 	band.size = Vector2(safe.size.x, STATUS_HEIGHT)
-	gun_label.position.x = roundf(safe.size.x * 0.5 - 30.0)
-	stage_label.position.x = safe.size.x - 115.0
+	# Reserve Pause's expanded hit area and both labels first. Trim the
+	# two pip atlases equally on compact screens, keeping whole pixels.
+	status.size.x = safe.size.x - ceilf(_min_touch) - 6.0
+	stage_label.position.x = status.size.x - 61.0
+	gun_label.position.x = minf(150.0, stage_label.position.x - 54.0)
+	var first := pips[0].position.x
+	var width := clampf(floorf((gun_label.position.x - first - 9.0) / pips.size()) - 1.0, 1.0, 16.0)
+	_pip_full.region = Rect2(16, 0, width, 10)
+	_pip_empty.region = Rect2(0, 0, width, 10)
+	for i in pips.size():
+		pips[i].position.x = first + i * (width + 1.0)
+		pips[i].size.x = width
 	var arena_top := floorf((get_viewport().get_visible_rect().size.y - Encounter.ARENA.y) / 2.0)
 	var room := arena_top + CLAMP_TOP - safe.position.y - status.size.y
 	if room >= 0:

@@ -564,6 +564,11 @@ func _schedule_calm_previews() -> void:
 			_start_stripe(&"preview", clamp_index, clamp_muzzle(clamp_index), stage.clamp_beam_width, false)
 
 
+func sentry_muzzle(enemy: Enemy, barrel: int) -> Vector2:
+	var twin := enemy.variant == &"twin_sentry"
+	return enemy.position + (stage.twin_muzzle_offsets[barrel] if twin else stage.sentry_muzzle_offset)
+
+
 ## Single source of origin for an enemy's attack muzzles. Empty for enemies
 ## that never fire (scouts, skiffs, asteroids). Battery muzzles come from the
 ## seat of the housing; tower muzzles rotate their barrel offsets by -aim_angle
@@ -572,11 +577,8 @@ func enemy_muzzles(enemy: Enemy) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	match enemy.kind:
 		&"sentry":
-			if enemy.variant == &"twin_sentry":
-				for offset: Vector2 in stage.twin_muzzle_offsets:
-					out.append(enemy.position + offset)
-			else:
-				out.append(enemy.position + stage.sentry_muzzle_offset)
+			for i in (stage.twin_muzzle_offsets.size() if enemy.variant == &"twin_sentry" else 1):
+				out.append(sentry_muzzle(enemy, i))
 		&"battery":
 			out.append(enemy.position + Vector2(0.0, enemy.size.y / 2.0))
 		&"turret":
@@ -613,15 +615,32 @@ func clamp_muzzle(index: int) -> Vector2:
 	return at + Vector2(0.0, stage.clamp_size.y / 2.0)
 
 
-## A twin-arc's closing volley: each barrel aims at the ship from its own muzzle.
-func _pinch_directions(muzzles: PackedVector2Array) -> PackedVector2Array:
-	var out := PackedVector2Array()
-	var limit: float = deg_to_rad(stage.twin_aim_limit_deg)
-	for muzzle in muzzles:
-		var to_ship: Vector2 = ship - muzzle
-		var angle: float = clampf(atan2(to_ship.x, to_ship.y), -limit, limit)
-		out.append(Vector2(sin(angle), cos(angle)))
-	return out
+## Aim from the same bearings for acquisition and fire. A queued spread
+## pivots around the hull, while a pinch tracks each socket separately.
+func _sentry_bearing(enemy: Enemy, muzzle: Vector2, barrel: int) -> Vector2:
+	var delta := ship - muzzle
+	if enemy.variant != &"twin_sentry":
+		return delta.normalized() if delta.length_squared() > 0.0001 else Vector2.DOWN
+	var spread := enemy.next_flash % 2 == 1
+	if spread:
+		delta = ship - enemy.position
+	var limit := deg_to_rad(stage.twin_aim_limit_deg)
+	var angle := clampf(atan2(delta.x, delta.y), -limit, limit) if delta.length_squared() > 0.0001 else 0.0
+	if spread:
+		angle += deg_to_rad(stage.twin_spread_deg) * (-1.0 if barrel == 0 else 1.0)
+	return Vector2(sin(angle), cos(angle))
+
+
+## Read-only pose for the renderer. Hold the exact lock through the kick,
+## then ease toward the next volley without changing the fired round.
+func sentry_pose(enemy: Enemy, muzzle: Vector2, barrel: int) -> Vector2:
+	var age := ticks - enemy.flash_start_tick - stage.sentry_flash_ticks
+	if barrel < enemy.lock_directions.size() and (enemy.flashing or age < 20):
+		var locked := enemy.lock_directions[barrel]
+		if enemy.flashing or age <= 6:
+			return locked
+		return locked.slerp(_sentry_bearing(enemy, muzzle, barrel), smoothstep(6.0, 20.0, age))
+	return _sentry_bearing(enemy, muzzle, barrel)
 
 
 func _turret_directions(enemy: Enemy) -> PackedVector2Array:
@@ -675,27 +694,16 @@ func _schedule_attacks() -> void:
 				enemy.lock_target = ship
 				var muzzles: PackedVector2Array = enemy_muzzles(enemy)
 				var twin: bool = enemy.variant == &"twin_sentry"
+				enemy.lock_directions = PackedVector2Array()
+				for i in muzzles.size():
+					enemy.lock_directions.append(_sentry_bearing(enemy, muzzles[i], i))
 				if twin:
-					var delta_pos: Vector2 = ship - enemy.position
-					var base_angle: float = 0.0
-					if delta_pos.length_squared() > 0.0001:
-						base_angle = atan2(delta_pos.x, delta_pos.y)
-						var limit: float = deg_to_rad(stage.twin_aim_limit_deg)
-						base_angle = clampf(base_angle, -limit, limit)
-					enemy.aim_angle = base_angle
-					enemy.lock_direction = Vector2(sin(base_angle), cos(base_angle))
-					if enemy.next_flash % 2 == 0:
-						enemy.lock_directions = _pinch_directions(muzzles)
-					else:
-						var spread: float = deg_to_rad(stage.twin_spread_deg)
-						enemy.lock_directions = PackedVector2Array([
-							Vector2(sin(base_angle - spread), cos(base_angle - spread)),
-							Vector2(sin(base_angle + spread), cos(base_angle + spread)),
-						])
+					var delta_pos := ship - enemy.position
+					var limit := deg_to_rad(stage.twin_aim_limit_deg)
+					enemy.aim_angle = clampf(atan2(delta_pos.x, delta_pos.y), -limit, limit)
+					enemy.lock_direction = Vector2(sin(enemy.aim_angle), cos(enemy.aim_angle))
 				else:
-					var from_muzzle: Vector2 = ship - muzzles[0] if not muzzles.is_empty() else ship - enemy.position
-					enemy.lock_direction = from_muzzle.normalized() if from_muzzle.length_squared() > 0.0001 else Vector2.DOWN
-					enemy.lock_directions = PackedVector2Array([enemy.lock_direction])
+					enemy.lock_direction = enemy.lock_directions[0]
 					enemy.aim_angle = atan2(enemy.lock_direction.x, enemy.lock_direction.y)
 				enemy.next_flash += 1
 				events.append({
@@ -1026,6 +1034,19 @@ func _move_shots() -> void:
 		cell.position.y += stage.cell_fall_speed / TICKS_PER_SECOND
 
 
+## One mirrored flight path, sampled at 60 Hz. The two turns meet with
+## zero lateral speed. The nose drops through the second turn under thrust.
+static func flank_at(start_x: float, age: float) -> Vector2:
+	var x := minf(start_x, ARENA.x - start_x)
+	var inside := x + 16.0
+	x = lerpf(x, 38.0, smoothstep(0.0, 60.0, age))
+	x = lerpf(x, inside, smoothstep(60.0, 142.0, age))
+	x = lerpf(x, -32.0, smoothstep(142.0, 214.0, age))
+	var burn := clampf(age - 70.0, 0.0, 80.0)
+	var y := 2.0 * age + burn * burn / 60.0 + maxf(age - 150.0, 0.0) * (8.0 / 3.0)
+	return Vector2(x if start_x < ARENA.x * 0.5 else ARENA.x - x, y)
+
+
 func _move_enemies() -> void:
 	for enemy in enemies:
 		if enemy.destroyed:
@@ -1034,6 +1055,8 @@ func _move_enemies() -> void:
 		enemy.move_ticks += 1
 		var m: float = float(enemy.move_ticks)
 		match enemy.motion:
+			&"flank":
+				enemy.position = flank_at(enemy.move_start.x, m)
 			&"drop":
 				if enemy.variant == &"weaver":
 					var sway: float = 0.0
@@ -1056,6 +1079,9 @@ func _move_enemies() -> void:
 				var y_pos: float = enemy.hover_target.y
 				if enemy.hover_ticks > 0 and m <= float(enemy.hover_ticks):
 					var fraction: float = m / float(enemy.hover_ticks)
+					if enemy.kind == &"sentry":
+						# Ease into the descent and brake to zero at the hover tick.
+						fraction = smoothstep(0.0, 1.0, fraction)
 					y_pos = enemy.hover_target.y * fraction
 				var x_pos: float = enemy.move_start.x
 				if enemy.variant == &"carriage_battery" and not enemy.rail_xs.is_empty():
@@ -1848,7 +1874,7 @@ func _enemy_left(enemy: Enemy) -> bool:
 			return enemy.position.y >= ARENA.y + stage.skiff_size.y / 2.0
 		&"drop":
 			return enemy.position.y >= ARENA.y
-		&"cross_left", &"cross_right":
+		&"flank", &"cross_left", &"cross_right":
 			return enemy.position.y >= ARENA.y or enemy.position.x <= 0.0 or enemy.position.x >= ARENA.x
 		&"rail_anchor":
 			return enemy.position.y >= ARENA.y

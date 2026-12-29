@@ -153,7 +153,7 @@ A change to the map or the first dodge needs someone new to judge it. The same p
 **Build:** sector data, boundaries and backdrops in `LaunchRail` and the views, subtype variants in the spawn list and `Encounter`, `Fighter` mode tables and the `Encounter` firing schedule, `Main` and `HUD` state for gun mode and the Field Log overlay, HUD progress strip, epilogue copy, original sprites and ordnance, and procedural cues for alternate modes and sector changes.
 
 **Proof:**
-- Step 6c revises the later waves, and step 6d replaces that schedule. Every fighter, rank and mode uses the same scheduled entries (44 when 6c was built). W1 to W3 and the first two pairs of W4 keep their original timings.
+- Step 6c revises the later waves, and step 6d replaces that schedule. Every fighter, rank and mode uses the same scheduled entries (44 when 6c was built). W1, W2, the first skiff and the first two pairs of W4 keep their original timings.
 - Pressure ceilings and warning spacing hold across W1 to W8 when nothing is destroyed, including twin-arc flashes and carriage warnings.
 - Each subtype behaves as T21 says. Twin-arc aim is symmetric, stays pointed down and matches its fired shots. Destroying a twin-arc sentry mid-flash fires neither shot. Destroying a carriage battery mid-warning cancels its lane beam. The W7 escort pauses, drops a collectible cell and is gone before W8.
 - All four modes deal 10 DPS at rank 1 and 20 at rank 3. Diagonal volleys keep their 12-tick cycle in every mode. Scripted rank 1 and 3 boss fights win from both sides in all four modes. A rank 1 pilot that avoids enemy bodies and reacts after warnings reaches 2:00 unharmed in all four.
@@ -174,7 +174,7 @@ A change to the map or the first dodge needs someone new to judge it. The same p
 - Every battery, carriage battery, clamp, sentry, twin-arc sentry, Rail Turret and Siege Tower warns, spawns, draws and hits from `enemy_muzzles` / `clamp_muzzle` with fitted widths 40 and 48; zero projected aim lines, lanes, arrows, connectors or gap markers. A battery at x300 strikes x300, clamps strike from (90, 140) and (270, 140), twin shots leave their two muzzles, and tower shots leave rounded rotated pixel muzzles.
 - The towers scroll at 40 units/s, turn in 5° steps and lock their aim through release. Breaking one cancels its charge. At full hull a heavy shell leaves one point and 60 ticks of immunity. At one or two points the loss frame retains the shell. Simultaneous hits cost at most two. Verify that the shell stands out in grayscale.
 - Both asteroid sizes drift and crack at half health. Destroying a large one spawns two small ones with `prev_position = position`. Neither size fires. All debris clears at 1:50.
-- T16 pressure tests with true final stage data pass in every fighter and mode; W1–W3 and W4a remain unchanged. A rank 1 warning-only pilot reaches 2:00 with 3/3 hull in all four modes; Deadbolt is beaten at ranks 1 and 3 from both clamp sides in all four modes under muzzle-aligned clamp beams, and a one-barrel Sweeper still wins legitimately from a beam-safe position.
+- T16 pressure tests with true final stage data pass in every fighter and mode; the flank pass in 6d supersedes the original W3 and W4a counts. A rank 1 warning-only pilot reaches 2:00 with 3/3 hull in all four modes; Deadbolt is beaten at ranks 1 and 3 from both clamp sides in all four modes under muzzle-aligned clamp beams, and a one-barrel Sweeper still wins legitimately from a beam-safe position.
 - Field Log > Threats shows the 5×3 grid in the decided order with one labeled live-stat detail, no PREV/NEXT, selection kept across tab switches and reset on Close/Back/screen change, tiles ≥48 dp at 360×640 and 360×800 including 1.25 scale and cutouts, and all map inputs blocked behind the log.
 - Inspect desktop captures at 360×640 and 360×800 in color and grayscale and check the signed debug APK in the Android emulator. Credit each new sheet and sound cue.
 
@@ -185,8 +185,8 @@ A change to the map or the first dodge needs someone new to judge it. The same p
 **Build:** in `LaunchRail`, the new health values, `twin_sentry_health`, the 15° sweep and its 10-tick gap, and the W4 to W8 spawn list. In `Encounter`, the pinch before each spread and the one-barrel-at-a-time sweep. In the view, lamps that stay on until their barrel fires, drawn above every enemy body. Update the Field Log copy. Add `test/bounded_pilot.gd`, a pilot with a speed limit and a reaction delay that reads only what is on screen.
 
 **Proof:**
-- The schedule matches T9: 46 entries, 351 health and 36 warnings at the listed ticks, the same in every fighter, mode and rank. At most six scheduled and two armed. Each warning starts at least 15 ticks after the last round, beam or shell before it.
-- Every entry through tick 1980 and the plain sentry's health are unchanged, and the opening tests pass unedited.
+- The schedule matches T9: 51 entries, 373 health and 37 warnings at the listed ticks, the same in every fighter, mode and rank. At most six scheduled and two armed. Each warning starts at least 15 ticks after the last round, beam or shell before it.
+- Keep W1, W2, the skiff and both W4 drop pairs. The two new flanks keep the collecting hunter's W3 lull within three seconds. The third sentry fires at 1986 in all six parked runs, with only two hits through 2040. Check the mirrored dive alongside the twin at tick 2591, locked aim through recoil and HUD spacing at safe width 320.
 - In every mode, the pilot that chases guns without dodging loses at least three hull points before 1:50. Count attacks separately over the full approach as described in A27. Check parking at 20 positions across the arena from 0:34, starting at rank 1 or 2.
 - In all four modes, the bounded pilot reaches 2:00 with full hull at rank 1 and wins from either clamp. Catching both cells, it reaches 2:00 at rank 3 with full hull. None of these runs edits hull, health, rank or position.
 - Destroying a turret mid-sweep or a twin-arc mid-flash cancels what it hasn't fired. Pause, Retry and a loss mid-sweep leave nothing behind.
@@ -208,7 +208,7 @@ The two to four tries goal is for step 7. If a value has to move, change one at 
 - Rule fixtures from earlier steps use a three-hull craft with no speed limit, so one drag can place it. New tests cover the real hull and speed of each craft.
 - A swipe in 16 directions stops at 8.5, 10 or 12 units a tick. A small drag is exact, and nothing coasts.
 - Burst timing, the Spread fan and the Slug's second target are tested tick by tick, including pause and Retry.
-- Playing Hard, Easy, then Normal in one session leaves Normal unchanged: 46 entries, 351 health, 36 warnings. All three schedules stay inside T16.
+- Playing Hard, Easy, then Normal in one session leaves Normal unchanged: 51 entries, 373 health, 37 warnings. All three schedules stay inside T16.
 - All 18 combinations of craft, gun and difficulty reach 2:00 at rank 1 with the bounded pilot and beat Deadbolt through either clamp.
 - Hits taken without dodging, and the movement needed to dodge, both rise from Easy to Normal to Hard.
 - Captures at 360×640 and 360×800 cover the hangar, map, Field Log, HUD, launch, flight, victory and loss.

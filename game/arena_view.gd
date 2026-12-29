@@ -17,6 +17,9 @@ const TEX_ASTEROIDS: Texture2D = preload("res://art/asteroids.png")
 const TEX_SHARDS: Texture2D = preload("res://art/shards.png")
 const SIEGE_FRAME := Vector2i(40, 40)
 const SIEGE_PIVOT := Vector2(20, 20)
+const TEX_INTERCEPTORS: Texture2D = preload("res://art/interceptors.png")
+const TEX_BREECHES: Texture2D = preload("res://art/breeches.png")
+const HEAT: Shader = preload("res://sentry_heat.gdshader")
 const TEX_VARIANTS: Texture2D = preload("res://art/variants.png")
 const TEX_MODES: Texture2D = preload("res://art/fire_modes.png")
 const TEX_MOUNTS: Texture2D = preload("res://art/mounts.png")
@@ -204,6 +207,24 @@ var _launches: Dictionary[int, Dictionary] = {}
 var _demo: Encounter = null
 var _demo_key: Array = []
 var _demo_effects: Array[Dictionary] = []
+
+
+# T16 allows one warning at a time, with at most two sentry ports.
+var _heat: Array[ColorRect] = []
+var _active_ports := 0
+
+
+func _ready() -> void:
+	var local_heat := ShaderMaterial.new()
+	local_heat.shader = HEAT
+	for i in 2:
+		var aperture := ColorRect.new()
+		aperture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		aperture.size = Vector2(9, 9)
+		aperture.material = local_heat
+		aperture.hide()
+		add_child(aperture)
+		_heat.append(aperture)
 
 
 ## Clears every short-lived picture. The craft keeps its lean.
@@ -428,9 +449,12 @@ func _visible_int() -> Rect2:
 
 
 func _draw() -> void:
+	_active_ports = 0
 	_victory_progress = -1.0
 	_receivers.clear()
 	if main == null:
+		for aperture in _heat:
+			aperture.hide()
 		draw_rect(_visible_rect(), SPACE)
 		return
 	# Screen ids follow Main.Screen: 0 FIGHTER, 1 MAP, 2 LAUNCH, 3 PLAYING, 4 VICTORY, 5 LOST, 6 CLEAR.
@@ -453,6 +477,8 @@ func _draw() -> void:
 				_draw_clear_screen()
 		_:
 			draw_rect(_visible_rect(), SPACE)
+	for i in _heat.size():
+		_heat[i].visible = i < _active_ports
 	if int(main.screen) < Main.Screen.PLAYING and _veil_ticks > 0:
 		_draw_dim(0.9 * Motion.ease_in(Motion.unit(_veil_ticks, VEIL_TICKS)))
 
@@ -1114,6 +1140,8 @@ func _battery_striking(enemy: Encounter.Enemy) -> bool:
 
 
 func _enemy_sheet(enemy: Encounter.Enemy) -> Texture2D:
+	if enemy.kind == &"sentry" or (enemy.kind == &"scout" and enemy.variant == &""):
+		return TEX_INTERCEPTORS
 	if enemy.kind == &"turret":
 		return TEX_TOWERS
 	if enemy.kind == &"asteroid":
@@ -1132,20 +1160,22 @@ func _enemy_cell(enemy: Encounter.Enemy, age: int = 0) -> Vector2i:
 		var row := int(large) + (2 if enemy.health * 2 <= enemy.max_health else 0)
 		var cadence := 8 if large else 5
 		return Vector2i(posmod(int((enemy.move_ticks + age) / cadence) + enemy.id, 16), row)
+	var dx := enemy.position.x - enemy.prev_position.x
+	var bank := signi(roundi(dx))
 	match enemy.variant:
 		&"weaver":
-			# Match the sign of the horizontal velocity, flattening at the extrema.
-			var dx := cos(float(enemy.move_ticks) * TAU / maxi(1, encounter.stage.weaver_period_ticks))
-			return Vector2i(1 if absf(dx) < 0.23 else (0 if dx < 0.0 else 2), 0)
+			return Vector2i(1 + bank, 0)
 		&"bulwark":
 			return Vector2i(1 if enemy.health * 2 <= enemy.max_health else 0, 1)
 		&"twin_sentry":
-			return Vector2i(1 if enemy.flashing else 0, 2)
+			return Vector2i(1, 1)
 		&"escort":
 			return Vector2i(posmod(int(encounter.ticks / 8) + enemy.id, 2), 4)
 	match enemy.kind:
 		&"sentry":
-			return Vector2i(1 if enemy.flashing else 0, 1)
+			return Vector2i(0, 1)
+		&"scout":
+			return Vector2i(2 + bank * (2 if absf(dx) >= 1.6 else 1), 0)
 		&"battery":
 			var row := 3 if enemy.variant == &"carriage_battery" else 2
 			if _battery_striking(enemy):
@@ -1176,7 +1206,8 @@ func _draw_carriage_rail(enemy: Encounter.Enemy) -> void:
 func _impact_tint(enemy_id: int) -> Color:
 	for fx in effects:
 		if fx.get("enemy_id", 0) == enemy_id and fx.max_ttl - fx.ttl < 4:
-			return Color(2.6, 2.3, 1.8)
+			var age: int = fx.max_ttl - fx.ttl
+			return Color(2.6, 2.3, 1.8).lerp(Color.WHITE, age * 0.25)
 	return Color.WHITE
 
 
@@ -1226,7 +1257,7 @@ func _draw_departures() -> void:
 func _draw_quiet_enemy(enemy: Encounter.Enemy, at: Vector2, tint: Color, age: int) -> void:
 	var cell := _enemy_cell(enemy, age)
 	var shade := Color(SHADOW_TINT, SHADOW_TINT.a * tint.a)
-	if enemy.kind == &"sentry" or enemy.kind == &"battery":
+	if enemy.kind == &"battery":
 		cell.x = 0
 	if enemy.kind == &"turret":
 		if enemy.variant != &"siege_tower":
@@ -1236,6 +1267,8 @@ func _draw_quiet_enemy(enemy: Encounter.Enemy, at: Vector2, tint: Color, age: in
 		Art.shadow(self, _enemy_sheet(enemy), ENEMY_FRAME, cell.x, cell.y, ENEMY_PIVOT,
 			at, Vector2(6.0, 8.0), _receivers, shade)
 	Art.frame(self, _enemy_sheet(enemy), ENEMY_FRAME, cell.x, cell.y, ENEMY_PIVOT, at, tint)
+	if enemy.kind == &"sentry":
+		_draw_sentry(enemy, at, tint, true)
 
 
 func _draw_chips() -> void:
@@ -1256,6 +1289,8 @@ func _draw_enemies() -> void:
 			_draw_carriage_rail(enemy)
 		Art.frame(self, _enemy_sheet(enemy), ENEMY_FRAME, cell.x, cell.y, ENEMY_PIVOT,
 			enemy.position, _impact_tint(enemy.id))
+		if enemy.kind == &"sentry" and not enemy.flashing:
+			_draw_sentry(enemy, enemy.position)
 		if enemy.kind == &"skiff" and enemy.variant != &"escort":
 			# Match the bright caps on the cargo to the cell it drops.
 			for side in [-20, 20]:
@@ -1268,7 +1303,7 @@ func _draw_enemies() -> void:
 			if charge > 0.0:
 				_draw_charge_glow(encounter.enemy_muzzles(enemy)[0], charge)
 		elif enemy.kind == &"sentry" and enemy.flashing:
-			_draw_gun_warning(enemy, enemy.flash_start_tick, encounter.stage.sentry_flash_ticks)
+			_draw_sentry(enemy, enemy.position)
 		elif enemy.kind == &"turret" and (enemy.charging or enemy.burst_left > 0):
 			_draw_gun_warning(enemy, enemy.charge_start_tick, enemy.charge_total)
 	Campaign.overlay(self, encounter)
@@ -1286,6 +1321,48 @@ func _draw_enemy_shadows() -> void:
 			enemy.position, Vector2(6.0, 8.0), _receivers, SHADOW_TINT)
 
 
+## A short breech turns behind each fixed socket. The shot and the light
+## stay registered to the muzzle even when the metal kicks back.
+func _draw_sentry(enemy: Encounter.Enemy, at: Vector2, tint := Color.WHITE, quiet := false) -> void:
+	var elapsed := encounter.ticks - enemy.flash_start_tick
+	var since := elapsed - encounter.stage.sentry_flash_ticks
+	var kick := 0
+	if not quiet and not enemy.lock_directions.is_empty() and since >= 0:
+		kick = 2 if since < 2 else (1 if since < 7 else 0)
+	for i in (2 if enemy.variant == &"twin_sentry" else 1):
+		var muzzle := encounter.sentry_muzzle(enemy, i)
+		var aim := Vector2.DOWN if quiet else encounter.sentry_pose(enemy, muzzle, i)
+		var col := clampi(roundi(rad_to_deg(atan2(aim.x, aim.y)) / 10.0), -9, 9)
+		var port := (muzzle + (at - enemy.position)).round()
+		Art.frame(self, TEX_BREECHES, Vector2i(32, 32), 9 + col, 0, Vector2(16, 16),
+			port - (aim * kick).round(), tint)
+		if quiet or not enemy.flashing:
+			continue
+		var heat := clampi(4 * elapsed / maxi(1, encounter.stage.sentry_flash_ticks), 0, 3)
+		# The steel rim and hot center remain readable without the shader.
+		draw_rect(Rect2(port - Vector2(5, 3), Vector2(11, 7)), INK)
+		draw_rect(Rect2(port - Vector2(3, 5), Vector2(7, 11)), INK)
+		var r := 2 + heat / 2
+		draw_rect(Rect2(port - Vector2(r, r), Vector2.ONE * (2 * r + 1)), ENEMY_SHOT)
+		draw_rect(Rect2(port - Vector2(1, 1), Vector2(3, 3)), Color.WHITE)
+		# The small shader child draws last. Yield to cells and live rounds.
+		if _active_ports < _heat.size() and _clear_aperture(port):
+			var aperture := _heat[_active_ports]
+			aperture.position = port - Vector2(4, 4)
+			aperture.color = Color((heat + 1) * 0.25, 0, 0)
+			_active_ports += 1
+
+
+func _clear_aperture(port: Vector2) -> bool:
+	for shot in encounter.enemy_shots:
+		if port.distance_squared_to(shot.position) < 256.0:
+			return false
+	for cell in encounter.cells:
+		if port.distance_squared_to(cell.position) < 400.0:
+			return false
+	return true
+
+
 func _draw_gun_warning(enemy: Encounter.Enemy, start_tick: int, ticks: int) -> void:
 	var elapsed := encounter.ticks - start_tick
 	var fraction := clampf(float(elapsed) / maxi(ticks, 1), 0.0, 1.0)
@@ -1301,10 +1378,8 @@ func _draw_gun_warning(enemy: Encounter.Enemy, start_tick: int, ticks: int) -> v
 			var ring := 2 if fraction < 0.5 else 3
 			Art.frame(self, TEX_SIEGE, SIEGE_FRAME, ring, 1, SIEGE_PIVOT, muzzle)
 			_draw_charge_glow(muzzle, fraction)
-		elif enemy.kind == &"turret":
-			_draw_flash(muzzle.round(), fraction * 0.46)
 		else:
-			_draw_flash(muzzle.round(), fraction, 5)
+			_draw_flash(muzzle.round(), fraction * 0.46)
 
 
 func _draw_flash(muzzle: Vector2, fraction: float, base_radius: int = 3) -> void:

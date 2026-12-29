@@ -21,6 +21,7 @@ no third-party or external redistribution licence applies.
 | `asteroids.png` | 1024×256 | Small and large ore, intact and fractured, with 16 tumble frames per row |
 | `baffles.png` | 128x864 | Copper capacitor banks, shutter fans and blast pipes along the approach |
 | `boss_marks.png` | 128×64 | Compact clamp and reactor portraits for the Threats grid |
+| `breeches.png` | 608x32 | Sentry breech and socket in 19 ten-degree poses |
 | `bursts.png` | 1024x640 | Explosion bursts: scout, sentry, skiff/battery, clamp, drive |
 | `carriers.png` | 112x1024 | Parked side transports (hulls and lit-window overlay) |
 | `charge.png` | 352x128 | Latch rank 2+ launcher arc and Sweeper rank 2+ side flames |
@@ -41,6 +42,7 @@ no third-party or external redistribution licence applies.
 | `immune.png` | 560x192 | Hollow Latch and Rail Sweeper outlines while immune |
 | `logbook.png` | 448x64 | Four sectors, pilot Iri Vale, Shear recorder and Mk-IV Gun Core |
 | `mounts.png` | 192x288 | Alternate barrels and illuminated reload chambers for Latch and Rail Sweeper |
+| `interceptors.png` | 320x128 | Five scout banks and two sentry housings |
 | `objects.png` | 320x144 | Engine exhaust frames, spinning cell frames, enemy shot |
 | `orbit.png` | 432x432 | Application icon (also the original project icon art) |
 | `orbital.png` | 320x280 | Four-sector map with the five transports, broken rail and Deadbolt |

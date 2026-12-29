@@ -214,6 +214,8 @@ func _touches_cell(encounter: Encounter, x: float) -> bool:
 ## Where a body will be, from the motion it is visibly in.
 func _body_at(enemy: Encounter.Enemy, stage: LaunchRail, t: float) -> Vector2:
 	match enemy.motion:
+		&"flank":
+			return Encounter.flank_at(enemy.move_start.x, enemy.move_ticks + t)
 		&"drop":
 			var m: float = enemy.move_ticks + t
 			var speed: float = stage.bulwark_speed if enemy.variant == &"bulwark" else stage.scout_drop_speed

@@ -95,6 +95,13 @@ static func _body_intervals(encounter: Encounter, ship_y: float, intervals: Arra
 		var top_hit: float = ship_y - nose - radius - half.y
 		var bottom_hit: float = ship_y + radius + half.y
 		match enemy.motion:
+			&"flank":
+				for age in range(enemy.move_ticks + 1, 215):
+					var at := Encounter.flank_at(enemy.move_start.x, age)
+					if at.y > bottom_hit or at.x <= 0 or at.x >= Encounter.ARENA.x:
+						break
+					if at.y >= top_hit:
+						intervals.append(Vector2(at.x - pad, at.x + pad))
 			&"drop":
 				var speed: float = stage.bulwark_speed if enemy.variant == &"bulwark" else stage.scout_drop_speed
 				if speed <= 0.0:
@@ -252,6 +259,8 @@ static func _skiff_aim_x(encounter: Encounter, enemy: Encounter.Enemy) -> float:
 static func _enemy_preview_next(enemy: Encounter.Enemy, stage: LaunchRail) -> Vector2:
 	var m: float = float(enemy.move_ticks + 1)
 	match enemy.motion:
+		&"flank":
+			return Encounter.flank_at(enemy.move_start.x, m)
 		&"drop":
 			var speed: float = stage.bulwark_speed if enemy.variant == &"bulwark" else stage.scout_drop_speed
 			return Vector2(_drop_x_at(enemy, stage, m), m * speed / 60.0)

@@ -7,11 +7,11 @@ const BOUNDED = preload("res://test/bounded_pilot.gd")
 var t: SceneTree
 
 
-# ---- Stage 1 stays as it was -----------------------------------------------
+# ---- Stage 1 replay fixtures -----------------------------------------------
 
 ## What one full run did: every event, its tick and its place to 0.01 units, and
-## where the craft was. These 18 values were taken before Chapters 2 and 3 existed
-## and must never change.
+## where the craft was. These 18 traces include the Launch Rail flank pass.
+## Update only for intentional changes to gameplay or pilot inputs.
 func _stage_one_digest(level: int, fighter: Fighter, mode: int) -> String:
 	var encounter := Encounter.new(t.DIFFICULTY_LIST[level].build_stage(), fighter, mode)
 	var pilot := BOUNDED.new()
@@ -25,11 +25,11 @@ func _stage_one_digest(level: int, fighter: Fighter, mode: int) -> String:
 	return "\n".join(lines).md5_text().left(12)
 
 
-func test_stage_one_runs_exactly_as_before_the_campaign() -> void:
+func test_stage_one_runs_match_the_authored_replays() -> void:
 	var expected := [
-		"8eab3c12fef0", "5a129d680afe", "986ba99bfcaa", "636d10c60721", "e4639c2a733f", "9215b0583971",
-		"cd7d6ae94e08", "afe342d4d856", "a5b9fca6a3b0", "7622e61d1782", "cd98f26d21cf", "3433492d717a",
-		"b4d93a9fef7d", "6b94efa834c5", "4ad9cf205ff5", "27ae8164ad31", "7cb2cd5d4bd4", "79da24e1948a",
+		"d457a7fcecfa", "7e85a024ada2", "fda723b27789", "ba157aaeebef", "783aad79d9fb", "3e09f1cae043",
+		"bb9c2cc4fb36", "e8dc83927c46", "2d9c9bb8b54e", "ab74a3672f69", "5851900f3a38", "d71e086833e1",
+		"f2e52e49abcf", "9c56c84fbfc7", "185aaf86382f", "8bf69e4ad4e6", "c1a4f267b035", "fb3a0d4b64fa",
 	]
 	var digests := []
 	for level in 3:

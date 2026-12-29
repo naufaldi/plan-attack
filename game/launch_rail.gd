@@ -261,7 +261,7 @@ static func stage_spawns(level: int = 1) -> Array[Dictionary]:
 			return _normal_spawns()
 
 
-## The nine waves of T9 in ticks (60 a second). 46 scheduled entries.
+## The nine waves of T9 in ticks (60 a second). 51 scheduled entries.
 static func _normal_spawns() -> Array[Dictionary]:
 	return [
 		# W1 Crossing (0:00)
@@ -277,13 +277,18 @@ static func _normal_spawns() -> Array[Dictionary]:
 		{"tick": 846, "kind": &"scout", "move": &"drop", "x": 80.0, "y": 0.0},
 		# W3 First skiff (0:20)
 		{"tick": 1200, "kind": &"skiff", "move": &"skiff_cross", "x": -24.0, "y": 160.0},
-		# W4 Flanks (0:30, 0:33 unchanged; rail turret 0:35, sweeps 0:36.5, 0:39, 0:41.25; twin-arc 0:41; weave pair 0:41.5; asteroids 0:45.5)
+		{"tick": 1370, "kind": &"scout", "move": &"flank", "x": 244.0, "y": 0.0},
+		{"tick": 1590, "kind": &"scout", "move": &"flank", "x": 116.0, "y": 0.0},
+		# W4: the right sentry covers the drops. The twin arrives with a diving pair.
 		{"tick": 1800, "kind": &"scout", "move": &"drop", "x": 95.0, "y": 0.0},
 		{"tick": 1800, "kind": &"scout", "move": &"drop", "x": 265.0, "y": 0.0},
+		{"tick": 1800, "kind": &"sentry", "move": &"hover", "x": 332.0, "y": 150.0, "leave_tick": 2099, "flashes": PackedInt32Array([1950])},
 		{"tick": 1980, "kind": &"scout", "move": &"drop", "x": 95.0, "y": 0.0},
 		{"tick": 1980, "kind": &"scout", "move": &"drop", "x": 265.0, "y": 0.0},
 		{"tick": 2100, "kind": &"turret", "move": &"rail_anchor", "x": 292.0, "y": -19.0, "warnings": PackedInt32Array([2190, 2340, 2475])},
 		{"tick": 2460, "kind": &"sentry", "variant": &"twin_sentry", "move": &"hover", "x": 180.0, "y": 150.0, "leave_tick": 2830, "flashes": PackedInt32Array([2555, 2665, 2775])},
+		{"tick": 2460, "kind": &"scout", "move": &"flank", "x": 116.0, "y": 0.0},
+		{"tick": 2460, "kind": &"scout", "move": &"flank", "x": 244.0, "y": 0.0},
 		{"tick": 2490, "kind": &"scout", "variant": &"weaver", "move": &"drop", "x": 95.0, "y": 0.0},
 		{"tick": 2490, "kind": &"scout", "variant": &"weaver", "move": &"drop", "x": 265.0, "y": 0.0},
 		{"tick": 2730, "kind": &"asteroid", "variant": &"small", "move": &"drift", "x": 265.0, "y": -12.0, "vx": -26.0, "vy": 125.0},
@@ -302,14 +307,14 @@ static func _normal_spawns() -> Array[Dictionary]:
 		{"tick": 4320, "kind": &"scout", "move": &"cross_right", "x": 340.0, "y": 0.0},
 		{"tick": 4440, "kind": &"scout", "variant": &"weaver", "move": &"drop", "x": 200.0, "y": 0.0},
 		{"tick": 4560, "kind": &"scout", "move": &"cross_left", "x": 20.0, "y": 0.0},
-		# W7 Covered skiff (1:20; shielded twin-arc 1:23 to 1:28.5; closing scouts 1:30; second twin-arc 1:32.1 to 1:35.4)
+		# W7 Covered skiff (1:20; shielded twin-arc 1:23 to 1:28.5; closing scouts 1:30; second twin-arc 1:32 to 1:35.4)
 		{"tick": 4800, "kind": &"scout", "variant": &"bulwark", "move": &"drop", "x": 120.0, "y": 0.0},
 		{"tick": 4860, "kind": &"skiff", "variant": &"escort", "move": &"skiff_down", "x": 300.0, "y": -24.0},
 		{"tick": 4890, "kind": &"sentry", "variant": &"twin_sentry", "move": &"hover", "x": 120.0, "y": 150.0, "leave_tick": 5430, "flashes": PackedInt32Array([4980, 5090, 5200, 5310])},
 		{"tick": 5310, "kind": &"asteroid", "variant": &"small", "move": &"drift", "x": 185.0, "y": -12.0, "vx": 20.0, "vy": 125.0},
-		{"tick": 5400, "kind": &"scout", "move": &"cross_left", "x": 20.0, "y": 0.0},
+		{"tick": 5400, "kind": &"scout", "move": &"drop", "x": 30.0, "y": 0.0},
 		{"tick": 5400, "kind": &"scout", "move": &"cross_right", "x": 340.0, "y": 0.0},
-		{"tick": 5430, "kind": &"sentry", "variant": &"twin_sentry", "move": &"hover", "x": 240.0, "y": 150.0, "leave_tick": 5800, "flashes": PackedInt32Array([5525, 5625, 5725])},
+		{"tick": 5430, "kind": &"sentry", "variant": &"twin_sentry", "move": &"hover", "x": 30.0, "y": 150.0, "leave_tick": 5800, "flashes": PackedInt32Array([5520, 5625, 5725])},
 		{"tick": 5520, "kind": &"asteroid", "variant": &"small", "move": &"drift", "x": 110.0, "y": -12.0, "vx": 24.0, "vy": 120.0},
 		# W8 Siege gate (1:38; Siege charges 1:39.3, 1:41.8, 1:44.3, 1:46.8 take turns with twin-arc flashes 1:40.9, 1:43.4, 1:45.9, 1:48.4)
 		{"tick": 5880, "kind": &"turret", "variant": &"siege_tower", "move": &"rail_anchor", "x": 136.0, "y": -24.0, "warnings": PackedInt32Array([5960, 6110, 6260, 6410])},
@@ -335,12 +340,13 @@ static func _easy_spawns() -> Array[Dictionary]:
 		{"tick": 846, "kind": &"scout", "move": &"drop", "x": 80.0, "y": 0.0},
 		# W3
 		{"tick": 1200, "kind": &"skiff", "move": &"skiff_cross", "x": -24.0, "y": 160.0},
+		{"tick": 1490, "kind": &"scout", "move": &"flank", "x": 280.0, "y": 0.0},
 		# W4: one sweep, then a plain sentry in place of the twin-arc
 		{"tick": 1800, "kind": &"scout", "move": &"drop", "x": 95.0, "y": 0.0},
 		{"tick": 1800, "kind": &"scout", "move": &"drop", "x": 265.0, "y": 0.0},
 		{"tick": 1980, "kind": &"scout", "move": &"drop", "x": 95.0, "y": 0.0},
 		{"tick": 1980, "kind": &"scout", "move": &"drop", "x": 265.0, "y": 0.0},
-		{"tick": 2100, "kind": &"turret", "move": &"rail_anchor", "x": 292.0, "y": -19.0, "warnings": PackedInt32Array([2220])},
+		{"tick": 2100, "kind": &"turret", "move": &"rail_anchor", "x": 292.0, "y": -19.0, "warnings": PackedInt32Array([2190])},
 		{"tick": 2460, "kind": &"sentry", "move": &"hover", "x": 180.0, "y": 150.0, "leave_tick": 2830, "flashes": PackedInt32Array([2620, 2740])},
 		{"tick": 2490, "kind": &"scout", "move": &"drop", "x": 95.0, "y": 0.0},
 		{"tick": 2730, "kind": &"asteroid", "variant": &"small", "move": &"drift", "x": 265.0, "y": -12.0, "vx": -26.0, "vy": 125.0},
@@ -386,6 +392,7 @@ static func _hard_spawns() -> Array[Dictionary]:
 		{"tick": 1200, "kind": &"skiff", "move": &"skiff_cross", "x": -24.0, "y": 160.0},
 		{"tick": 1260, "kind": &"scout", "move": &"cross_right", "x": 340.0, "y": 0.0},
 		{"tick": 1400, "kind": &"scout", "move": &"cross_left", "x": 20.0, "y": 0.0},
+		{"tick": 1580, "kind": &"scout", "move": &"flank", "x": 130.0, "y": 0.0},
 		# W4: four sweeps, then four twin-arc volleys
 		{"tick": 1800, "kind": &"scout", "move": &"drop", "x": 95.0, "y": 0.0},
 		{"tick": 1800, "kind": &"scout", "move": &"drop", "x": 265.0, "y": 0.0},
