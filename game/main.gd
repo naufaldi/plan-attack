@@ -20,6 +20,7 @@ const DEFAULT_FIGHTER := 1
 const NORMAL := 1
 const LAUNCH_TICKS := 120
 const VICTORY_TICKS := 420
+const DAILY_FINISH_TICKS := 90
 const LOST_HOLD_TICKS := 48
 ## Debug opening practice stops at 0:34 (T18).
 const OPENING_END_TICK := 2040
@@ -267,6 +268,11 @@ func _challenge() -> bool:
 	return run_spec != null and run_spec.mode != &"campaign"
 
 
+## Daily shows the drive breaking, then goes straight to the time card.
+func victory_ticks() -> int:
+	return DAILY_FINISH_TICKS if _challenge() else VICTORY_TICKS
+
+
 func _begin_attempt(spec: RunSpec, launch: bool, eligible: bool, rank := 1) -> void:
 	run_spec = spec
 	run_chapter = spec.chapter
@@ -389,7 +395,7 @@ func _challenge_result(won: bool, lethal_win := false) -> void:
 func _enter_clear() -> void:
 	if paused or screen not in [Screen.VICTORY, Screen.PLAYING, Screen.LAUNCH]:
 		return
-	var finished := screen == Screen.VICTORY and state_ticks >= VICTORY_TICKS
+	var finished := screen == Screen.VICTORY and state_ticks >= victory_ticks()
 	if _challenge():
 		if not finished or run_spec.mode != &"daily" or encounter.outcome != Encounter.Outcome.WON:
 			return
@@ -495,7 +501,7 @@ func advance_tick() -> void:
 			_advance_playing()
 		Screen.VICTORY:
 			state_ticks += 1
-			if state_ticks >= VICTORY_TICKS:
+			if state_ticks >= victory_ticks():
 				_enter_clear()
 				return
 		Screen.LOST:

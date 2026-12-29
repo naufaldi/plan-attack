@@ -111,6 +111,8 @@ static func registered_suites() -> Array[String]:
 	return [
 		"campaign_tests", "foundation_tests", "progress_tests",
 		"solar_furnace_tests", "ghost_fleet_tests", "event_horizon_tests",
+		"challenge_tests", "arcade_data_tests", "session_notes_tests",
+		"impact_tests", "arcade_flow_tests",
 	]
 
 

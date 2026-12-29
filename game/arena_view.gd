@@ -486,7 +486,7 @@ func _draw() -> void:
 			aperture.hide()
 		draw_rect(_visible_rect(), SPACE)
 		return
-	_finish = int(main.get(&"active_color")) if &"active_color" in main else 0
+	_finish = main.active_color
 	# Screen ids follow Main.Screen: 0 FIGHTER, 1 MAP, 2 LAUNCH, 3 PLAYING, 4 VICTORY, 5 LOST, 6 CLEAR.
 	match int(main.screen):
 		0:
@@ -665,7 +665,7 @@ func _draw_gameplay() -> void:
 	var victory_v: float = 0.0
 	var elapsed: float = float(encounter.ticks)
 	if victory_mode:
-		victory_v = clampf(float(main.state_ticks) / float(main.VICTORY_TICKS), 0.0, 1.0)
+		victory_v = clampf(float(main.state_ticks) / float(main.victory_ticks()), 0.0, 1.0)
 		_victory_progress = victory_v
 		coils_lit_from_y = lerpf(720.0, -80.0, clampf(victory_v / 0.65, 0.0, 1.0))
 		# The power drops down the rail before the wave of light climbs it.
@@ -700,7 +700,7 @@ func _draw_gameplay() -> void:
 		_draw_boss(boss)
 	if not deadbolt:
 		Campaign.boss(self, encounter, victory_v)
-	if victory_mode:
+	if victory_mode and not main._challenge():
 		match encounter.stage.chapter:
 			0:
 				_draw_victory_convoy(victory_v)
@@ -743,7 +743,7 @@ func _draw_gameplay() -> void:
 	_draw_enemy_shots()
 	_draw_effects_layer(&"immune_block")
 	if victory_mode:
-		_draw_dim(Motion.ease_in(Motion.unit(main.state_ticks - (main.VICTORY_TICKS - 24), 24)))
+		_draw_dim(Motion.ease_in(Motion.unit(main.state_ticks - (main.victory_ticks() - 24), 24)))
 
 
 func _course_scroll() -> float:
