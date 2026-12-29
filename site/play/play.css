@@ -17,6 +17,7 @@
 .stage:fullscreen { --tall: 100dvh; }
 .stage iframe { display: block; background: var(--space); outline: 2px solid var(--ui-border); }
 .stage iframe:focus { outline-color: var(--mint); }
+.stage.dismissed iframe { pointer-events: none; }
 /* A phone's screen is the frame. */
 @media (max-width: 599px) {
   .stage iframe, .notice { width: 100%; outline: 0; }
@@ -33,6 +34,34 @@
 .notice .actions { justify-content: center; margin-block: 8px; }
 #amount { color: var(--ui-foreground); font-variant-numeric: tabular-nums; }
 .slow:empty { display: none; }
+
+/* The same mint controls and amber edge lights as the launch pad. */
+#confirmation {
+  width: min(380px, 100% - 24px);
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: clamp(16px, 5vw, 28px) clamp(16px, 5vw, 24px) 28px;
+  border: 2px solid var(--ui-input);
+  background:
+    repeating-linear-gradient(90deg, var(--amber) 0 8px, transparent 8px 12px) center top / 56px 4px no-repeat,
+    var(--ui-background);
+  box-shadow: inset 0 0 0 4px var(--ui-muted), 0 6px var(--ink);
+  color: var(--ui-foreground);
+  text-align: center;
+  overflow: auto;
+}
+#confirmation::backdrop { background: #03070fce; }
+#question { font-size: clamp(1.25rem, 5vw, 1.5rem); }
+#loss { margin: 12px auto 24px; color: var(--ui-muted-foreground); font-size: 1rem; line-height: 1.45; }
+.choices { display: flex; flex-wrap: wrap; gap: 16px; }
+.choices ui-button { display: contents; }
+.choices [data-slot="button"] { flex: 1 1 100px; min-height: 48px; padding-inline: 8px; }
+.choices [hidden] { display: none; }
+@media (max-height: 320px) {
+  #confirmation { padding-block: 12px 18px; }
+  #loss { margin-block: 6px 12px; }
+}
 
 ui-progress { display: block; width: min(100%, 300px); }
 [data-slot="progress-track"] { display: block; height: 20px; padding: 4px; border: 2px solid var(--ui-input); background: var(--ui-muted); overflow: hidden; }

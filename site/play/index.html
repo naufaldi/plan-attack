@@ -11,13 +11,13 @@
 <link rel="stylesheet" href="../web.css">
 <link rel="stylesheet" href="../site.css">
 <link rel="stylesheet" href="play.css">
-<script type="module" src="https://cdn.jsdelivr.net/npm/@ui-sdk/web@0.1.0-beta.26/browser/web.js" integrity="sha256-a5Ugn198MLe6RPajy7NGJqySt6LCaKaES7qYD5MnSTE=" crossorigin="anonymous"></script>
+<script type="module" async src="https://cdn.jsdelivr.net/npm/@ui-sdk/web@0.1.0-beta.26/browser/web.js" integrity="sha256-a5Ugn198MLe6RPajy7NGJqySt6LCaKaES7qYD5MnSTE=" crossorigin="anonymous"></script>
 <script type="module" src="play.js"></script>
   <noscript><style>#loading-title, #amount, #restart { display: none; }</style></noscript>
 </head>
 <body class="play">
 <header class="bar">
-  <a class="tool" href="../">
+  <a class="tool" id="exit" href="../">
     <svg class="icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1h2v2H6zM4 3h2v2H4zM2 5h2v2H2zM4 7h2v2H4zM6 9h2v2H6zM4 5h7v2H4z"/></svg>
     Exit</a>
   <h1>Break Orbit</h1>
@@ -61,5 +61,15 @@
     <p>Turn your phone upright, or make this window taller. A run in progress is paused.</p>
   </section>
 </main>
+
+<dialog id="confirmation" aria-labelledby="question" aria-describedby="loss">
+  <h2 id="question"></h2>
+  <p id="loss">You’ll lose your current run, unlocked chapters and loadout. Nothing is saved.</p>
+  <div class="choices">
+    <ui-button><button class="slab slab-small slab-mint" data-slot="button" id="cancel" autofocus>Cancel</button></ui-button>
+    <ui-button><button class="slab slab-small slab-steel" data-slot="button" id="confirm">Restart</button></ui-button>
+    <ui-button><a class="slab slab-small slab-steel" data-slot="button" id="leave" href="../">Exit</a></ui-button>
+  </div>
+</dialog>
 </body>
 </html>

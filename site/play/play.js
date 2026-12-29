@@ -1,8 +1,9 @@
 // Owns everything around the game: loading, failure and size messages, and the
 // buttons. The engine itself runs in frame.html.
 const $ = (id) => document.getElementById(id);
-const frame = $('game');
+let frame = $('game');
 const stage = $('stage');
+const confirmation = $('confirmation');
 const SLOW_AFTER = 20000;
 const NO_ANSWER_AFTER = 30000;
 const STALLED_AFTER = 60000;
@@ -32,9 +33,11 @@ function fail(reason) {
   clearTimeout(slowTimer);
   clearTimeout(giveUpTimer);
   state = 'failed';
+  confirmation.close();
   // The failed frame is about to go away. It can no longer report a rotation.
   tooSmall = false;
-  const [title, text] = FAILURES[reason] ?? FAILURES.load;
+  const [title, text] = typeof reason === 'string' && Object.hasOwn(FAILURES, reason)
+    ? FAILURES[reason] : FAILURES.load;
   $('failure-title').textContent = title;
   $('failure-text').textContent = text;
   frame.hidden = true;
@@ -69,16 +72,21 @@ function start() {
   $('loading-title').textContent = 'Fueling up';
   waitForMore();
   giveUpLater();
-  frame.hidden = false;
+  // Reusing an iframe across navigations keeps its WindowProxy. Give each
+  // attempt its own source so queued messages cannot affect a later load.
+  const next = frame.cloneNode(false);
+  next.hidden = false;
+  next.src = `frame.html?run=${Date.now()}`;
+  frame.replaceWith(next);
+  frame = next;
   show();
-  // A new query makes the browser load the frame again, even after a failure.
-  frame.src = `frame.html?run=${Date.now()}`;
 }
 
 function progress(loaded, total) {
   const bar = $('progress');
-  if (total > 0) bar.max = total;
-  bar.value = loaded;
+  // Attributes survive a late SDK upgrade without shadowing its setters.
+  if (total > 0) bar.setAttribute('max', total);
+  bar.setAttribute('value', loaded);
   const mb = (bytes) => (bytes / 1048576).toFixed(1);
   if (total > 0) $('amount').textContent = `${mb(loaded)} of ${mb(total)} MB`;
 }
@@ -90,6 +98,7 @@ addEventListener('message', (event) => {
   if (state === 'failed' || (!answered && type !== 'hello')) return;
   switch (type) {
     case 'hello':
+      if (answered) return;
       answered = true;
       giveUpLater();
       break;
@@ -105,6 +114,7 @@ addEventListener('message', (event) => {
       if (total > 0 && loaded >= total) $('loading-title').textContent = 'Opening the hangar';
       break;
     case 'playing':
+      if (state !== 'loading') return;
       clearTimeout(slowTimer);
       clearTimeout(giveUpTimer);
       state = 'playing';
@@ -125,8 +135,53 @@ addEventListener('visibilitychange', () => {
   if (!document.hidden && state === 'loading') giveUpLater();
 });
 
-$('restart').addEventListener('click', start);
-$('retry').addEventListener('click', start);
+function ask(opener) {
+  if (confirmation.open) return;
+  const exiting = opener === $('exit');
+  $('question').textContent = exiting ? 'Exit the game?' : 'Restart the game?';
+  $('confirm').hidden = exiting;
+  $('leave').hidden = !exiting;
+  // Some browsers don't focus a tapped button. Blur the canvas to pause
+  // flight and give native dialog dismissal a safe place to return focus.
+  opener.focus({ preventScroll: true });
+  confirmation.showModal();
+  $('cancel').focus({ preventScroll: true });
+}
+
+// A held key must not activate the next control when focus moves.
+addEventListener('keydown', event => {
+  if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
+});
+$('restart').addEventListener('click', event => {
+  if (event.detail > 1) return;
+  if (state === 'playing') ask($('restart'));
+  else start();
+});
+$('exit').addEventListener('click', event => {
+  if (state !== 'playing' || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  ask($('exit'));
+});
+$('leave').addEventListener('click', event => {
+  if (!confirmation.open || $('leave').hidden || state !== 'playing') event.preventDefault();
+});
+$('cancel').addEventListener('click', event => {
+  if (!confirmation.open) return;
+  // A second tap in the same spot would otherwise hit the uncovered canvas.
+  if (event.detail > 0) {
+    stage.classList.add('dismissed');
+    setTimeout(() => stage.classList.remove('dismissed'), 350);
+  }
+  confirmation.close();
+});
+$('confirm').addEventListener('click', () => {
+  if (!confirmation.open || $('confirm').hidden || state !== 'playing') return;
+  confirmation.close();
+  start();
+});
+$('retry').addEventListener('click', () => {
+  if (state === 'failed') start();
+});
 
 const fullscreen = $('fullscreen');
 if (document.fullscreenEnabled) {
