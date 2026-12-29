@@ -227,9 +227,9 @@ Pause also freezes launch, lap cards and victory. Resume returns to the same mom
 | W1 Crossing | 0:00 | Chase the crossing scouts, or turn on the sentry before it fires |
 | W2 Bait | 0:09 | Draw the sentry's shot to one side, then swing back for the scouts |
 | W3 First skiff | 0:20 | Catch the cell while scouts enter on alternating flanks |
-| W4 Flanks | 0:30 | See the side shots catch scouts, dodge the right sentry, then face the Rail Turret. A diving pair and weavers screen the twin before the asteroids arrive |
-| W5 Battery | 0:52 | Break the bulwark or shoot past its edge at the battery behind it, and leave the center column each time that battery's muzzle charges |
-| W6 Turret and carriage | 1:05 | Pick a target while the left Rail Turret's sweeps take turns with the carriage battery, whose locked muzzle beams now cross the middle, and a Large Asteroid drifts through |
+| W4 Flanks | 0:30 | See the side shots catch scouts, dodge the right sentry, then face the Rail Turret. A diving pair and weavers screen the twin. The large asteroid leads and the small one follows from the right |
+| W5 Battery | 0:52 | Break the bulwark or shoot past its edge at the battery behind it, and leave the center column each time that battery's muzzle charges. Watch for the late weaver on the right |
+| W6 Turret and carriage | 1:05 | Pick a target while the left Rail Turret's sweeps take turns with the carriage battery, whose locked muzzle beams now cross the middle, and a Large Asteroid drifts through. A scout dives in from the right before the next skiff |
 | W7 Covered skiff | 1:20 | Bait the shielded twin-arc sentry away from the paused skiff drop, or let the cell go. Then break the left scout screen or dodge the twin behind it as a scout crosses from the right |
 | W8 Siege gate | 1:38 | Choose which threat to silence first. A bulwark covers part of the Siege Tower, a twin-arc fires between its 2-hull shells, and a weaver and a Large Asteroid drift through. At rank 1, landing 60% of shots leaves some targets alive |
 | W9 Calm | 1:50 | Breathe, see the clamps close and preview the local clamp charge safely |
@@ -281,7 +281,7 @@ R16 to R19 describe Campaign. Challenge results follow R68 to R70.
 
 - **R59.** Iri and Nell used two short blinks to signal safety while repairing berth lights. After the rail opens, Iri follows a signed copy of the evacuation order into the Scrap Belt. Nell broke its seal when she saw that only four ships were listed. Directive 4 classified the unsealed launch as an attack. Nell writes a new order with all five names. At Relay Crown, two blinks tell Iri when to strike and make room for the corrected transmission. The guards escort the convoy out. Beyond the relay, a solar corridor fails. Iri and Nell find the missing escorts and reopen the collapsing route home.
 - **R60. Scrap Belt.** The player learns to use wreckage as cover before facing Shear. Cover changes which attacks connect and can also block the player’s gun. The boss rewards using the wreckage deliberately. No cell or specific loadout is required.
-- **R61. Relay Crown.** The player learns to cross a gate between pulses, then reads the revolving transmitters and Choirmaster’s signal. Movement, automatic fire and the original drag controls are enough to finish the evacuation.
+- **R61. Relay Crown.** The player learns to cross a gate between pulses, then reads the revolving transmitters and Choirmaster’s signal. On Normal, two weavers approach from opposite sides in turn between the first skiff and the next full gate. Movement, automatic fire and the original drag controls are enough to finish the evacuation.
 
 - **R62. Records.** Each open chapter shows the selected difficulty’s best successful flight time and medals. The dispatch highlights improvements. Untouched means no hull damage, Fully Charged means both cells and Stock Guns means finishing at rank 1. Medals never change power or gate progress. A slower clear keeps earlier records.
 - **R63. Loss feedback.** Name the lethal threat and give one concrete dodge tip. Clear the feedback on Retry.

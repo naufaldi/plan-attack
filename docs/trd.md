@@ -232,9 +232,9 @@ Times are when things enter. An enemy that isn't destroyed leaves at the time sh
 | W1 | 0:00 two scouts cross, one from each side · 0:02.5 sentry x 230, flash 0:05, leaves 0:08.5 · 0:03.5 scout crosses from the right · 0:05 scout crosses from the left |
 | W2 | 0:09.5 sentry x 130, flash 0:12, leaves 0:15.5 · scouts drop 0:12.5 x 80, 0:13.3 x 110, 0:14.1 x 80 |
 | W3 | 0:20 skiff crosses from the left edge to the right at y 160, 40 units/s, gone by 0:30.2 · flanks at ticks 1370 (x 244) and 1590 (x 116) |
-| W4 | 0:30 and 0:33 scout pairs drop at x 95 and 265 · 0:30 sentry x 332 flashes 0:32.5, fires 0:33.1 and leaves tick 2099 · 0:35 Rail Turret x 292, y −19, charges 0:36.5, 0:39 and 0:41.25 · 0:41 flanks x 116 and 244 split around a twin-arc sentry x 180, which flashes 0:42.6, 0:44.4 and 0:46.25, leaves 0:47.2 · 0:41.5 weave scouts drop x 95 and 265 · 0:45.5 Small Asteroid x 265, y −12, drift (−26, 125) and Large Asteroid x 105, y −22, drift (14, 72) |
-| W5 | 0:52 bulwark drops x 180 · 0:53.2 fixed battery x 180, y 130, warnings 0:54.4, 0:56.7, 0:58.9, 1:01.2 and 1:03.2, leaves 1:04.5 · 0:57.5 Small Asteroid x 295, y −12, drift (−28, 120) · 0:59.5 scout drops x 120 · 1:01 weave scout drops x 245 |
-| W6 | 1:05 left Rail Turret x 68, y −19, charges 1:06.5, 1:09.4 and 1:12.3 · 1:05 carriage battery x 300, y 130, `rail_xs` 240, 180, 120, 180, 235, warnings 1:07.8, 1:10.75, 1:13.7, 1:16 and 1:18.2, leaves 1:19.5 · 1:06.5 scout drops x 180 · 1:10.5 Large Asteroid x 180, y −22, drift (8, 70) · 1:12 scout crosses from the right · 1:14 weave scout drops x 200 · 1:16 scout crosses from the left |
+| W4 | 0:30 and 0:33 scout pairs drop at x 95 and 265 · 0:30 sentry x 332 flashes 0:32.5, fires 0:33.1 and leaves tick 2099 · 0:35 Rail Turret x 292, y −19, charges 0:36.5, 0:39 and 0:41.25 · 0:41 flanks x 116 and 244 split around a twin-arc sentry x 180, which flashes 0:42.6, 0:44.4 and 0:46.25, leaves 0:47.2 · 0:41.5 weave scouts drop x 95 and 265 · 0:45.5 Large Asteroid x 105, y −22, drift (14, 72) · 0:49 Small Asteroid x 265, y −12, drift (−26, 125) |
+| W5 | 0:52 bulwark drops x 180 · 0:53.2 fixed battery x 180, y 130, warnings 0:54.4, 0:56.7, 0:58.9, 1:01.2 and 1:03.2, leaves 1:04.5 · 0:57.5 Small Asteroid x 295, y −12, drift (−28, 120) · 0:59.5 scout drops x 120 · 1:02 weave scout drops x 265 |
+| W6 | 1:05 left Rail Turret x 68, y −19, charges 1:06.5, 1:09.4 and 1:12.3 · 1:05 carriage battery x 300, y 130, `rail_xs` 240, 180, 120, 180, 235, warnings 1:07.8, 1:10.75, 1:13.7, 1:16 and 1:18.2, leaves 1:19.5 · 1:06.5 scout drops x 180 · 1:10.5 Large Asteroid x 180, y −22, drift (8, 70) · 1:12 scout crosses from the right · 1:14 weave scout drops x 200 · tick 4630 scout flanks from x 244 |
 | W7 | 1:20 bulwark drops x 120 · 1:21 escort skiff enters at the top, x 300, straight down at 85 units/s, pauses 60 ticks at y 221.1 then continues, gone 1:30.1 · 1:21.5 twin-arc sentry x 120, flashes 1:23, 1:24.8, 1:26.7 and 1:28.5, leaves 1:30.5 · 1:28.5 Small Asteroid x 185, y −12, drift (20, 125) · 1:30 scout drops at x 30 and another crosses from the right · 1:30.5 twin-arc sentry x 30, flashes 1:32, 1:33.75 and 1:35.4, leaves 1:36.7 · 1:32 (tick 5520) Small Asteroid x 110, y −12, drift (24, 120), leaves before W8 |
 | W8 | 1:38 Siege Tower x 136, y −24, charges 1:39.3, 1:41.8, 1:44.3 and 1:46.8 · 1:38.4 bulwark drops x 156, which leaves x 112 to 132 of the tower open · 1:39.4 twin-arc sentry x 260, flashes 1:40.9, 1:43.4, 1:45.9 and 1:48.4, leaves 1:49.3 · 1:39.5 scout crosses from the left · 1:41.5 Large Asteroid x 205, y −22, drift (−14, 72) · 1:46 weave scout drops x 265 |
 | W9 | 1:50 clear the arena including asteroids and fragments · 1:53 clamps close · 1:55 left `(90, 140)` and 1:57 right `(270, 140)` harmless local clamp previews |
@@ -246,7 +246,7 @@ Times are when things enter. An enemy that isn't destroyed leaves at the time sh
 | Tower | 2190, 2340, 2475, 3990, 4165, 4340, 5960, 6110, 6260, 6410 |
 | Battery | 3265, 3400, 3535, 3670, 3790, 4070, 4245, 4420, 4560, 4690 |
 
-Total: 51 scheduled enemies. By base kind: 30 scout-role, 7 sentry-role, 2 battery-role, 2 skiff-role, 3 turret-role and 7 asteroid-role. By subtype: 22 plain scouts (four flank passes), 5 weave scouts, 3 bulwarks, 3 sentries, 4 twin-arc sentries, 1 battery, 1 carriage battery, 1 skiff, 1 escort skiff, 2 Rail Turrets, 1 Siege Tower, 4 Small Asteroids and 3 Large Asteroids. Sentries hover at y 150 and batteries sit at y 130; Large Asteroid destruction adds two Small fragments not in the spawn count.
+Total: 51 scheduled enemies. By base kind: 30 scout-role, 7 sentry-role, 2 battery-role, 2 skiff-role, 3 turret-role and 7 asteroid-role. By subtype: 22 plain scouts (five flank passes), 5 weave scouts, 3 bulwarks, 3 sentries, 4 twin-arc sentries, 1 battery, 1 carriage battery, 1 skiff, 1 escort skiff, 2 Rail Turrets, 1 Siege Tower, 4 Small Asteroids and 3 Large Asteroids. Sentries hover at y 150 and batteries sit at y 130; Large Asteroid destruction adds two Small fragments not in the spawn count.
 
 **Two timings carry the opening.** Recheck both on paper before changing them.
 
@@ -578,6 +578,8 @@ New shot cues stay below the warning level in amplitude; `warn_heavy` stays audi
 | 3,900 | Lockdown Gate | Magnet Yard | Signal Gate |
 | 6,600 | Clamp Head | Sorting Floor | Crown Mast |
 | 7,200 | Deadbolt | Shear | Choirmaster |
+
+On Normal, Relay Crown stages two Chorus Line weavers at ticks 1630 (x 270) and 2270 (x 75). Both use the standard weave drop. The first full gate in this sector enters at tick 2460.
 
 Preserve these route boundaries through T37 tuning. Each flight builds a fresh catalog stage for the chosen difficulty. The UI counts chapters from 1, the simulation from 0. The following starting values are tentative. Timing uses 60 ticks per second.
 

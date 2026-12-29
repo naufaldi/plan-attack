@@ -305,14 +305,14 @@ static func _normal_spawns() -> Array[Dictionary]:
 		{"tick": 2460, "kind": &"scout", "move": &"flank", "x": 244.0, "y": 0.0},
 		{"tick": 2490, "kind": &"scout", "variant": &"weaver", "move": &"drop", "x": 95.0, "y": 0.0},
 		{"tick": 2490, "kind": &"scout", "variant": &"weaver", "move": &"drop", "x": 265.0, "y": 0.0},
-		{"tick": 2730, "kind": &"asteroid", "variant": &"small", "move": &"drift", "x": 265.0, "y": -12.0, "vx": -26.0, "vy": 125.0},
 		{"tick": 2730, "kind": &"asteroid", "variant": &"large", "move": &"drift", "x": 105.0, "y": -22.0, "vx": 14.0, "vy": 72.0},
+		{"tick": 2940, "kind": &"asteroid", "variant": &"small", "move": &"drift", "x": 265.0, "y": -12.0, "vx": -26.0, "vy": 125.0},
 		# W5 Battery (0:52; center battery behind a bulwark; warnings 0:54.4, 0:56.7, 0:58.9, 1:01.2, 1:03.2)
 		{"tick": 3120, "kind": &"scout", "variant": &"bulwark", "move": &"drop", "x": 180.0, "y": 0.0},
 		{"tick": 3190, "kind": &"battery", "move": &"hover", "x": 180.0, "y": 130.0, "leave_tick": 3870, "warnings": PackedInt32Array([3265, 3400, 3535, 3670, 3790])},
 		{"tick": 3450, "kind": &"asteroid", "variant": &"small", "move": &"drift", "x": 295.0, "y": -12.0, "vx": -28.0, "vy": 120.0},
 		{"tick": 3570, "kind": &"scout", "move": &"drop", "x": 120.0, "y": 0.0},
-		{"tick": 3660, "kind": &"scout", "variant": &"weaver", "move": &"drop", "x": 245.0, "y": 0.0},
+		{"tick": 3720, "kind": &"scout", "variant": &"weaver", "move": &"drop", "x": 265.0, "y": 0.0},
 		# W6 Turret and carriage (1:05; sweeps 1:06.5, 1:09.4, 1:12.3 take turns with beams 1:07.8, 1:10.75, 1:13.7, 1:16, 1:18.2)
 		{"tick": 3900, "kind": &"turret", "move": &"rail_anchor", "x": 68.0, "y": -19.0, "warnings": PackedInt32Array([3990, 4165, 4340])},
 		{"tick": 3900, "kind": &"battery", "variant": &"carriage_battery", "move": &"hover", "x": 300.0, "y": 130.0, "leave_tick": 4770, "warnings": PackedInt32Array([4070, 4245, 4420, 4560, 4690]), "rail_xs": PackedFloat32Array([240.0, 180.0, 120.0, 180.0, 235.0])},
@@ -320,7 +320,7 @@ static func _normal_spawns() -> Array[Dictionary]:
 		{"tick": 4230, "kind": &"asteroid", "variant": &"large", "move": &"drift", "x": 180.0, "y": -22.0, "vx": 8.0, "vy": 70.0},
 		{"tick": 4320, "kind": &"scout", "move": &"cross_right", "x": 340.0, "y": 0.0},
 		{"tick": 4440, "kind": &"scout", "variant": &"weaver", "move": &"drop", "x": 200.0, "y": 0.0},
-		{"tick": 4560, "kind": &"scout", "move": &"cross_left", "x": 20.0, "y": 0.0},
+		{"tick": 4630, "kind": &"scout", "move": &"flank", "x": 244.0, "y": 0.0},
 		# W7 Covered skiff (1:20; shielded twin-arc 1:23 to 1:28.5; closing scouts 1:30; second twin-arc 1:32 to 1:35.4)
 		{"tick": 4800, "kind": &"scout", "variant": &"bulwark", "move": &"drop", "x": 120.0, "y": 0.0},
 		{"tick": 4860, "kind": &"skiff", "variant": &"escort", "move": &"skiff_down", "x": 300.0, "y": -24.0},

@@ -10,7 +10,7 @@ var t: SceneTree
 # ---- Stage 1 replay fixtures -----------------------------------------------
 
 ## What one full run did: every event, its tick and its place to 0.01 units, and
-## where the craft was. These 18 traces include the Launch Rail flank pass.
+## where the craft was. These 18 traces include the T37 Normal wave changes.
 ## Update only for intentional changes to gameplay or pilot inputs.
 func _stage_one_digest(level: int, fighter: Fighter, mode: int) -> String:
 	var encounter := Encounter.new(t.DIFFICULTY_LIST[level].build_stage(), fighter, mode)
@@ -28,7 +28,7 @@ func _stage_one_digest(level: int, fighter: Fighter, mode: int) -> String:
 func test_stage_one_runs_match_the_authored_replays() -> void:
 	var expected := [
 		"d457a7fcecfa", "7e85a024ada2", "fda723b27789", "ba157aaeebef", "783aad79d9fb", "3e09f1cae043",
-		"bb9c2cc4fb36", "e8dc83927c46", "2d9c9bb8b54e", "ab74a3672f69", "5851900f3a38", "d71e086833e1",
+		"339f9b6d722d", "dc744e41819c", "207b18c49523", "c97c81aa94c9", "c09f92baf09e", "b0cb0c084422",
 		"f2e52e49abcf", "9c56c84fbfc7", "185aaf86382f", "8bf69e4ad4e6", "c1a4f267b035", "fb3a0d4b64fa",
 	]
 	var digests := []
@@ -43,6 +43,15 @@ func test_stage_one_runs_match_the_authored_replays() -> void:
 
 const PILOT = preload("res://test/campaign_pilot.gd")
 const LATCH: Fighter = preload("res://fighters/latch.tres")
+
+func test_relay_crown_normal_staggers_the_chorus_line_weavers() -> void:
+	var stage: LaunchRail = t.DIFFICULTY_LIST[1].build_stage(2)
+	var weavers := []
+	for entry in stage.spawns:
+		if entry.tick >= 1200 and entry.tick < 2460 and entry.get("variant") == &"weaver":
+			weavers.append([entry.tick, entry.x, entry.move])
+	t.check(weavers, [[1630, 270.0, &"drop"], [2270, 75.0, &"drop"]], "opposite lanes before the full gate")
+
 
 ## Settling time after entry before each kind of gun may warn.
 const SETTLE := {&"sentry_flash": 150, &"echo_flash": 60, &"winch_charge": 60, &"turret_charge": 60, &"stripe_warning": 60}

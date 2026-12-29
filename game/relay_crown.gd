@@ -52,12 +52,12 @@ static func _normal() -> Array[Dictionary]:
 		{"tick": 960, "kind": &"scout", "move": &"cross_left", "x": 20.0, "y": 0.0},
 		# Chorus Line. The first skiff passes beyond the half-gate.
 		{"tick": 1200, "kind": &"skiff", "move": &"skiff_cross", "x": -24.0, "y": 160.0},
-		{"tick": 1500, "kind": &"scout", "variant": &"weaver", "move": &"drop", "x": 250.0, "y": 0.0},
+		{"tick": 1630, "kind": &"scout", "variant": &"weaver", "move": &"drop", "x": 270.0, "y": 0.0},
 		# 0:30. A sentry, and an Echo that fires where the sentry aimed.
 		{"tick": 1800, "kind": &"sentry", "move": &"hover", "x": 96.0, "y": 150.0, "leave_tick": 2420, "flashes": PackedInt32Array([1960, 2160, 2330])},
 		{"tick": 1860, "kind": &"echo", "move": &"hover", "x": 268.0, "y": 136.0, "leave_tick": 2460, "flashes": PackedInt32Array([2015, 2215, 2385])},
 		{"tick": 2040, "kind": &"scout", "move": &"drop", "x": 180.0, "y": 0.0},
-		{"tick": 2250, "kind": &"scout", "variant": &"weaver", "move": &"drop", "x": 180.0, "y": 0.0},
+		{"tick": 2270, "kind": &"scout", "variant": &"weaver", "move": &"drop", "x": 75.0, "y": 0.0},
 		# A full gate that is live when it reaches the bottom. Cross it early.
 		_gate(2460, FULL, [2600, 2780, 3045]),
 		{"tick": 2520, "kind": &"sentry", "variant": &"twin_sentry", "move": &"hover", "x": 180.0, "y": 150.0, "leave_tick": 2990, "flashes": PackedInt32Array([2710, 2890])},
