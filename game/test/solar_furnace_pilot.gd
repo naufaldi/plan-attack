@@ -2,6 +2,7 @@ extends RefCounted
 ## Steer toward the shade as seen 0.2 seconds ago. Return to the
 ## firing line when the path clears. A collector follows visible skiffs.
 var collect := false
+var firing_x := 180.0
 var _memory := PackedFloat32Array()
 var _cursor := 0
 
@@ -12,7 +13,7 @@ func _init() -> void:
 
 
 func drag(e: Encounter) -> Vector2:
-	var target := 180.0
+	var target := firing_x
 	if e.rules.charging or e.rules.live:
 		target = e.rules.shade_x
 	elif collect:

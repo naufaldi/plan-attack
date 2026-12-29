@@ -27,13 +27,16 @@ func plan(e: Encounter) -> void:
 		return
 	if e.ticks == _next_charge:
 		exposed = false
-		e.rules.ignite(e.ticks)
+		var sweep := Rules.Sweep.STANDARD
+		if openings >= 2:
+			sweep = Rules.Sweep.SHALLOW if openings % 2 == 0 else Rules.Sweep.DEEP
+		e.rules.ignite(e.ticks, false, sweep)
 		_open_tick = e.ticks + e.stage.charge_ticks + Rules.LIVE_TICKS
 		_next_charge = _open_tick + OPEN_TICKS
 	elif e.ticks == _open_tick:
 		exposed = true
 		openings += 1
-		e.events.append({"type": &"drive_open", "boss": &"heliostat", "openings": openings})
+		e.events.append({"type": &"drive_open", "boss": &"heliostat", "openings": openings, "at": CORE})
 
 
 func core_position(_stage: LaunchRail) -> Vector2:
