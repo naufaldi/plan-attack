@@ -1,6 +1,6 @@
 # Break Orbit credits and asset record
 
-All runtime art, the display font and the placeholder sound effects in this
+The runtime art, display font, music and sound effects in this
 repository were made originally for Break Orbit. No third-party art, font,
 sound, music, add-on, plugin or other external asset is included, and no
 outside licence terms are claimed. The game runs offline with no network,
@@ -103,14 +103,17 @@ no outside licence applies.
 | --- | --- | --- | --- |
 | `orbit_relay.ttf` | OpenAI Codex, authored for this project at Naufaldi's request | Original outline bold square display face built from original glyphs for this UI; saved as an outline TTF in `game/art/` | Project-original font; no third-party font or outside licence terms apply |
 
-## Sounds (`game/sfx.gd`)
+## Sounds (`game/audio/`)
 
-All current sounds are original placeholder tones synthesized in code at
-runtime (22050 Hz, 16-bit mono sine waves built in `_build_stream`). There are
-no audio sample files, recordings or music tracks yet; the separate audio
-production step will replace these. Creator: prototype code in this
-repository. Source: `game/sfx.gd`. Licence: project-original procedural
-placeholders; no external recordings or licences apply.
+OpenAI Codex composed and synthesized these original playtest tracks and
+effects offline for Break Orbit at Naufaldi's request. No external samples, recordings
+or third-party music were used. Project-original work, no external licences.
+
+- `stage.ogg` ("Five on the Rail") is a 32-bar stereo Vorbis loop at 128 BPM.
+- `boss.ogg` ("Break the Seal") is a 24-bar stereo Vorbis loop at 144 BPM.
+  Both arrangements use the rising fourth from Nell's two blinks.
+- Each ID below is a mono 32 kHz, 16-bit WAV file named `<id>.wav`.
+  The two-blink cue spaces its bells 22 simulation ticks apart.
 
 | Sound id | Trigger |
 | --- | --- |
@@ -126,18 +129,18 @@ placeholders; no external recordings or licences apply.
 | `sector_chime` | Flight crosses into the next sector |
 | `hit` | Friendly shot lands |
 | `break` | Enemy destroyed |
-| `warn` | Sentry starts charging |
-| `warn_low` | A beam gun or Rail Turret starts charging |
+| `warn` | Sentry or hopper starts charging |
+| `warn_low` | Beam gun, turret or transmitter charges |
 | `warn_heavy` | Siege Tower locks its bore |
-| `fan_fire` | Rail Turret fires one round of its sweep |
+| `fan_fire` | Turret, Echo, hopper or transmitter fires |
 | `heavy_fire` | Heavy shell leaves the barrel |
 | `rock_break` | An asteroid breaks apart |
 | `cell` | Cell collected |
 | `hull` | Fighter takes a hull hit |
-| `clamp_break` | Deadbolt clamp breaks |
-| `drive_open` | Deadbolt drive opens |
+| `clamp_break` | A clamp, arm or transmitter breaks |
+| `drive_open` | Deadbolt drive or Choirmaster core opens |
 | `clear` | Any boss destroyed |
-| `winch` | A Winch's spool starts to glow |
+| `winch` | Winch charge, pull or slab drop |
 | `clank` | A shot stops on a wreck |
 | `steal` | A Magpie takes a loose cell |
 | `sweep` | Shear's arm starts a cutting sweep |

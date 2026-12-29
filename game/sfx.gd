@@ -1,117 +1,95 @@
 extends Node
-## Placeholder synthesized tones for Encounter events. No audio files and no
-## music yet: step 10 replaces these. Sounds never feed back into the rules.
+## Audio follows Encounter events. Only the two score streams loop.
 
-const MIX_RATE := 22050
-const VOICES := 12
+const STAGE := preload("res://audio/stage.ogg")
+const BOSS := preload("res://audio/boss.ogg")
+const WARNINGS := [&"warn", &"warn_low", &"warn_heavy", &"winch", &"gate_warn",
+		&"echo", &"sweep", &"chute", &"blink_one", &"blink_two"]
 
-var _streams: Dictionary = {}
+# Keep each class bounded independently. A volley or pile of hits can never
+# evict a charge cue. Repeated identical cues share one voice in each pool.
+class Voices:
+	var players: Array[AudioStreamPlayer] = []
+	var next := 0
+
+	func play(stream: AudioStreamWAV) -> void:
+		for player in players:
+			if player.stream == stream and player.playing:
+				player.play()
+				return
+		var voice := players[next]
+		next = (next + 1) % players.size()
+		voice.stream = stream
+		voice.play()
+
+
+var _streams: Dictionary[StringName, AudioStreamWAV] = {}
 var _players: Array[AudioStreamPlayer] = []
-var _next_voice: int = 0
+var _shots := Voices.new()
+var _warnings := Voices.new()
+var _effects := Voices.new()
+var _music := AudioStreamPlayer.new()
 
 
 func _ready() -> void:
-	for i in VOICES:
+	for file in ResourceLoader.list_directory("res://audio"):
+		if file.ends_with(".wav"):
+			_streams[StringName(file.get_basename())] = load("res://audio/" + file)
+	_create_voices(_shots, 3)
+	_create_voices(_warnings, 4)
+	_create_voices(_effects, 5)
+	_music.bus = &"Music"
+	# Keep Vorbis streaming on Web and route all audio through Godot's mixer.
+	_music.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
+	add_child(_music)
+
+
+func _create_voices(pool: Voices, count: int) -> void:
+	for i in count:
 		var player := AudioStreamPlayer.new()
-		player.max_polyphony = 1
+		player.bus = &"Effects"
+		player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 		add_child(player)
+		pool.players.append(player)
 		_players.append(player)
-	_build_stream(&"shot1", [[520.0, 0.06, 0.20]])
-	_build_stream(&"shot2", [[660.0, 0.06, 0.20], [880.0, 0.04, 0.12]])
-	_build_stream(&"shot3", [[820.0, 0.06, 0.20], [1120.0, 0.05, 0.14]])
-	_build_stream(&"hit", [[1250.0, 0.035, 0.16]])
-	_build_stream(&"break", [[220.0, 0.16, 0.24], [110.0, 0.14, 0.18]])
-	_build_stream(&"warn", [[920.0, 0.10, 0.20], [700.0, 0.10, 0.20]])
-	_build_stream(&"warn_low", [[360.0, 0.14, 0.24], [300.0, 0.10, 0.18]])
-	_build_stream(&"cell", [[660.0, 0.12, 0.20], [990.0, 0.14, 0.20]])
-	_build_stream(&"hull", [[150.0, 0.24, 0.28], [95.0, 0.20, 0.22]])
-	_build_stream(&"clamp_break", [[170.0, 0.28, 0.28], [85.0, 0.24, 0.24]])
-	_build_stream(&"drive_open", [[420.0, 0.18, 0.20], [760.0, 0.16, 0.20]])
-	_build_stream(&"clear", [[523.0, 0.16, 0.2], [659.0, 0.16, 0.2], [784.0, 0.18, 0.2], [1047.0, 0.30, 0.22]])
-	_build_stream(&"loss", [[320.0, 0.22, 0.22], [180.0, 0.28, 0.22]])
-	_build_stream(&"button", [[740.0, 0.045, 0.16]])
-	_build_stream(&"shot_twin1", [[460.0, 0.035, 0.13], [580.0, 0.035, 0.12]])
-	_build_stream(&"shot_twin2", [[535.0, 0.035, 0.14], [710.0, 0.045, 0.12]])
-	_build_stream(&"shot_twin3", [[575.0, 0.04, 0.14], [860.0, 0.05, 0.13]])
-	_build_stream(&"shot_side", [[990.0, 0.035, 0.08], [740.0, 0.035, 0.07]])
-	_build_stream(&"shot_slug1", [[190.0, 0.09, 0.16], [120.0, 0.07, 0.12]])
-	_build_stream(&"shot_slug2", [[200.0, 0.09, 0.16], [130.0, 0.07, 0.12], [260.0, 0.03, 0.08]])
-	_build_stream(&"shot_slug3", [[180.0, 0.09, 0.16], [240.0, 0.08, 0.13], [110.0, 0.08, 0.12]])
-	_build_stream(&"shot_rapid1", [[880.0, 0.025, 0.10]])
-	_build_stream(&"shot_rapid2", [[980.0, 0.025, 0.11], [1180.0, 0.02, 0.07]])
-	_build_stream(&"shot_rapid3", [[1060.0, 0.03, 0.12], [1320.0, 0.025, 0.08]])
-	_build_stream(&"shot_burst1", _beats(700.0, 0.10))
-	_build_stream(&"shot_burst2", _beats(780.0, 0.11))
-	_build_stream(&"shot_burst3", _beats(880.0, 0.12))
-	_build_stream(&"shot_spread1", [[340.0, 0.03, 0.13], [510.0, 0.03, 0.12], [680.0, 0.04, 0.10]])
-	_build_stream(&"shot_spread2", [[380.0, 0.03, 0.14], [570.0, 0.03, 0.12], [760.0, 0.045, 0.11]])
-	_build_stream(&"shot_spread3", [[290.0, 0.035, 0.15], [580.0, 0.035, 0.13], [870.0, 0.05, 0.12]])
-	_build_stream(&"warn_heavy", [[196.0, 0.25, 0.29], [294.0, 0.33, 0.27]])
-	_build_stream(&"fan_fire", [[430.0, 0.05, 0.16], [234.0, 0.07, 0.13]])
-	_build_stream(&"heavy_fire", [[174.0, 0.06, 0.28], [92.0, 0.27, 0.26], [61.0, 0.17, 0.14]])
-	_build_stream(&"rock_break", [[346.0, 0.03, 0.17], [109.0, 0.05, 0.21], [235.0, 0.04, 0.13], [83.0, 0.12, 0.16]])
-	# The belt sounds like cable and steel, the crown like bells.
-	_build_stream(&"winch", [[140.0, 0.05, 0.2], [168.0, 0.05, 0.2], [200.0, 0.05, 0.2], [240.0, 0.07, 0.2]])
-	_build_stream(&"clank", [[1700.0, 0.012, 0.09], [610.0, 0.02, 0.07]])
-	_build_stream(&"steal", [[1180.0, 0.05, 0.16], [880.0, 0.05, 0.16], [590.0, 0.09, 0.16]])
-	_build_stream(&"sweep", [[96.0, 0.35, 0.24], [128.0, 0.35, 0.24], [102.0, 0.5, 0.22]])
-	_build_stream(&"chute", [[260.0, 0.05, 0.18], [0.0, 0.03, 0.0], [260.0, 0.05, 0.18]])
-	_build_stream(&"jam", [[88.0, 0.08, 0.3], [230.0, 0.05, 0.24], [70.0, 0.22, 0.28], [520.0, 0.14, 0.18]])
-	_build_stream(&"gate_warn", [[784.0, 0.04, 0.14], [0.0, 0.05, 0.0], [784.0, 0.04, 0.14], [0.0, 0.05, 0.0], [831.0, 0.05, 0.16]])
-	_build_stream(&"gate_live", [[116.0, 0.12, 0.22], [174.0, 0.14, 0.18], [116.0, 0.16, 0.14]])
-	_build_stream(&"echo", [[920.0, 0.06, 0.16], [920.0, 0.06, 0.10], [700.0, 0.06, 0.14], [700.0, 0.06, 0.08]])
-	_build_stream(&"shield", [[1480.0, 0.03, 0.11], [1976.0, 0.05, 0.09]])
-	_build_stream(&"link", [[660.0, 0.06, 0.13], [1320.0, 0.09, 0.11]])
-	_build_stream(&"blink_one", [[330.0, 0.16, 0.26]])
-	_build_stream(&"blink_two", [[660.0, 0.12, 0.22], [0.0, 0.24, 0.0], [880.0, 0.16, 0.22]])
-	_build_stream(&"ring", [[494.0, 0.07, 0.18], [370.0, 0.08, 0.18], [247.0, 0.14, 0.18]])
-	_build_stream(&"sector_chime", [[392.0, 0.07, 0.12], [587.33, 0.14, 0.14]])
 
 
-## Four short pulses, one for each round of a burst, 3 ticks (0.05 s) apart.
-func _beats(pitch: float, loudness: float) -> Array:
-	var notes := []
-	for i in 4:
-		notes.append([pitch + 45.0 * i, 0.03, loudness])
-		notes.append([0.0, 0.02, 0.0])
-	return notes
+func start_run() -> void:
+	stop_all()
+	_music.stream = STAGE
+	_music.play()
 
 
-func _build_stream(id: StringName, notes: Array) -> void:
-	var samples := PackedByteArray()
-	for note: Array in notes:
-		var frequency: float = note[0]
-		var duration: float = note[1]
-		var amplitude: float = note[2]
-		var count: int = int(duration * MIX_RATE)
-		for i in count:
-			var t: float = float(i) / MIX_RATE
-			var fade: float = 1.0 - float(i) / float(count)
-			var wave: float = sin(TAU * frequency * t)
-			var value: int = int(clampf(wave * amplitude * fade, -1.0, 1.0) * 32767.0)
-			samples.append(value & 0xFF)
-			samples.append((value >> 8) & 0xFF)
-	var stream := AudioStreamWAV.new()
-	stream.format = AudioStreamWAV.FORMAT_16_BITS
-	stream.mix_rate = MIX_RATE
-	stream.stereo = false
-	stream.data = samples
-	_streams[id] = stream
+func stop_music() -> void:
+	_music.stop()
+	_music.stream = null
+
+
+func set_paused(paused: bool) -> void:
+	_music.stream_paused = paused
+	for player in _players:
+		player.stream_paused = paused
 
 
 func play(id: StringName) -> void:
-	if not _streams.has(id) or _players.is_empty():
+	if not _streams.has(id):
 		return
-	var player := _players[_next_voice]
-	_next_voice = (_next_voice + 1) % _players.size()
-	player.stream = _streams[id]
-	player.play()
+	if id.begins_with("shot"):
+		_shots.play(_streams[id])
+	elif id in WARNINGS:
+		_warnings.play(_streams[id])
+	else:
+		_effects.play(_streams[id])
 
 
 ## Rules events drive sound; the view never triggers audio on its own.
 func play_events(events: Array[Dictionary]) -> void:
 	for event: Dictionary in events:
 		match event.get("type", &""):
+			&"clamps_started", &"boss_started":
+				if _music.stream == STAGE:
+					_music.stream = BOSS
+					_music.play()
 			&"volley_fired":
 				var style: StringName = event.get("style", &"")
 				# A side-only event must not sound like the heavy gun reloaded.
@@ -196,14 +174,14 @@ func play_events(events: Array[Dictionary]) -> void:
 				pass
 
 
-## Pause stops every sound; nothing loops and nothing resumes mid-tone.
 func stop_all() -> void:
+	stop_music()
 	for player in _players:
 		player.stop()
 
 
 func _exit_tree() -> void:
+	stop_all()
 	for player in _players:
-		player.stop()
 		player.stream = null
 	_streams.clear()

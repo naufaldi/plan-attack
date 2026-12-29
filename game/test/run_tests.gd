@@ -4378,6 +4378,89 @@ func test_sfx_has_mode_and_route_cues() -> void:
 	main.free()
 
 
+func test_sfx_music_follows_chapter_and_pause() -> void:
+	for chapter in 3:
+		var main := await start_main()
+		var music: AudioStreamPlayer = main.sfx._music
+		check(music.playing, false, "no hangar music")
+		main._choose()
+		main.chapters_cleared = 2
+		main._select_chapter(chapter)
+		check(music.playing, false, "no map music")
+		main._launch()
+		check(music.bus, &"Music", "separate score bus")
+		check(music.playing and music.stream is AudioStreamOggVorbis and music.stream.loop, true, "loop on launch")
+		check(music.stream.resource_path, "res://audio/stage.ogg", "stage on launch")
+		tick_main(main, main.LAUNCH_TICKS)
+		main.encounter.ticks = 7198
+		tick_main(main)
+		check(music.stream.resource_path, "res://audio/stage.ogg", "stage through tick 7199")
+		tick_main(main)
+		check(music.stream.resource_path, "res://audio/boss.ogg", "boss at tick 7200 chapter %d" % chapter)
+		check(music.playing and music.stream is AudioStreamOggVorbis and music.stream.loop, true, "looping boss")
+		var playback := music.get_stream_playback()
+		tick_main(main)
+		main.sfx.play(&"warn")
+		main._pause()
+		check(music.stream_paused, true, "score frozen")
+		for player in main.sfx._players:
+			if player.playing:
+				check(player.stream_paused, true, "active cue frozen")
+		tap(0, main.hud.resume_rect().get_center())
+		check(music.stream_paused, false, "score resumes")
+		check(music.get_stream_playback(), playback, "no restart on next tick or resume")
+		var ending: Array[Dictionary] = [{"type": &"lost"}]
+		main.sfx.play_events(ending)
+		main._enter_lost()
+		check(music.playing, false, "loss stops score")
+		check(main.sfx._players.any(func(p): return p.playing and p.stream == main.sfx._streams[&"loss"]), true, "loss cue survives")
+		tick_main(main, main.LOST_HOLD_TICKS)
+		main._retry()
+		check(music.stream.resource_path, "res://audio/stage.ogg", "retry returns to stage")
+		var retry := music.get_stream_playback()
+		ending[0].type = &"boss_broken"
+		main.sfx.play_events(ending)
+		main._enter_victory()
+		check(music.playing, false, "victory stops score")
+		check(main.sfx._players.any(func(p): return p.playing and p.stream == main.sfx._streams[&"clear"]), true, "clear cue survives")
+		tick_main(main, main.VICTORY_TICKS)
+		main._replay()
+		check(music.stream.resource_path, "res://audio/stage.ogg", "replay returns to stage")
+		check(music.get_stream_playback() != retry, true, "replay has fresh playback")
+		main.free()
+		check(is_instance_valid(music), false, "scene owns its audio")
+
+
+func test_sfx_warnings_survive_fire_and_impacts() -> void:
+	var main := await start_main()
+	var audio: Node = main.sfx
+	check(AudioServer.get_bus_index(&"Effects") > 0 and AudioServer.get_bus_index(&"Music") > 0, true, "mix buses loaded")
+	for player in audio._players:
+		check(player.bus, &"Effects", "cue bus")
+	for stream in audio._streams.values():
+		check(stream is AudioStreamWAV and stream.loop_mode == AudioStreamWAV.LOOP_DISABLED, true, "one-shot WAV")
+	var charges: Array[Dictionary] = [{"type": &"sentry_flash"}, {"type": &"stripe_warning"},
+			{"type": &"turret_charge", "variant": &"siege_tower"}]
+	audio.play_events(charges)
+	for style in [&"spear", &"twin", &"slug", &"rapid", &"burst", &"spread"]:
+		for rank in range(1, 4):
+			var volley: Array[Dictionary] = [{"type": &"volley_fired", "style": style, "rank": rank}, {"type": &"shot_hit"}]
+			audio.play_events(volley)
+			var cue := "shot%d" % rank if style == &"spear" else "shot_%s%d" % [style, rank]
+			var shot: AudioStreamPlayer = audio._shots.players[audio._shots.next - 1]
+			check(shot.stream.resource_path, "res://audio/%s.wav" % cue, "volley %s" % cue)
+			if style == &"burst":
+				var burst := shot.get_stream_playback()
+				for i in range(1, 4):
+					volley[0].burst_index = i
+					audio.play_events(volley)
+				check(shot.get_stream_playback(), burst, "one cue for the whole burst")
+	check(audio._shots.players.size() <= 3, true, "bounded fire")
+	for id in [&"warn", &"warn_low", &"warn_heavy"]:
+		check(audio._players.any(func(p): return p.playing and p.stream == audio._streams[id]), true, "preserved %s" % id)
+	main.free()
+
+
 func test_gun_and_difficulty_taps_drive_the_live_bay() -> void:
 	var main: Node = await start_main()
 	var menu: Control = main.hud.menu
@@ -4495,7 +4578,7 @@ func test_alternate_muzzle_and_sound_match_the_actual_ports() -> void:
 		if fx.kind == &"muzzle":
 			ports.append(fx.pos.x - main.encounter.ship.x)
 	check(ports, PackedFloat32Array([-20, 20]), "only the two diagonal ports light on tick 13")
-	var player: AudioStreamPlayer = main.sfx._players[posmod(main.sfx._next_voice - 1, main.sfx._players.size())]
+	var player: AudioStreamPlayer = main.sfx._shots.players[main.sfx._shots.next - 1]
 	check(player.stream, main.sfx._streams[&"shot_side"], "a side-only tick has no heavy Slug sound")
 	tick_main(main, 6)
 	ports.clear()

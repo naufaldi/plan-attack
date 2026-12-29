@@ -228,13 +228,14 @@ func _start_run(fighter: Fighter, stage: LaunchRail, rank: int, from_launch: boo
 	paused = false
 	state_ticks = 0
 	_forget_touch()
-	sfx.stop_all()
+	sfx.start_run()
 	screen = Screen.LAUNCH if from_launch else Screen.PLAYING
 	arena.enter_screen()
 	_refresh_view()
 
 
 func _enter_victory() -> void:
+	sfx.stop_music()
 	screen = Screen.VICTORY
 	state_ticks = 0
 	paused = false
@@ -244,6 +245,7 @@ func _enter_victory() -> void:
 
 
 func _enter_lost() -> void:
+	sfx.stop_music()
 	screen = Screen.LOST
 	state_ticks = 0
 	paused = false
@@ -399,6 +401,7 @@ func _input(event: InputEvent) -> void:
 			var resume: bool = paused and not event.canceled and hud.resume_rect().has_point(event.position)
 			_forget_touch()
 			if resume:
+				sfx.set_paused(false)
 				paused = false
 				_refresh_view()
 	elif event is InputEventScreenDrag and event.index == _finger and not paused and screen == Screen.PLAYING:
@@ -591,7 +594,7 @@ func _pause() -> void:
 		return
 	paused = true
 	_forget_touch()
-	sfx.stop_all()
+	sfx.set_paused(true)
 	_refresh_view()
 
 
