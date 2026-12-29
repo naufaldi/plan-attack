@@ -36,6 +36,32 @@ window.BreakOrbitProgress = {
   },
 };
 
+// ArcadeStore validates the schema and merges records before writing. Limit
+// the bridge to one independent key and one byte per character.
+const arcadeKey = 'break-orbit.arcade';
+const arcadeText = value => typeof value === 'string' && value.length > 0
+  && value.length <= 4096 && !/[^\x01-\x7f]/.test(value);
+window.BreakOrbitArcade = {
+  read() {
+    try {
+      const value = localStorage.getItem(arcadeKey);
+      if (value === null) return '';
+      return arcadeText(value) ? value : '!';
+    } catch {
+      return null;
+    }
+  },
+  write(value) {
+    if (!arcadeText(value)) return false;
+    try {
+      localStorage.setItem(arcadeKey, value);
+      return true;
+    } catch {
+      return false;
+    }
+  },
+};
+
 let last = '';
 
 /** Sizes the canvas so the engine's scale stays a whole number (T28). */

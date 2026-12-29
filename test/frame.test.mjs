@@ -45,7 +45,7 @@ async function startup(samples, { hidden = false, focused = true, preserved = tr
     },
     Engine: class {
       static getMissingFeatures() { return []; }
-      startGame() { onStart?.(window.BreakOrbitProgress); }
+      startGame() { onStart?.(window.BreakOrbitProgress, window.BreakOrbitArcade); }
     },
     addEventListener() {}, requestAnimationFrame: callback => callback(),
     setTimeout: callback => timers.push(callback),
@@ -77,12 +77,48 @@ test('progress at engine startup survives a new frame and rejects invalid writes
   assert.equal(data.get('break-orbit.progress'), limit + 'x');
 });
 
+test('Arcade frames share only the bounded companion key and leave campaign v1 alone', async () => {
+  const old = '{"version":1,"chapters_cleared":0,"records":[]}';
+  const data = new Map([['break-orbit.progress', old]]);
+  const localStorage = {
+    getItem: key => data.get(key) ?? null,
+    setItem: (key, value) => data.set(key, value),
+  };
+  const frames = [];
+  const onStart = (progress, arcade) => {
+    assert.equal(progress.read(), old);
+    frames.push(arcade);
+  };
+  await startup(['color'], { localStorage, onStart });
+  assert.equal(frames[0].read(), '');
+  const limit = 'x'.repeat(4096);
+  assert.equal(frames[0].write(limit), true);
+  await startup(['color'], { localStorage, onStart });
+  assert.equal(frames[1].read(), limit);
+  for (const invalid of [null, {}, 42, '', limit + 'x', 'é', '\0']) {
+    assert.equal(frames[1].write(invalid), false);
+  }
+  assert.equal(frames[0].read(), limit);
+  assert.equal(frames[1].write('{"version":2}'), true);
+  assert.equal(frames[0].read(), '{"version":2}');
+  for (const invalid of ['', limit + 'x', 'é', '\0']) {
+    data.set('break-orbit.arcade', invalid);
+    assert.equal(frames[0].read(), '!');
+    assert.equal(data.get('break-orbit.arcade'), invalid);
+  }
+  assert.equal(data.get('break-orbit.progress'), old);
+});
+
 test('blocked storage signals session-only play without interrupting startup', async () => {
   let progress;
   const blocked = () => { throw new Error('Storage denied'); };
   await startup(['color'], {
     localStorage: { getItem: blocked, setItem: blocked },
-    onStart: api => { progress = api; },
+    onStart: (api, arcade) => {
+      progress = api;
+      assert.equal(arcade.read(), null);
+      assert.equal(arcade.write('{}'), false);
+    },
   });
   assert.equal(progress.read(), null);
   assert.equal(progress.write('{}'), false);
