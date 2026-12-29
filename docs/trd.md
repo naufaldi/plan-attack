@@ -2,7 +2,7 @@
 
 The [product requirements](prd.md) define the campaign. This document describes the six chapters, their shared deterministic simulation, Android and web exports, and Cloudflare publishing. See the [implementation plan](implementation-plan.md) for test and playtest gates. Release performance on phones remains unmeasured.
 
-Both specs are [the agreement](prd.md#the-agreement). T1 to T31 are fixed, and so are values marked †. Values marked *tentative* are for playtests to tune. Changing anything fixed needs Naufaldi's agreement, plus a matching update to the spec and its issues.
+Both specs are [the agreement](prd.md#the-agreement). T1 to T40 are fixed, and so are values marked †. Values marked *tentative* are for playtests to tune. Changing anything fixed needs Naufaldi's agreement, plus a matching update to the spec and its issues.
 
 ## Stack
 
@@ -59,13 +59,13 @@ Overlaps are circle, capsule and rectangle checks inside `step`, not `Area2D` si
 
 ## States
 
-**T5.** Load progress before hangar input. Entering CLEAR once commits a valid clear (T32). Only the states and transitions below exist.
+**T5.** Load records before hangar input. Entering campaign CLEAR once commits a valid clear (T32). The table describes Campaign. T36 extends it for Arcade.
 
 ### Screen, owned by `Main`
 
 | State | Leaves when | Goes to |
 | --- | --- | --- |
-| `FIGHTER`, the hangar, where the app opens | Continue / any selector | `MAP` / stays, changing the craft, its gun mode or the difficulty |
+| `FIGHTER`, the hangar, where the app opens | Choose / any selector | `MAP` / stays, changing the craft, its gun mode or the difficulty |
 | `MAP` | Step through chapters / Launch / Back / Log or sector pin | `MAP` with a new briefing / `LAUNCH` for an open chapter / `FIGHTER` / Field Log overlay |
 | `LAUNCH` | Drop animation ends (2.0 s, tentative) | `PLAYING`, clock at 0:00 |
 | `PLAYING` | Outcome is won / lost | `VICTORY` / `LOST` |
@@ -73,12 +73,12 @@ Overlaps are circle, capsule and rectangle checks inside `step`, not `Area2D` si
 | `LOST` | Retry / Map, enabled after 0.8 s (tentative) | `PLAYING` with a new encounter / `MAP` |
 | `CLEAR` | Next chapter / Replay / Map | `MAP` on the next chapter when one exists / `PLAYING` with a fresh encounter on this chapter / `MAP` |
 
-Pause is a flag allowed only in `LAUNCH`, `PLAYING` and `VICTORY`. While it is set, neither the encounter nor the launch and victory animations advance.
+Pause applies during `LAUNCH`, `PLAYING`, `VICTORY` and lap cards. While it is set, neither the encounter nor the launch and victory animations advance.
 
 `MAP` owns a Field Log overlay with `log_open`, `log_tab` (0 Route, 1 Craft, 2 Threats), `log_sector` (0 to 3) and `log_threat`, a `StringName` that defaults to `&"foe_scout"`. Tab changes keep the selected threat. Only the tabs, portraits and Close accept touches while the overlay is open. Close or Android Back returns to the map and resets the selection.
 
 - [`NOTIFICATION_APPLICATION_PAUSED` and `NOTIFICATION_APPLICATION_FOCUS_OUT`](https://docs.godotengine.org/en/stable/classes/class_node.html) set pause. They can both arrive, so setting it twice is harmless. Returning to the app never clears it. Only the Resume button does. On Android, Godot sends neither when the notification shade or a system dialog covers the game, so `Main` also reads the activity's window focus before each tick.
-- Turn off `quit_on_go_back`. Back pauses in a pausable state. On `MAP` it returns to `FIGHTER`. On `LOST` and `CLEAR` it goes to `MAP`. If already paused, or on `FIGHTER`, it leaves the app.
+- Turn off `quit_on_go_back`. Back pauses in a pausable state. On `MAP` it returns to `FIGHTER`. On results it returns to Map or Arcade. On pause it must never silently end a run. Back dismisses a confirmation before any underlying action. On `FIGHTER` it leaves the app.
 - `Main` creates the encounter when Launch, Retry or Replay is tapped, using the chosen fighter and its selected gun mode. During `LAUNCH` it isn't stepped, so the clock stays at 0:00.
 - Choose, Launch, Retry, Next Chapter, Replay and Map act once. The state changes on the first tap, so a second tap finds nothing to do.
 - On `MAP` with the Field Log open, Back closes the log instead of leaving the map. Log actions are ignored on every other screen.
@@ -88,7 +88,7 @@ Pause is a flag allowed only in `LAUNCH`, `PLAYING` and `VICTORY`. While it is s
 
 - A cold start selects Rail Sweeper, Twin, Normal and the highest open chapter. A missing save opens only Launch Rail. Each fighter keeps its own gun selection.
 - A clear opens at most the next chapter. Replaying an earlier one cannot reduce the highest unlock. The map and the launch handler both respect the lock. Changing the loadout keeps the player’s progress.
-- Retry and Replay rebuild the same chapter from the run’s difficulty. Both keep the fighter and mode and start at rank 1 with full hull. Stored session choices never change combat tuning. Only T32 writes local records.
+- Retry and Replay rebuild the same chapter from the run’s difficulty. Both keep the fighter and mode and start at rank 1 with full hull. Stored session choices never change combat tuning. T32 owns campaign records and T38 owns Arcade records.
 - The hangar draws the selected gun from the same `Fighter` data the fight uses, including the selected mode, so the preview can't disagree with the game. It plays no shot sounds. [T10](#art-and-depth) says how it looks.
 
 ### Fight, owned by `Encounter`
@@ -470,7 +470,7 @@ The hangar is a tall bay over a control panel:
 | Name row | **<**, the craft's name and role, **>**. Three small marks show which of the three it is |
 | Bars | HULL, SPEED, FIREPOWER and COVERAGE, five steps each, with the value beside them |
 | Selectors | Two gun buttons with icons, then EASY, NORMAL and HARD. The chosen one has a filled plate, a bright edge and a tab, so it reads without color |
-| **CONTINUE** | The one strong button |
+| **Choose** / **Arcade** | Primary map action and secondary Arcade action |
 
 - Every control reaches 48 dp at 360×640 and 360×800, including 1.25 display scale and cutouts. Nothing overlaps.
 - The map repeats the craft, gun and difficulty before Launch.
@@ -544,7 +544,7 @@ New shot cues stay below the warning level in amplitude; `warn_heavy` stays audi
 - **Text.** The display font leaves out a few marks, such as the comma and percent sign. Android supplies them from a system font. A browser doesn't, so the web build falls back to Godot's built-in font.
 - **Input.** `emulate_touch_from_mouse` is on for the web, so a held mouse button is the steering finger. The frame hides key presses from the engine. The game uses none, and the engine would otherwise block Tab and the browser's shortcuts.
 - **Pause.** `Main` also pauses on `NOTIFICATION_WM_WINDOW_FOCUS_OUT`, because the web build never sends `APPLICATION_FOCUS_OUT`. When the tab hides, the window loses focus or the frame gets too small, the frame takes focus off the canvas, which sends that notification.
-- **Session controls.** Once the game starts, Restart and Exit ask before discarding the attempt and preserve stored progress. Cancel and Escape leave the same game paused until Resume. During loading or after a failure, retry immediately. Each load gets a fresh frame so messages from an earlier attempt cannot replace the new game.
+- **Session controls.** Once the game starts, Restart and Exit ask before discarding the attempt and unsaved notes, and preserve stored progress. Cancel and Escape leave the same game paused until Resume. During loading or after a failure, retry immediately. Each load gets a fresh frame so messages from an earlier attempt cannot replace the new game.
 - **Graphics recovery.** A WebGL 2 context can start and still display a black screen. A visible, focused frame checks a tiny local copy of the game at startup. A picture with color ends the check. Three opaque black samples a second apart show Try again and the APK link. Hidden, unreadable or inconclusive samples leave the game alone. No pixels leave the page.
 - **Sound** starts with the player's first press, as browsers require.
 - T12's target is for phones and stays unmeasured there. Report browser measurements with the computer they came from.
@@ -579,7 +579,7 @@ New shot cues stay below the warning level in amplitude; `warn_heavy` stays audi
 | 6,600 | Clamp Head | Sorting Floor | Crown Mast |
 | 7,200 | Deadbolt | Shear | Choirmaster |
 
-These original routes stay intact. Each flight builds a fresh catalog stage for the chosen difficulty. The UI counts chapters from 1, the simulation from 0. The following starting values are tentative. Timing uses 60 ticks per second.
+Preserve these route boundaries through T37 tuning. Each flight builds a fresh catalog stage for the chosen difficulty. The UI counts chapters from 1, the simulation from 0. The following starting values are tentative. Timing uses 60 ticks per second.
 
 | Mechanic | Normal | Difficulty adjustment |
 | --- | --- | --- |
@@ -608,7 +608,29 @@ Record only a legitimate completed dispatch on entry to CLEAR. Exclude shortcuts
 
 **T34.** In Event Horizon, cap combined well acceleration, handle zero separation without division and apply steering only to nonzero input. Clamp speed and arena position after adjustment. Never carry steering into release or retry. Sweep both projectile teams between successive positions along curved paths. Maintain reachable firing lanes through polarity changes.
 
-**T35.** Version 0.4 uses Android version code 4. Verify A39 to A45 on integrated builds. Run all 108 rank-1 pilots at up to 360 units/s with 0.2 s reaction, without damage overrides. Compare peak entities and tick cost with the original routes. Retain T12 phone and double-shot gates. Inspect running Web and Android saves across reload and process restart, fresh and returning maps, locks, records, loss tips, medals, logs, warning/live states, boss openings and finale. Exercise double taps, Back, pause, foreground, Retry and Replay. Check 360×640 and 360×800, large text, cutouts, grayscale, mute, 48 dp targets, 4.5:1 text and 3:1 critical graphics. Inspect site loading and errors at 390 and 1280 px. Verify the packed site under existing publishing rules.
+**T35.** Version 0.4 used Android version code 4. Version 0.5 uses code 5 with the same package identity and adds A46 to A56. Check A39 to A45 and the technical portions of A46 to A55 on integrated builds before step 7. Track T12 release hardware separately and use step 7 for A56. Run all 108 rank-1 pilots at up to 360 units/s with 0.2 s reaction, without damage overrides. Compare peak entities and tick cost with the original routes. Retain T12 phone and double-shot gates. Inspect running Web and Android saves across reload and process restart, fresh and returning maps, locks, records, loss tips, medals, logs, warning/live states, boss openings and finale. Exercise double taps, Back, pause, foreground, Retry and Replay. Check 360×640 and 360×800, large text, cutouts, grayscale, mute, 48 dp targets, 4.5:1 text and 3:1 critical graphics. Inspect site loading and errors at 390 and 1280 px. Verify the packed site under existing publishing rules.
+
+## Arcade and combat changes in 0.5
+
+**T36. Navigation and attempts.** Main owns the active attempt separately from hangar choices. Open Arcade from the hangar, then a challenge detail, Colors or Playtest. Route input only to the front page. Back unwinds one page. Reject duplicate actions and stale results. Pause offers Resume and End run with separate Cancel and Confirm targets. Clear drag, timers, effects, sound and obsolete result state on transitions. Only Campaign may reach story, progress or debug unlock paths.
+
+- Freeze mode, route, loadout and recipe at launch. Use an injectable system UTC day on Daily entry, display YYYY-MM-DD UTC and pin the versioned 12-day rotation through Retry and Replay. A completed Daily victory leads to time and best. Neither challenge uses campaign dispatch. Hold a loss for 48 ticks before enabling actions.
+- For Endless, count each win once. At positive hull show a pausable lap card, then create a fresh encounter under R70. At zero hull end immediately with the lap counted. Compare completed laps first, then current sector 1 to 4 or boss 5, with zero for no unfinished lap. Ignore elapsed time. Save only on legitimate defeat. End run awards nothing, including during victory.
+
+**T37. Attack variations.** Keep T7 as the only simulation clock. Apply challenge presets to fresh difficulty builds, never shared resources. Vary post-opening twin spread and Deadbolt gap order while retaining the first centered gap, the 80-unit minimum opening and reachable spacing. Keep all campaign schedules except these specific changes:
+
+- Only fill measured approach gaps in Launch Rail and Relay Crown after onboarding. Preserve R46 through 0:34, introductory gates, sector times, both pickup paths, encounter limits and previews. Update affected tentative schedules and counts alongside tuning. Earlier counts describe the baseline until revised.
+- Change Heliostat’s shield sweep after two openings. Vary the Pale Admiral’s fan width and change the Anchor’s fan as arms break. Commit the attack geometry at warning and use it through firing. Preserve warning and attack cadence, safe width floors, recurring openings, T34 steering and rank 1 viability. No health increases or extra simultaneous threats. Check T16 on every schedule, including fragments, with one warning and at least 15 ticks of separation.
+
+**T38. Records.** Keep the three-field campaign v1 schema and Web bridge unchanged. Derive grades from medal bits and ownership from legitimate campaign completion. Use a separate companion file and fixed Web key for Daily bests, Endless distance and equipped accent. Inject memory stores for tests. Validate exact versioned schema, bounded finite integers, unique days, allowed colors and ASCII JSON up to 4096 bytes. Fall back to stock for unverifiable ownership.
+
+Apply T32 recovery and status rules independently. Verify temporary writes and backups before replacement. Preserve unreadable or newer records. Merge latest before comparing or announcing improvements. Minimize positive ticks per day, retain the latest seven dates in date order and maximize distance. Older clock rollbacks may be session-only. Only explicit equip changes the latest choice. Warn separately on failed durability. No per-tick I/O, trusted clock, cross-device sync or atomic simultaneous-tab guarantee.
+
+**T39. Session notes.** Keep bounded totals and the last 20 terminal attempts in memory. Disclose truncation. Snapshot mode, chapter or lap, difficulty, craft, gun, sector or boss, elapsed simulation ticks, outcome and, for losses, lethal source and clamped 3×3 arena cell. Finish once on loss, eligible clear or confirmed abandonment. Count Endless once across laps. Attach Retry, Replay or return to the prior result before starting another. Distinguish map returns, quits and finishes. Exclude debug runs, interrupted awards and focus changes. Stop preserves the view. Confirmed Clear disables and erases. Restart discards everything. No identifiers, timestamps, paths, free text, input samples, automatic logs, persistence or transfers.
+
+**T40. Presentation.** Use read-only accents and capped local effects driven by events. Keep T10 original art, T19 warning geometry and T26 motion. Distinguish impacts and openings by shape. Prioritize warnings and shots over debris. No hit stop, hitbox displacement or large flashes above three per second. Reuse three shot, four warning and five effects voices under T11. Credit new assets.
+
+Keep the T2 arena centered. Use safe-area pages with 12-unit side padding and 8-unit button gaps. Page long text and trim preview space before shrinking controls. Show selection without relying on hue. Bound lap labels in the stage slot. Check maximum counters, empty summaries and locked colors under T35.
 
 ## Audio
 
