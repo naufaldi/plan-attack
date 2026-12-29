@@ -80,6 +80,8 @@ static func paint(m: Control, s: Dictionary) -> void:
 		if s.confirming_end:
 			var top: float = m.visual_rect(&"cancel").position.y
 			var destination := "ARCADE" if m._challenge() else "MAP"
+			# Even over a bright ship or beam, keep the decision easy to read.
+			m._draw_panel(Rect2(mid.x - 140, top - 156, 280, 134), 8, m.STEEL)
 			_line(m, frame, top - 120, "END RUN?", 23, m.IVORY)
 			_line(m, frame, top - 79, "RETURN TO " + destination, 15, m.MUTED)
 			_line(m, frame, top - 49, "NO REWARDS OR NEW BEST.", 14, m.AMBER)
@@ -158,7 +160,7 @@ static func _hub(m: Control, s: Dictionary, body: Rect2) -> void:
 		m._text_in(status[i], text, Art.fit_size(m.FONT, status[i], 12, text.size.x), m.IVORY, false)
 		for n in range(-2, 3):
 			m.draw_rect(Rect2(r.end.x - 17 - abs(n) * 3, c.y + n * 3, 5, 3), m.IVORY)
-	_line(m, body, body.end.y - 32, "CHALLENGES LEAVE CAMPAIGN INTACT.", 12, m.MUTED)
+	_line(m, body, body.end.y - 32, "ONLY CAMPAIGN UNLOCKS CHAPTERS.", 12, m.MUTED)
 
 
 # Original 3-unit sprites. Daybreak, a looping flight path, a paint fan and a log.
@@ -224,7 +226,7 @@ static func _flight(m: Control, s: Dictionary, body: Rect2) -> void:
 	_line(m, body, y - 192, ship.title + "  /  " + ship.mode_title(spec.gun), 17, m.IVORY)
 	var rules := [
 		"NORMAL LAUNCH RAIL  /  " + spec.pattern_name(),
-		"BEAT YOUR FASTEST CLEAR.",
+		"TIGHT FANS. WEAVE THROUGH THE GAPS." if spec.pattern == 0 else "WIDE FANS. WATCH THE OUTER GAPS.",
 		"REPLAY KEEPS THIS DATE AND LOADOUT.",
 	] if daily else [
 		"NORMAL FIRST. HARD FROM LAP 2.",

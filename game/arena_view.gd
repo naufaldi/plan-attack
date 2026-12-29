@@ -721,6 +721,8 @@ func _draw_gameplay() -> void:
 	_draw_effects_layer(&"spark")
 	_draw_effects_layer(&"spark_joined")
 	_draw_effects_layer(&"opening")
+	# A pair of friendly rounds can cross a locked muzzle on every volley.
+	_draw_friendly_shots()
 	_draw_warnings()
 	# The outcome clears combat effects. The first half-second of the rescue
 	# owns this burst, so it can finish even though Encounter no longer steps.
@@ -733,7 +735,6 @@ func _draw_gameplay() -> void:
 			var age: int = int(main.state_ticks) - 26 - 26 * i
 			if age >= 0 and age < 16:
 				_draw_burst(2, 16 - age, 16, core + Vector2(-58.0 + 112.0 * i, 6.0 - 14.0 * i))
-	_draw_friendly_shots()
 	_draw_fighter()
 	_draw_cells()
 	_draw_effects_layer(&"pickup")

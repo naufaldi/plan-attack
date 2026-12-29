@@ -92,6 +92,10 @@ func test_challenge_hud_pause_and_loss_hold() -> void:
 	t.check(hud.stage_label.text.begins_with("LAP "), true, "lap replaces stage")
 	t.check(hud.stage_label.global_position.x + hud.stage_label.get_minimum_size().x + 4 <= hud.pause_rect().position.x,
 		true, "long lap clears Pause")
+	t.tick_main(main, Main.LOST_HOLD_TICKS - 1)
+	t.check(menu.modulate.a, 1.0, "lap card has settled")
+	t.tick_main(main, 1)
+	t.check(menu.modulate.a, 1.0, "loss hold timer cannot restart the lap card fade")
 	main.paused = true
 	hud.refresh(main)
 	_buttons(menu, [&"end_run"])

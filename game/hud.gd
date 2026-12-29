@@ -118,7 +118,7 @@ func _tint_changes(encounter: Encounter) -> void:
 	if _main.screen == Main.Screen.LAUNCH:
 		strength = Motion.unit(_main.state_ticks, FADE_TICKS)
 	elif _main.screen == Main.Screen.VICTORY:
-		strength = Motion.unit(_main.VICTORY_TICKS - _main.state_ticks, FADE_TICKS)
+		strength = Motion.unit(_main.victory_ticks() - _main.state_ticks, FADE_TICKS)
 	status.modulate.a = strength
 
 

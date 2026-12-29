@@ -175,8 +175,12 @@ func overlay(v: Node2D, e: Encounter) -> void:
 		# Separate the three lit breeches even at the narrowest spread.
 		for aim: Vector2 in e.boss.directions:
 			v.draw_line(muzzle - aim * 20, muzzle, Art.INK, 6)
+			# A short sight only shows the launch angle. The wells bend the
+			# round further out, so don't promise a straight path downfield.
+			v.draw_line(muzzle + aim * 15, muzzle + aim * 34, Art.INK, 6)
 		for aim: Vector2 in e.boss.directions:
 			v.draw_line(muzzle - aim * 19, muzzle, Art.LIGHT, 3)
+			v.draw_line(muzzle + aim * 16, muzzle + aim * 33, Art.LIGHT, 2)
 		var charge: float = 1.0 - float(e.stage.cycle_ticks - 1 - e.boss.age) / e.stage.lock_ticks
 		var radius := 3 + roundi(charge * 3)
 		v.draw_rect(Rect2(muzzle - Vector2.ONE * (radius + 2), Vector2.ONE * (radius + 2) * 2), Art.INK)

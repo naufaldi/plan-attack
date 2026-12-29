@@ -119,12 +119,13 @@ func _ready() -> void:
 func update(state: Dictionary) -> void:
 	# The shooting previews live in ArenaView. Static log text needs layout only
 	# on a page, selection or viewport change, never for every physics tick.
+	var reveal_loss: bool = state.screen == Main.Screen.LOST and state.state_ticks >= lost_hold_ticks
 	var key: Array = [
 		state.arcade_page, state.today, state.run_spec, state.lap, state.paused, state.confirming_end,
 		state.arcade_session_only, state.active_color, state.color_index, state.notes.enabled,
 		state.note_index, state.notes.rows.size(),
 		state.screen, state.fighter_index, state.chapter, state.run_chapter, state.chapters_cleared,
-		state.session_only, state.damage_source, state.state_ticks >= lost_hold_ticks, state.opening_mode, state.visible_size,
+		state.session_only, state.damage_source, reveal_loss, state.opening_mode, state.visible_size,
 		state.area, state.min_touch, state.gun_mode, state.difficulty_index, state.log_open, state.log_tab, state.log_sector, state.log_threat,
 	]
 	if _layout_key == key:
@@ -152,7 +153,7 @@ func update(state: Dictionary) -> void:
 	_clear_result = state.clear_result
 	_run_ticks = state.run_ticks
 	state_ticks = int(state.state_ticks)
-	lost_ready = state_ticks >= lost_hold_ticks
+	lost_ready = reveal_loss
 	opening_mode = bool(state.opening_mode)
 	visible_size = state.visible_size
 	area = state.area
