@@ -6,8 +6,8 @@ extends Resource
 ## Body contact, beams and regular rounds all cost one hull point.
 const STANDARD_DAMAGE := 1
 
-## Which chapter this is, counted from 0, and the boss that ends it. Chapters 2 and
-## 3 extend this class, so every rule and tuning value exists in all three.
+## Which chapter this is, counted from 0, and the boss that ends it. Later chapters
+## extend this class and supply their own schedule and boss.
 @export var chapter := 0
 @export var boss: StringName = &"deadbolt"
 @export var title := "LAUNCH RAIL"
@@ -244,7 +244,21 @@ func _init() -> void:
 		spawns = schedule(1)
 
 
-## The chapter's own schedule. Chapters 2 and 3 replace this.
+func apply_chapter_difficulty(_difficulty: Difficulty) -> void:
+	pass
+
+
+## Null preserves the original straight-shot simulation for Chapters 1 to 3.
+func make_rules() -> ChapterRules:
+	return null
+
+
+## Deadbolt uses the original clamp and drive phases in Encounter.
+func make_boss() -> BossFight:
+	return null
+
+
+## The chapter's own schedule.
 func schedule(level: int) -> Array[Dictionary]:
 	return stage_spawns(level)
 
