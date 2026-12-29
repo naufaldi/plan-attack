@@ -266,6 +266,53 @@ func test_endless_defeat_compares_latest_distance_and_preserves_choice() -> void
 	await _dispose(m)
 
 
+func test_arcade_session_color_survives_readable_mirror_and_daily_save() -> void:
+	var fixtures := preload("res://test/arcade_data_tests.gd").new()
+	var campaign := ProgressStore.memory()
+	campaign.save_progress(fixtures._campaign())
+	var before := campaign._snapshot
+	var dir := DirAccess.create_temp("session_color")
+	var store := ArcadeStore.new(dir.get_current_dir().path_join("arcade.json"))
+	var shared := {"text": JSON.stringify(ArcadeRecords.new().to_data())}
+	store._web = true
+	store._mirror = fixtures.Mirror.new(shared)
+	store._mirror.writable = false
+	var m := _main(store, campaign)
+	m._fighter_action(&"arcade")
+	m._fighter_action(&"colors")
+	m._fighter_action(&"color_1")
+	m._fighter_action(&"equip")
+	t.check([m.active_color, m.arcade_session_only], [1, true], "failed equip keeps Ember")
+	m._back_pressed()
+	t.check([m.active_color, m.arcade_session_only], [1, true], "readable Stock on Back")
+	m._back_pressed()
+	m._choose()
+	m._launch()
+	t.tick_main(m, Main.LAUNCH_TICKS)
+	t.check([m.screen, m.active_color, m.arcade_session_only], [Main.Screen.PLAYING, 1, true], "campaign")
+	_quit(m)
+	m._back_pressed()
+	_open(m, &"daily")
+	t.check([m.screen, m.active_color, m.arcade_session_only], [Main.Screen.PLAYING, 1, true], "Daily")
+	# Another tab explicitly equips Aurora before this tab saves its first Daily best.
+	var other := ArcadeRecords.new()
+	other.equip(2, m.progress)
+	shared.text = JSON.stringify(other.to_data())
+	store._mirror.writable = true
+	_win(m, 8100)
+	t.tick_main(m, Main.VICTORY_TICKS)
+	var saved: ArcadeRecords = store.load_records().records
+	t.check([saved.color, saved.daily_best(day), campaign._snapshot], [2, 8100, before], "PB preserves Aurora")
+	t.check([m.active_color, m.arcade_session_only], [1, true], "PB cannot dismiss session paint")
+	m._result_action(&"arcade")
+	m._fighter_action(&"colors")
+	t.check(m.color_index, 1, "reopen on Ember")
+	m._fighter_action(&"color_2")
+	m._fighter_action(&"equip")
+	t.check([m.active_color, m.arcade_session_only], [2, false], "explicit equip replaces override")
+	await _dispose(m)
+
+
 func test_entitlement_dispatch_and_session_controls() -> void:
 	var store := CountingStore.new()
 	var campaign := ProgressStore.memory()

@@ -45,9 +45,12 @@ var arcade_session_only := false
 var notes := SessionNotes.new()
 var note_index := 0
 var color_index := 0
+# Failed equips affect this ship only. PB saves still merge the latest durable color.
+var _session_color := -1
 var active_color: int:
 	get:
-		return records.color if ArcadeRecords.unlocked(records.color, progress) else 0
+		var id := _session_color if _session_color >= 0 else records.color
+		return id if ArcadeRecords.unlocked(id, progress) else 0
 var day_provider: Callable = RunSpec.utc_day
 var today: RunSpec
 var run_spec: RunSpec
@@ -370,7 +373,9 @@ func _merge_records() -> void:
 func _save_records(equipping := false) -> void:
 	var saved := arcade_store.save_records(records, equipping)
 	records = saved.records
-	arcade_session_only = not saved.ok
+	if equipping:
+		_session_color = -1 if saved.ok else records.color
+	arcade_session_only = not saved.ok or _session_color >= 0
 
 
 func _challenge_result(won: bool, lethal_win := false) -> void:
@@ -707,7 +712,7 @@ func _arcade_action(action: StringName) -> void:
 			elif action == &"equip" and not _debug_session:
 				_merge_progress()
 				_merge_records()
-				if color_index != records.color and records.equip(color_index, progress):
+				if color_index != active_color and records.equip(color_index, progress):
 					_save_records(true)
 			_refresh_view()
 		&"playtest":
