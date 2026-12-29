@@ -60,6 +60,34 @@ addEventListener('webglcontextlost', (event) => {
 let loading = true;
 addEventListener('unhandledrejection', () => loading && tell({ type: 'failed', reason: 'load' }));
 
+// WebGL can keep issuing draws while the browser presents only black.
+// The hangar always has color. Only trust a preserved, visible game surface.
+function checkPicture(remaining) {
+  try {
+    if (document.hidden || !document.hasFocus() || innerHeight < MIN_HEIGHT || !innerWidth) return;
+    if (!canvas.getContext('webgl2')?.getContextAttributes()?.preserveDrawingBuffer) return;
+    const copy = document.createElement('canvas');
+    copy.width = 8;
+    copy.height = 9;
+    const ctx = copy.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+    // A white control row rules out readbacks masked to solid black.
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 8, 8, 1);
+    ctx.drawImage(canvas, 0, 0, 8, 8);
+    const { data } = ctx.getImageData(0, 0, 8, 9);
+    if (!data.subarray(8 * 8 * 4).every(value => value === 255)) return;
+    for (let i = 0; i < 8 * 8 * 4; i += 4) {
+      if (data[i] || data[i + 1] || data[i + 2] || data[i + 3] !== 255) return;
+    }
+  } catch {
+    // Privacy settings can block canvas reads even when the game is visible.
+    return;
+  }
+  if (remaining > 1) setTimeout(() => checkPicture(remaining - 1), 1000);
+  else tell({ type: 'failed', reason: 'graphics' });
+}
+
 async function run() {
   tell({ type: 'hello' });
   if (typeof Engine === 'undefined') return tell({ type: 'failed', reason: 'load' });
@@ -81,7 +109,10 @@ async function run() {
     await engine.startGame({ onProgress: (loaded, total) => tell({ type: 'progress', loaded, total }) });
     loading = false;
     // Two frames, so the hangar is on screen before the loading panel leaves.
-    requestAnimationFrame(() => requestAnimationFrame(() => tell({ type: 'playing' })));
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      tell({ type: 'playing' });
+      setTimeout(() => checkPicture(3), 1000);
+    }));
   } catch (error) {
     console.error(error);
     tell({ type: 'failed', reason: 'load' });

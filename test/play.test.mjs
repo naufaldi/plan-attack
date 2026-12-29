@@ -34,8 +34,8 @@ function page() {
     document, location, addEventListener: events.addEventListener.bind(events),
     setTimeout() {}, clearTimeout() {},
   });
-  function tell(type, source = get('game').contentWindow, origin = location.origin) {
-    events.dispatchEvent(Object.assign(new Event('message'), { source, origin, data: { type } }));
+  function tell(type, source = get('game').contentWindow, origin = location.origin, reason) {
+    events.dispatchEvent(Object.assign(new Event('message'), { source, origin, data: { type, reason } }));
   }
   return { get, tell, loads: () => loads, document };
 }
@@ -74,7 +74,9 @@ test('only the active game can interrupt confirmation, then retry loads directly
   tell('failed', old);
   tell('failed', undefined, 'https://other.test');
   assert.equal(get('confirmation').open, true);
-  tell('failed');
+  tell('failed', undefined, undefined, 'graphics');
+  assert.equal(get('failure').hidden, false);
+  assert.match(get('failure-title').textContent, /black/);
   assert.equal(get('confirmation').open, false);
   assert.equal(document.activeElement, get('retry'));
   get('confirm').click();

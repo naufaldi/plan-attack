@@ -9,6 +9,7 @@ const NO_ANSWER_AFTER = 30000;
 const STALLED_AFTER = 60000;
 
 const FAILURES = {
+  graphics: ['The game screen stayed black', 'The browser could not display the game graphics. Try again or download the Android test build.'],
   webgl: ['This browser cannot run the game', 'It needs WebGL 2. Update your browser, turn on hardware acceleration, or play on an Android phone.'],
   load: ['The game did not load', 'The connection may have dropped. Check it, then try again.'],
   stopped: ['The game stopped', 'The browser closed its graphics. Try again to start from the hangar.'],
