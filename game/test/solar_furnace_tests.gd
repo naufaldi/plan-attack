@@ -49,6 +49,51 @@ func test_cells_and_pressure() -> void:
 		t.check(parked.outcome, Encounter.Outcome.LOST, "even parked Latch fails")
 
 
+func test_unopposed_formations() -> void:
+	# Count the worst case before any gun or collision removes a body.
+	var previous := 0
+	for level in 3:
+		var stage: LaunchRail = t.DIFFICULTY_LIST[level].tune_stage(Stage.new())
+		var e := Encounter.new(stage, t.SHIPPED[0], 0)
+		var peak := 0
+		var turns := {}
+		while e.ticks < stage.calm_tick - 1:
+			e.ticks += 1
+			e._advance_phase_and_spawns()
+			peak = maxi(peak, e.enemies.size())
+			e._move_enemies()
+			for body in e.enemies:
+				if body.kind == &"cinder" and body.move_ticks == 60:
+					turns[body.motion] = body.position.x - body.move_start.x
+			e._remove_departed()
+		t.check(peak <= 6, true, "T16 even with no kills, peak %d" % peak)
+		t.check(turns.get(&"drop") == 0.0 and absf(turns.get(&"flank", 0.0)) > 40.0
+			and turns.get(&"cross_left", 0.0) > 0 and turns.get(&"cross_right", 0.0) < 0,
+			true, "straight, banking and opposing diagonal dives")
+		t.check(stage.spawns.size() > previous, true, "higher difficulty adds pairs")
+		previous = stage.spawns.size()
+		print("Solar level %d, unopposed peak %d" % [level, peak])
+
+
+func test_normal_rests() -> void:
+	var stage := Stage.new()
+	var e := Encounter.new(stage, Main.SWEEPER, 0)
+	var pilot := Pilot.new()
+	var gap := 0
+	var longest := 0
+	while e.ticks < stage.calm_tick and e.outcome == Encounter.Outcome.RUNNING:
+		e.step(pilot.drag(e))
+		# A dormant lamp alone gives the player nothing to react to.
+		var active: bool = e.rules.charging or e.rules.live or not e.cells.is_empty()
+		for body in e.enemies:
+			if body.kind != &"sun_lamp" and body.position.y > 42 and body.position.y < 630:
+				active = true
+		gap = 0 if active else gap + 1
+		longest = maxi(longest, gap)
+	t.check(e.ticks, stage.calm_tick, "Sweeper reaches the calm")
+	t.check(longest <= 120, true, "no more than two seconds between visible threats or pickups")
+
+
 func test_shadow_edges_and_charge() -> void:
 	var stage := Stage.new()
 	var e := Encounter.new(stage, t.SHIPPED[0], 0)

@@ -37,7 +37,7 @@ func _init() -> void:
 		&"foe_cinder": {
 			"name": "CINDER", "source": "RAM", "role": "DREDGE", "hp": &"scout_health",
 			"story": "A PAIR OF CLAWS ONCE SKIMMED SLAG OFF THE MELT.",
-			"attack": "DIVES STRAIGHT DOWN. ITS TWIN FOLLOWS.",
+			"attack": "DIVES, BANKS OR CROSSES IN PAIRS.",
 			"counter": "LINE UP EARLY OR SLIP BESIDE THE CLAWS.",
 		},
 		&"foe_skiff": {
