@@ -16,7 +16,7 @@ func _init() -> void:
 	title = "GHOST FLEET"
 	boss = &"pale_admiral"
 	boss_title = "PALE ADMIRAL"
-	sector_names = PackedStringArray(["QUIET REACH", "ECHO LINE", "VEIL GATE", "FLAGSHIP"])
+	sector_names = PackedStringArray(["QUIET REACH", "ECHO LINE", "VEIL GATE", "FLAGSHIP BAY"])
 	spawns = schedule(1)
 
 

@@ -14,7 +14,7 @@ func _init() -> void:
 	story = {
 		"title": "SOLAR FURNACE", "order": "FOLLOW THE SHADOW.",
 		"need": "FIRE AT THE CORE AFTER EACH FLARE.",
-		"pilot": "ALL FIVE ARE HOME. WHERE ARE THE GUARDS?",
+		"pilot": "ALL FIVE HOME. NO ESCORTS.",
 		"clear": ["THE FURNACE COOLS. NELL FINDS A LOG.", "THE ESCORTS CROSSED HERE AT DAWN."],
 		"card": "GHOST FLEET", "pill": "NOW OPEN", "hook": "IRI HEARS THEIR CALL SIGNS.",
 		"follow_up": "HER SCOPE SHOWS EMPTY SPACE.",

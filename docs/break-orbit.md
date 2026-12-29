@@ -175,7 +175,7 @@ Nell finds the morning log. The escorts came through this way.
 
 Watch for ripples in **Quiet Reach**. A ripple cannot hit you. Once the ship appears, it commits to a dive. Move across its nose and let it pass. In **Echo Line** and **Veil Gate**, a Corsair can send a dart down the same path first.
 
-At **Flagship**, the Pale Admiral projects two hollow copies. Follow the three prongs on the real ship. Dodge the fan of darts, then aim at the open diamond. The next cycle can put the Admiral in a different berth.
+At **Flagship Bay**, the Pale Admiral projects two hollow copies. Follow the three prongs on the real ship. Dodge the fan of darts, then aim at the open diamond. The next cycle can put the Admiral in a different berth.
 
 As the jammer cuts out, Nell recognizes two blinks. The escorts are still alive.
 

@@ -14,7 +14,7 @@ func _init() -> void:
 	story = {
 		"title": "GHOST FLEET", "order": "DODGE WHEN THE WAKES TURN SOLID.",
 		"need": "HIT THE FLAGSHIP WITH THREE PRONGS.",
-		"pilot": "PAST THE FURNACE, OUR ESCORTS WENT QUIET.",
+		"pilot": "I KNOW THOSE CALL SIGNS.",
 		"clear": ["NELL HEARS TWO BLINKS IN THE STATIC.", "THE ESCORTS ARE ALIVE.", "THE ANCHOR HAS THEM IN ITS GRIP."],
 		"card": "EVENT HORIZON", "pill": "NOW OPEN",
 		"hook": "IRI FOLLOWS THE SIGNAL IN.",

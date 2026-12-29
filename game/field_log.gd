@@ -35,7 +35,7 @@ const STORY := [
 		"need": "TWO BLINKS. CORE OPENS. SHOTS STILL HIT.",
 		"pilot": "SEND NELL'S NEW ORDER FOR ALL FIVE.",
 		"clear": ["NELL'S ORDER REACHED THE GUARDS.", "THEY ESCORTED ALL FIVE SHIPS HOME."],
-		"card": "THE WAY HOME", "pill": "CAMPAIGN CLEAR", "hook": "NOBODY WAS LEFT BEHIND.",
+		"card": "SOLAR FURNACE", "pill": "NOW OPEN", "hook": "THE ESCORTS NEVER DOCKED.",
 	},
 ]
 const ROUTE := [
@@ -57,7 +57,7 @@ const CROWN_ROUTE := [
 	"ECHOES REPEAT WHAT THE LAST GUN DID. SILENCE THE GUN AND THE ECHO HAS NOTHING TO SAY.",
 	"NELL DID NOT KNOW: AN ORDER WITH NO SEAL READS AS AN ATTACK. SHE WANTS TO PUT IT RIGHT.",
 	"ONE BLINK. FIND THE GAP IN THE RING. TWO BLINKS. AIM AT THE CORE AND DODGE THE LAST RING.",
-	"THE TRUE ORDER NAMES ALL FIVE SHIPS. THE GUARDS STOOD DOWN AND FLEW THEM HOME.",
+	"ALL FIVE TRANSPORTS ARE HOME. THE ESCORTS' LAST SIGNAL CAME FROM THE FURNACE.",
 ]
 const ROUTES := [ROUTE, SCRAP_ROUTE, CROWN_ROUTE]
 const CREW := [
@@ -336,12 +336,6 @@ static func story(chapter: int) -> Dictionary:
 	var view := ChapterCatalog.presentation(chapter)
 	if view != null:
 		return view.story
-	if chapter == 2 and ChapterCatalog.count() > 3:
-		var rescue: Dictionary = STORY[2].duplicate()
-		rescue.merge({"card": story(3).title, "pill": "NOW OPEN",
-			"clear": ["NELL'S ORDER REACHED THE GUARDS.", "ALL FIVE SHIPS ESCAPED THE RELAY."],
-			"hook": "A SOLAR FLARE CUTS THE ROUTE."}, true)
-		return rescue
 	return STORY[chapter]
 
 
@@ -349,8 +343,6 @@ static func routes(chapter: int) -> Array:
 	var view := ChapterCatalog.presentation(chapter)
 	if view != null:
 		return view.routes
-	if chapter == 2 and ChapterCatalog.count() > 3:
-		return CROWN_ROUTE.slice(0, 4) + ["ALL FIVE SHIPS MADE IT THROUGH THE RELAY. NOW A FLARE BLOCKS THEIR WAY HOME."]
 	return ROUTES[chapter]
 
 
