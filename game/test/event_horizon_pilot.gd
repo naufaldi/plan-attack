@@ -6,6 +6,7 @@ const REACTION := 12
 const HEIGHT := 494.0
 
 var collects := false
+var starboard_first := false
 var _orders: Array[Vector2] = []
 
 
@@ -14,7 +15,7 @@ func drag(e: Encounter) -> Vector2:
 	if e.boss != null:
 		var parts := e.boss.targets(e)
 		if not parts.is_empty():
-			aim = parts[0].pos.x
+			aim = parts.back().pos.x if starboard_first else parts.front().pos.x
 	else:
 		for gun in e.enemies:
 			if gun.kind == &"sentry" and gun.position.y >= 60:

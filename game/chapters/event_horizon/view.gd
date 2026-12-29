@@ -80,6 +80,7 @@ func warm() -> void:
 		return
 	textures[&"eclipse"] = ImageTexture.create_from_image(Art.eclipse())
 	textures[&"bridge"] = ImageTexture.create_from_image(Art.bridge())
+	textures[&"socket"] = ImageTexture.create_from_image(Art.socket())
 	textures[&"foe_stabilizer"] = ImageTexture.create_from_image(Art.rotor(false))
 	textures[&"foe_anchor"] = ImageTexture.create_from_image(Art.rotor(true))
 	textures[&"foe_auger"] = ImageTexture.create_from_image(Art.auger())
@@ -171,12 +172,13 @@ func overlay(v: Node2D, e: Encounter) -> void:
 			_arrows(v, center, e.boss.polarity, e.ticks)
 	if e.boss.charging:
 		var muzzle := Anchor.MUZZLE
-		for angle: float in Anchor.FAN:
-			var aim: Vector2 = e.boss.locked.rotated(angle)
-			v.draw_line(muzzle - aim * 16, muzzle, Art.INK, 6)
-			v.draw_line(muzzle - aim * 16, muzzle, Art.FIRE, 4)
+		# Separate the three lit breeches even at the narrowest spread.
+		for aim: Vector2 in e.boss.directions:
+			v.draw_line(muzzle - aim * 20, muzzle, Art.INK, 6)
+		for aim: Vector2 in e.boss.directions:
+			v.draw_line(muzzle - aim * 19, muzzle, Art.LIGHT, 3)
 		var charge: float = 1.0 - float(e.stage.cycle_ticks - 1 - e.boss.age) / e.stage.lock_ticks
-		var radius := 3 + roundi(charge * 5)
+		var radius := 3 + roundi(charge * 3)
 		v.draw_rect(Rect2(muzzle - Vector2.ONE * (radius + 2), Vector2.ONE * (radius + 2) * 2), Art.INK)
 		v.draw_rect(Rect2(muzzle - Vector2.ONE * radius, Vector2.ONE * radius * 2), Art.LIGHT)
 
@@ -187,6 +189,9 @@ func boss(v: Node2D, e: Encounter, fall: float) -> void:
 	var offset := Vector2(0, -200 * (1 - smoothstep(0, 100, e.ticks - e.stage.calm_tick)))
 	offset.y += roundf(fall * 280)
 	_sprite(v, &"bridge", Anchor.CORE + offset, Color(1, 1, 1, 1.0 - fall / 0.28))
+	for i in 2:
+		if e.boss.health[i] == 0:
+			_sprite(v, &"socket", Anchor.ARMS[i] + offset, Color(1, 1, 1, 1.0 - fall / 0.28))
 	for part in e.boss.targets(e):
 		var heart: bool = part.target == &"heart"
 		var key := &"foe_anchor" if heart else &"foe_stabilizer"

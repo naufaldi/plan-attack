@@ -79,6 +79,16 @@ static func bridge() -> Image:
 	return b.inked()
 
 
+static func socket() -> Image:
+	# The broken rim leaves a dark void where the bright diamond used to be.
+	var b := Brush.new(48, 48)
+	b.disc(0, 0, 20, 20, INK)
+	for angle in [8, 108, 202, 286]:
+		b.arc(0, 0, 18, 18, angle, angle + 49, 4, STEEL[1])
+		b.arc(0, 0, 18, 18, angle, angle + 12, 4, STEEL[0])
+	return b.inked()
+
+
 static func rotor(heart: bool) -> Image:
 	var b := Brush.new(58, 58)
 	var r := 24 if heart else 20
