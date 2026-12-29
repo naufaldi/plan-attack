@@ -18,6 +18,42 @@ func test_hard() -> void:
 	t.fly_rank_one(Stage.new, Pilot.new, 2)
 
 
+func test_approach_pressure() -> void:
+	for difficulty: Difficulty in t.DIFFICULTY_LIST:
+		_check_approach(difficulty)
+
+
+func _check_approach(difficulty: Difficulty) -> void:
+	var e := Encounter.new(difficulty.tune_stage(Stage.new()), Main.SWEEPER, 0)
+	var pilot := Pilot.new()
+	var launches := [0, 0, 0]
+	var gap := 0
+	var longest := 0
+	var empty := 0
+	while e.ticks < e.stage.calm_tick and e.outcome == Encounter.Outcome.RUNNING:
+		e.step(pilot.drag(e))
+		for event in e.events:
+			if event.type == &"sentry_fired":
+				launches[e.sector_index()] += 1
+		var visible := not e.enemy_shots.is_empty() or not e.cells.is_empty()
+		for body in e.enemies:
+			visible = visible or (body.position.y > 42 and body.position.y < 630)
+		gap = 0 if visible else gap + 1
+		longest = maxi(longest, gap)
+		empty += int(not visible)
+	print("  %s Sweeper Twin: %s launches, %d empty ticks, longest %d" % [
+		difficulty.id, launches, empty, longest])
+	t.check(launches.min() > 0, true, "live fire through each sector's wells")
+	# Easy leaves longer rests before each skiff.
+	var easy := difficulty.level == 0
+	t.check(longest <= (150 if easy else 120), true, "brief breaks between flights")
+	t.check(empty <= e.stage.calm_tick * (0.25 if easy else 0.15), true, "sustained pressure")
+	while e.ticks < 14400 and e.outcome == Encounter.Outcome.RUNNING:
+		e.step(pilot.drag(e))
+	t.check([e.outcome, e.rank, e.hull], [Encounter.Outcome.WON, 1, e.max_hull],
+		"Untouched and Stock Guns can be earned together")
+
+
 func test_wells() -> void:
 	var stage := Stage.new()
 	var e := Encounter.new(stage, t.SHIPPED[0])
