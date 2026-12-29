@@ -1,2 +1,4 @@
 *.cmd text eol=crlf
 *.ps1 text eol=crlf
+# Preserve the exact UI SDK bytes checked by tools/site.ps1 on Windows.
+site/web.css text eol=lf

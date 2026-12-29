@@ -39,7 +39,7 @@ From Git Bash, write `tools/godot.cmd`.
 - **Location:** everything goes into `.tools` in the main checkout. Git ignores it, and every worktree shares it.
 - **Isolation:** the wrappers keep settings, caches and temporary files in `.tools`, and hide the machine's own SDKs. Never install these tools globally, edit PATH or a shell profile, or touch another project's SDK.
 - **Android SDK:** use the one already installed on this PC, in `%LOCALAPPDATA%\Android\Sdk`. Never add to it, update it or accept a Google license for Naufaldi. `tools\setup-android.ps1` only points Godot at its signing tool. Godot can't start adb, so an export ends with a harmless `adb.exe kill-server` error.
-- **Android builds:** the APK is signed with a debug key that Godot creates in `.tools`. Never commit a key.
+- **Android builds:** the APK is signed with a debug key that Godot creates in `.tools`. Never commit a key. The key on Naufaldi's PC also signs the published APK, and installed test builds can only update to that signature, so never delete or replace it.
 - **Emulator:** `tools\emulator.ps1` runs the exported arm64 APK on the `FlutterPayment_API37_2` emulator. That emulator belongs to another project, so the script starts it read-only and discards everything on close. Don't start it another way, and send any extra adb command to `-s emulator-5580` only while the script's copy is running. Ask Naufaldi before installing on a real phone.
 
 ```powershell
@@ -48,6 +48,40 @@ tools\godot.cmd --headless --path game --export-debug Android ../build/break-orb
 powershell -NoProfile -File tools\emulator.ps1         # start, install and open the game
 powershell -NoProfile -File tools\emulator.ps1 -Stop
 ```
+
+The website offers that APK and a browser build of the same game. One command exports both and writes the finished site to `build\site`:
+
+```powershell
+powershell -NoProfile -File tools\site.ps1            # add -SkipExport to reuse the last exports
+python -m http.server 8080 --bind 127.0.0.1 --directory build\site
+```
+
+The local script never publishes. GitHub Actions handles publishing in `.github/workflows/site.yml`.
+
+- **Pull requests to `main`** run the tests, build the site with a throwaway key, then pack it and check it on a local Pages server. They get no production credential and publish nothing.
+- **Every push to `main`, including a merge,** runs the same steps with the shared test key, publishes the packed files it checked to https://break-orbit.pages.dev/ and checks the live files. A build that is no longer the newest commit on `main` is skipped.
+
+Merging triggers a production deployment. Get Naufaldi's approval before merging. The live check runs after publication, so a failed check leaves the new site online. To recover, roll back to the previous deployment in the Cloudflare dashboard with Naufaldi's approval.
+
+The site is the Cloudflare Pages project `break-orbit`, a Direct Upload project whose production branch is `main`. `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are secrets in the GitHub environment `cloudflare-production`, which only `main` can use. Pages allows up to 25 MiB per file, so `tools/cloudflare.mjs` packs `build\site` into `build\cloudflare` first (T30 in the TRD). To try that on this PC, run these from the repository root with Wrangler 4.171.0:
+
+```powershell
+powershell -NoProfile -File tools\site.ps1 -SkipExport -CertSha256 99f27a13ad3869ea7bd212e65d4d9d96e66c4a3a0760d0e2b00ba169061700cb
+node tools/cloudflare.mjs
+wrangler pages dev --cwd cloudflare --ip 127.0.0.1         # keep this running
+node tools/check-live.mjs build/site http://127.0.0.1:8788/
+```
+
+Leave out `-SkipExport` when `game/` has changed since the last export. To publish by hand, only when Naufaldi asks, confirm the target, then run:
+
+```powershell
+wrangler pages deploy --cwd cloudflare --branch main
+node tools/check-live.mjs build/site https://break-orbit.pages.dev/
+```
+
+Never commit `.wrangler/`, which holds account details. The workflow's Wrangler version is locked in `.github/cloudflare`. To change it, edit `package.json` there, run `npm install --package-lock-only --ignore-scripts` in that folder, and update the version above.
+
+https://break-orbit.netlify.app/ is frozen at an older build. Never publish to it.
 
 Run the check after changing `tools/` or `.agents/skills/`. It is not part of the game's tests.
 

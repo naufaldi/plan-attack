@@ -1,7 +1,8 @@
 # Runs build\break-orbit-debug.apk on this PC's Android emulator. -Stop closes it.
 # The emulator belongs to another project, so it starts read-only and discards
 # everything. Every step first checks that port 5580 is the copy started here.
-param([switch]$Stop)
+# -Panel installs only. Open the game and close the device in T3's Device panel.
+param([switch]$Stop, [switch]$Panel)
 $ErrorActionPreference = 'Stop'
 
 $sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk'
@@ -35,7 +36,14 @@ if ($Stop) {
 
 $apk = Join-Path (Split-Path $PSScriptRoot) 'build\break-orbit-debug.apk'
 if (-not (Test-Path $apk)) { throw "Export the APK first: $apk" }
-if (-not (Test-Running)) { Start-Process "$sdk\emulator\emulator.exe" $emulatorArgs }
+if (-not (Test-Running)) {
+    if ($Panel) {
+        Start-Process "$sdk\emulator\emulator.exe" -ArgumentList "$emulatorArgs -no-window" -WindowStyle Hidden
+    }
+    else {
+        Start-Process "$sdk\emulator\emulator.exe" -ArgumentList $emulatorArgs
+    }
+}
 
 $deadline = (Get-Date).AddMinutes(4)
 while (-not (Test-Running) -or -not (Test-Booted)) {
@@ -43,5 +51,6 @@ while (-not (Test-Running) -or -not (Test-Booted)) {
     Start-Sleep 3
 }
 Invoke-Adb install -r $apk
+if ($Panel) { exit 0 }
 Invoke-Adb shell am start -n com.naufaldi.breakorbit/com.godot.game.GodotAppLauncher
 exit 0

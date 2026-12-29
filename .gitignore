@@ -4,3 +4,9 @@
 # Godot's import cache and exported builds
 .godot/
 /build/
+
+# Cloudflare's command-line tool, installed from .github/cloudflare
+/.github/cloudflare/node_modules/
+
+# It keeps account details and local state here
+.wrangler/

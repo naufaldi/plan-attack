@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="Fighter" format=3]
+
+[ext_resource type="Script" path="res://fighter.gd" id="1_fighter"]
+
+[resource]
+script = ExtResource("1_fighter")
+id = &"latch"
+title = "LATCH"
+role = "HEAVY"
+strength = "SURVIVES THE MOST HITS"
+weakness = "SLOW TO DODGE"
+mode_tips = PackedStringArray("ONE HEAVY SHOT. LINE IT UP.", "HITS ONE TARGET, THEN THE NEXT.")
+max_hull = 5
+speed_percent = 85
+coverage = PackedInt32Array(1, 2)
+rank1 = PackedVector3Array(0, 2, 0)
+rank2 = PackedVector3Array(0, 2, 0)
+rank3 = PackedVector3Array(-4, 2, 0, 4, 2, 1)
+alt_rank1 = PackedVector3Array(0, 3, 0)
+alt_rank2 = PackedVector3Array(0, 3, 0)
+alt_rank3 = PackedVector3Array(-5, 3, 0, 5, 3, 1)
+mode_ids = PackedStringArray("spear", "slug")
+mode_titles = PackedStringArray("SPEAR", "SLUG")
+forward_intervals = PackedInt32Array(12, 18)
+pierce = PackedInt32Array(0, 1)
+aim_widths = PackedFloat32Array(0, 36)
+shape = &"latch"
+hull_color = Color(0.937255, 0.886275, 0.760784, 1)
+accent_color = Color(0.909804, 0.529412, 0.227451, 1)

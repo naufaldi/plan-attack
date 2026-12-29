@@ -44,6 +44,7 @@ func _initialize() -> void:
 
     $templates = Join-Path $tools 'godot\editor_data\export_templates\4.8.stable'
     Check ((Get-Content "$templates\version.txt" -ErrorAction SilentlyContinue) -eq '4.8.stable' -and (Test-Path "$templates\android_debug.apk")) "Godot's Android templates are 4.8 stable"
+    Check (Test-Path "$templates\web_nothreads_release.zip") "Godot's web template is installed"
     Check ((Get-Content (Join-Path $tools 'java\release')) -contains 'JAVA_VERSION="17.0.21.1"') "Java is 17.0.21.1"
     if (Test-Path (Join-Path $tools 'android')) {
         $env:JAVA_HOME = Join-Path $tools 'java'

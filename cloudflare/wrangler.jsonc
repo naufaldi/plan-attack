@@ -1,0 +1,6 @@
+// The Cloudflare Pages copy of the site. tools/cloudflare.mjs writes the folder it publishes.
+{
+  "name": "break-orbit",
+  "pages_build_output_dir": "../build/cloudflare",
+  "compatibility_date": "2026-12-01"
+}

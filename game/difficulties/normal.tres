@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="Difficulty" format=3]
+
+[ext_resource type="Script" path="res://difficulty.gd" id="1_difficulty"]
+
+[resource]
+script = ExtResource("1_difficulty")
+id = &"normal"
+title = "NORMAL"
+hint = "THE ARCADE CHALLENGE"
+level = 1
+health_percent = 100
+shot_speed_percent = 100
+sentry_flash_ticks = 36
+rail_turret_charge_ticks = 42
+rail_turret_alternates = false
+siege_charge_ticks = 78
+stripe_warning_ticks = 60
+clamp_rest_ticks = 120
+drive_warning_ticks = 30
+drive_parting_ticks = 24
+drive_open_ticks = 120

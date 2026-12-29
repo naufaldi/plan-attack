@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { runInNewContext } from 'node:vm';
+
+const script = readFileSync(new URL('../site/play/frame.js', import.meta.url), 'utf8');
+
+// Exercise the real startup sequence with synthetic canvas copies and a manual clock.
+async function startup(samples, { hidden = false, focused = true, preserved = true } = {}) {
+  const messages = [];
+  const timers = [];
+  let reads = 0;
+  const canvas = {
+    style: {},
+    getContext: () => ({ getContextAttributes: () => ({ preserveDrawingBuffer: preserved }) }),
+  };
+  const context = {
+    fillRect() {},
+    drawImage(source, x, y, width, height) {
+      assert.equal(source, canvas);
+      this.end = width * height * 4;
+    },
+    getImageData(x, y, width, height) {
+      const sample = samples[reads++];
+      if (sample === 'denied') throw new Error('Readback blocked');
+      const data = new Uint8ClampedArray(width * height * 4).fill(255);
+      for (let i = 0; i < this.end; i += 4) data.set([0, 0, 0, 255], i);
+      if (sample === 'color') data[this.end - 2] = 1;
+      if (sample === 'transparent') data[3] = 0;
+      if (sample === 'masked') {
+        for (let i = this.end; i < data.length; i += 4) data.set([0, 0, 0, 255], i);
+      }
+      return { data };
+    },
+  };
+  runInNewContext(script, {
+    window: {}, location: { origin: 'https://game.test' },
+    innerWidth: 360, innerHeight: 640, devicePixelRatio: 1,
+    parent: { postMessage: message => messages.push(message.reason ?? message.type) },
+    document: {
+      body: { dataset: {} }, getElementById: () => canvas, addEventListener() {},
+      hidden, hasFocus: () => focused,
+      createElement: () => ({ getContext: () => samples[0] === 'unsupported' ? null : context }),
+    },
+    Engine: class { static getMissingFeatures() { return []; } startGame() {} },
+    addEventListener() {}, requestAnimationFrame: callback => callback(),
+    setTimeout: callback => timers.push(callback),
+  });
+  await Promise.resolve();
+  assert.deepEqual(messages, ['hello', 'size', 'playing']);
+  for (let i = 0; i < 3 && timers.length; i++) timers.shift()();
+  assert.equal(timers.length, 0);
+  return { reads, result: messages.at(-1) };
+}
+
+test('persistent opaque black reports graphics failure after three startup samples', async () => {
+  assert.deepEqual(await startup(['black', 'black', 'black']), { reads: 3, result: 'graphics' });
+});
+
+test('a healthy or late first picture ends checks immediately', async () => {
+  assert.deepEqual(await startup(['color']), { reads: 1, result: 'playing' });
+  assert.deepEqual(await startup(['black', 'black', 'color']), { reads: 3, result: 'playing' });
+});
+
+test('inconclusive readback and inactive frames leave the game alone', async () => {
+  for (const sample of ['transparent', 'denied', 'masked']) {
+    assert.deepEqual(await startup([sample]), { reads: 1, result: 'playing' });
+  }
+  assert.deepEqual(await startup(['unsupported']), { reads: 0, result: 'playing' });
+  for (const options of [{ hidden: true }, { focused: false }, { preserved: false }]) {
+    assert.deepEqual(await startup([], options), { reads: 0, result: 'playing' });
+  }
+});
