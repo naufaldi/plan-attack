@@ -18,7 +18,6 @@ const DIFFICULTIES: Array[Difficulty] = [
 ]
 const DEFAULT_FIGHTER := 1
 const NORMAL := 1
-const CHAPTERS := 3
 const LAUNCH_TICKS := 120
 const VICTORY_TICKS := 420
 const LOST_HOLD_TICKS := 48
@@ -31,10 +30,16 @@ var gun_mode := 0
 var difficulty_index := NORMAL
 ## The difficulty the current run was launched with. Retry and Replay reuse it.
 var run_difficulty: Difficulty = DIFFICULTIES[NORMAL]
-## Chapter on the map, 0 to 2, and the one being flown. Retry and Replay reuse that one.
+## Chapter on the map, and the one being flown. Retry and Replay reuse that one.
 var chapter_index := 0
 var run_chapter := 0
-## Chapters cleared since the app opened. Each clear opens the next one (R21).
+var progress_store := ProgressStore.new()
+var progress: Progress
+var session_only := false
+var clear_result: Dictionary = {}
+var _eligible := false
+var _debug_session := false
+## Practice may reveal later maps for this session only. Progress owns earned unlocks.
 var chapters_cleared := 0
 var encounter: Encounter = null
 var paused := false
@@ -79,6 +84,11 @@ var _activity: JavaObject
 
 
 func _ready() -> void:
+	var loaded := progress_store.load_progress()
+	progress = loaded.progress
+	session_only = not loaded.ok
+	chapters_cleared = progress.chapters_cleared
+	chapter_index = mini(chapters_cleared, ChapterCatalog.count() - 1)
 	if OS.is_debug_build():
 		_apply_debug_args()
 	_activity = null
@@ -117,7 +127,7 @@ func briefing() -> LaunchRail:
 
 
 func is_open(chapter: int) -> bool:
-	return chapter <= chapters_cleared
+	return chapter >= 0 and chapter < ChapterCatalog.count() and chapter <= chapters_cleared
 
 
 func _debug_fighter_resource() -> Fighter:
@@ -149,7 +159,7 @@ func _enter_map() -> void:
 	encounter = null
 	arena.encounter = null
 	arena.enter_screen()
-	_reset_log()
+	_prepare_map()
 	paused = false
 	state_ticks = 0
 	_forget_touch()
@@ -194,13 +204,22 @@ func _select_difficulty(index: int) -> void:
 
 ## Locked chapters can be looked at but not flown.
 func _select_chapter(index: int) -> void:
-	index = clampi(index, 0, CHAPTERS - 1)
+	index = clampi(index, 0, ChapterCatalog.count() - 1)
 	if screen != Screen.MAP or log_open or index == chapter_index:
 		return
 	hud.menu.turn(signi(index - chapter_index))
 	chapter_index = index
+	_prepare_map()
 	sfx.play(&"button")
 	_refresh_view()
+
+
+func _prepare_map() -> void:
+	# Locked previews and log portraits can draw before the first flight.
+	var view := ChapterCatalog.presentation(chapter_index)
+	if view != null:
+		view.warm()
+	_reset_log()
 
 
 func _launch() -> void:
@@ -209,12 +228,16 @@ func _launch() -> void:
 	var rank: int = _debug_rank if OS.is_debug_build() else 1
 	run_difficulty = DIFFICULTIES[difficulty_index]
 	run_chapter = chapter_index
-	_start_run(_chosen_fighter(), run_difficulty.build_stage(run_chapter), rank, true, false, gun_mode)
+	var eligible := rank == 1 and not _debug_session and progress.is_open(run_chapter)
+	_start_run(_chosen_fighter(), run_difficulty.build_stage(run_chapter), rank, true, false, gun_mode, eligible)
 
 
 ## Creates a fresh encounter and drops the previous one. from_launch starts in
 ## LAUNCH with the clock at 0:00; otherwise PLAYING starts W1 immediately.
-func _start_run(fighter: Fighter, stage: LaunchRail, rank: int, from_launch: bool, keep_opening: bool, mode: int = -1) -> void:
+func _start_run(fighter: Fighter, stage: LaunchRail, rank: int, from_launch: bool, keep_opening: bool,
+		mode: int = -1, eligible := false) -> void:
+	_eligible = eligible
+	clear_result = {}
 	opening_mode = keep_opening
 	_opening_first_drag_logged = false
 	_boss_volleys = 0
@@ -254,10 +277,31 @@ func _enter_lost() -> void:
 
 
 func _enter_clear() -> void:
+	if screen == Screen.CLEAR:
+		return
+	var eligible := _eligible and screen == Screen.VICTORY and state_ticks >= VICTORY_TICKS
+	if eligible:
+		# Another tab may have finished during this flight. Compare against it
+		# before announcing awards, even when this run won't need a write.
+		var latest := progress_store.load_progress()
+		progress.merge(latest.progress)
+		session_only = session_only or not latest.ok
+	var previous := progress.chapters_cleared
+	clear_result = progress.record_clear(run_chapter, run_difficulty.level, encounter, eligible)
+	clear_result.first_clear = progress.chapters_cleared > previous
+	if clear_result.accepted and (clear_result.new_best or clear_result.new_medals != 0):
+		var saved := progress_store.save_progress(progress)
+		session_only = not saved.ok
+	chapters_cleared = maxi(chapters_cleared, progress.chapters_cleared)
+	if OS.is_debug_build() and not clear_result.accepted:
+		# Keep the shortcut usable without ever mutating the player's records.
+		chapters_cleared = maxi(chapters_cleared, run_chapter + 1)
+	var destination := ChapterCatalog.presentation(run_chapter + 1)
+	if destination != null:
+		destination.warm()
 	screen = Screen.CLEAR
 	state_ticks = 0
 	paused = false
-	chapters_cleared = maxi(chapters_cleared, run_chapter + 1)
 	arena.enter_clear()
 	_forget_touch()
 	_refresh_view()
@@ -270,19 +314,19 @@ func _retry() -> void:
 	if opening_mode and OS.is_debug_build():
 		print("[opening] tick=%d retry fighter=%s" % [chosen.ticks, chosen.fighter.id])
 	_debug_at_boss = false
-	_start_run(chosen.fighter, run_difficulty.build_stage(run_chapter), 1, false, opening_mode, chosen.gun_mode)
+	_start_run(chosen.fighter, run_difficulty.build_stage(run_chapter), 1, false, opening_mode, chosen.gun_mode, _eligible)
 
 
 func _replay() -> void:
 	if screen != Screen.CLEAR:
 		return
 	_debug_at_boss = false
-	_start_run(encounter.fighter, run_difficulty.build_stage(run_chapter), 1, false, false, encounter.gun_mode)
+	_start_run(encounter.fighter, run_difficulty.build_stage(run_chapter), 1, false, false, encounter.gun_mode, _eligible)
 
 
 ## From a clear to the map of the chapter it opened.
 func _next_chapter() -> void:
-	if screen != Screen.CLEAR or run_chapter + 1 >= CHAPTERS:
+	if screen != Screen.CLEAR or not is_open(run_chapter + 1):
 		return
 	chapter_index = run_chapter + 1
 	_enter_map()
@@ -444,10 +488,12 @@ func _reset_log() -> void:
 	log_open = false
 	log_tab = 0
 	log_sector = 0
-	log_threat = LogBook.FIRST_THREAT
+	log_threat = LogBook.roster(chapter_index).keys()[0]
 
 
 func _open_log(tab: int, sector: int) -> void:
+	if not LogBook.roster(chapter_index).has(log_threat):
+		log_threat = LogBook.roster(chapter_index).keys()[0]
 	log_open = true
 	log_tab = clampi(tab, 0, 2)
 	log_sector = clampi(sector, 0, 3)
@@ -618,6 +664,7 @@ func _apply_debug_args() -> void:
 			var craft := ["latch", "sweeper", "viper"].find(arg.get_slice("=", 1))
 			_debug_fighter = craft if craft >= 0 else DEFAULT_FIGHTER
 		elif arg.begins_with("--rank="):
+			_debug_session = true
 			_debug_rank = clampi(int(arg.get_slice("=", 1)), 1, 3)
 		elif arg.begins_with("--mode="):
 			var value: String = arg.get_slice("=", 1)
@@ -627,8 +674,9 @@ func _apply_debug_args() -> void:
 			_debug_difficulty = level if level >= 0 else NORMAL
 		elif arg.begins_with("--chapter="):
 			# Opens the map there, as if the chapters before it were cleared.
-			_debug_chapter = clampi(int(arg.get_slice("=", 1)), 1, CHAPTERS) - 1
-			chapters_cleared = _debug_chapter
+			_debug_chapter = clampi(int(arg.get_slice("=", 1)), 1, ChapterCatalog.count()) - 1
+			_debug_session = true
+			chapters_cleared = maxi(chapters_cleared, _debug_chapter)
 			chapter_index = _debug_chapter
 		elif arg == "--opening":
 			_debug_start_opening = true
@@ -688,7 +736,7 @@ func _debug_key(keycode: int) -> void:
 			elif opening_mode:
 				start_opening()
 		KEY_F6:
-			_debug_chapter = (_debug_chapter + 1) % CHAPTERS
+			_debug_chapter = (_debug_chapter + 1) % ChapterCatalog.count()
 			if _debug_at_boss:
 				start_boss_debug()
 		_:

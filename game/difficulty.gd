@@ -40,17 +40,17 @@ const PACE_FIELDS: Array[StringName] = [
 
 
 static func new_stage(chapter: int) -> LaunchRail:
-	match chapter:
-		1:
-			return ScrapBelt.new()
-		2:
-			return RelayCrown.new()
-		_:
-			return LaunchRail.new()
+	return ChapterCatalog.stage(chapter)
 
 
 func build_stage(chapter: int = 0) -> LaunchRail:
-	var stage := new_stage(chapter)
+	return tune_stage(new_stage(chapter))
+
+
+## Also used by standalone chapter tests before catalog registration.
+func tune_stage(stage: LaunchRail) -> LaunchRail:
+	if stage == null:
+		return null
 	for field in HEALTH_FIELDS:
 		stage.set(field, maxi(roundi(int(stage.get(field)) * health_percent / 100.0), 1))
 	for field in SHOT_SPEED_FIELDS:
@@ -66,5 +66,6 @@ func build_stage(chapter: int = 0) -> LaunchRail:
 	stage.drive_warning_ticks = drive_warning_ticks
 	stage.drive_parting_ticks = drive_parting_ticks
 	stage.drive_open_ticks = drive_open_ticks
+	stage.apply_chapter_difficulty(self)
 	stage.spawns = stage.schedule(level)
 	return stage

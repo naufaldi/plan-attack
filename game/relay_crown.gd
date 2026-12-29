@@ -18,6 +18,10 @@ func _init() -> void:
 	spawns = schedule(1)
 
 
+func make_boss() -> BossFight:
+	return BossChoirmaster.new(self)
+
+
 func schedule(level: int) -> Array[Dictionary]:
 	match level:
 		0:

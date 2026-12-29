@@ -2,17 +2,20 @@
 
 Five transports wait under Rail 01. Their windows are going dark one deck at a time. Iri Vale can arm one fighter. Her sister Nell is aboard Sable-4, and the only signal getting through is a cabin lamp blinking twice.
 
-**Play the campaign.** Pick a fighter, gun mode and difficulty, then launch from the orbital map. Follow the fleet from **Launch Rail** through **Scrap Belt** to **Relay Crown**. Each flight has four named sectors and a boss. A clean run takes about three minutes per chapter. [Play in a browser](https://break-orbit.pages.dev/play/) or [download the Android test build](https://break-orbit.pages.dev/#install-title). See the [game rules](prd.md), [technical requirements](trd.md) and [build guide](development-guide.md) for implementation details.
+**Play the campaign.** Pick a fighter, gun mode and difficulty, then launch from the orbital map. The first three chapters follow the five transports out of danger. The last three send Iri back for the escorts. Each flight has four named sectors and a boss. A clean run takes about three minutes per chapter. [Play in a browser](https://break-orbit.pages.dev/play/) or [download the Android test build](https://break-orbit.pages.dev/#install-title). Check the version on the site for the published chapter count. See the [game rules](prd.md), [technical requirements](trd.md) and [build guide](development-guide.md) for implementation details.
 
 ## What levels up?
 
 | Progress | How it changes | What survives a retry |
 | --- | --- | --- |
-| Chapter | Defeat Deadbolt to open Scrap Belt and Shear to open Relay Crown. Pick an open chapter on the map. | Earned chapters stay open in this session. Closing the game or reloading the page starts a new one. |
+| Chapter | Finish the victory sequence on any difficulty. The dispatch opens the next chapter. | Choose any open chapter. The map starts at the furthest one you reached. |
+| Records | Beat your best flight time or earn another medal. | A slower run keeps your faster time. Each chapter has separate records for Easy, Normal and Hard. |
 | Weapon | Pick one of two gun modes in the hangar. Fly over a dropped power cell to raise the gun one rank, up to rank 3. | The gun mode stays selected. Every launch starts at rank 1, including retries, replays and the next chapter. |
 | Opposition | Ships screen the guns bolted to the rail. Broken ore drifts through the shooting lanes. The Siege Tower can take two hull points with one shell. | The same waves return in the same order on each difficulty, regardless of fighter, gun rank or mode. |
 
-No XP, shop or equipment screen. You can see the difference a pickup makes on the next shot. Miss both cells and you can still beat the boss.
+**Try a different run.** Finish at rank 1 for **Stock Guns**, then replay and collect both cells for **Fully Charged**. Finish with full hull for **Untouched**. Medals accumulate across clears. They never change your firepower or lock a route. On a loss, the screen names the threat that hit you and gives a dodge tip.
+
+The game saves completed chapters, medals and best times locally. The browser and Android app keep separate records. Restarting returns you to the hangar with Rail Sweeper, Twin and Normal selected. A flight in progress ends. A **Session Only** warning means new records may be lost when you close or reload the game.
 
 ## Stage 1: Launch Rail
 
@@ -158,7 +161,33 @@ Line up with the lit transmitter. Each one you break makes the rest spin faster.
 
 Iri sends the new order as the array falls silent. For the first time since launch, the guard ships turn their guns away from the transports. Two flashes come from Sable-4. A guard ship answers. Then another. Iri counts five transports crossing the ring under escort.
 
-Replay the finale or return to the map and take another fighter through any open route.
+All five transports make port. The berths for their escorts stay dark.
+
+## Stage 4: Solar Furnace
+
+At **Ember Dock**, watch the lamp fill. In **Flare Array** and **Shadow Arc**, follow the turning shield and keep your entire hull in its shadow when the light breaks through. The Cinders dive in pairs, so leave room to slide past the second one.
+
+In **Sun Chamber**, Heliostat has to open its core to cool after each flare. Move under the bright diamond and fire. Missed the opening? Get back into the shadow for the next one.
+
+Nell finds the morning log. The escorts came through this way.
+
+## Stage 5: Ghost Fleet
+
+Watch for ripples in **Quiet Reach**. A ripple cannot hit you. Once the ship appears, it commits to a dive. Move across its nose and let it pass. In **Echo Line** and **Veil Gate**, a Corsair can send a dart down the same path first.
+
+At **Flagship Bay**, the Pale Admiral projects two hollow copies. Follow the three prongs on the real ship. Dodge the fan of darts, then aim at the open diamond. The next cycle can put the Admiral in a different berth.
+
+As the jammer cuts out, Nell recognizes two blinks. The escorts are still alive.
+
+## Stage 6: Event Horizon
+
+In **Drift Rim**, try a short drag near a gravity well, then lift to hold your position. The well bends both sides’ shots. In **Well Field** and **Tidal Path**, watch where your rounds land and adjust as the wells cross.
+
+At **Anchor Core**, break both stabilizers. The Anchor reverses the pull after firing, so check the direction of the arrows around each well before you line up with the exposed core.
+
+The escorts flash twice on their way in. Nell switches off the beacon. For the first time in years, the sisters walk home together.
+
+**Replay** starts Event Horizon again from Drift Rim with your current loadout. **Map** lets you chase a time or a missing medal on any of the six routes.
 
 ## Reference notes
 

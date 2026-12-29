@@ -1,16 +1,18 @@
 # Break Orbit development guide
 
-The [campaign](break-orbit.md) starts at Launch Rail. Clear Deadbolt to open Scrap Belt, then defeat Shear to reach Relay Crown. The three missions use the same touch controls and gun core. Each has its own route, hazards and two-phase boss.
+The [campaign](break-orbit.md) has six missions. The first three evacuate the fleet. Solar Furnace, Ghost Fleet and Event Horizon bring the missing escorts home. All six use the same touch controls and gun core.
 
 Use the [product requirements](prd.md) and [technical requirements](trd.md) for the rules and wave schedule. [They win](prd.md#the-agreement) where this guide differs. The values below are examples, not measured results. Current starting values are in [one table](trd.md#starting-values), and the [implementation plan](implementation-plan.md) sets the build order and proof.
 
 ## Play the prototype
 
-[Play on Cloudflare](https://break-orbit.pages.dev/play/) or [download the Android test APK](https://break-orbit.pages.dev/#install-title). Drag with a finger or a held mouse button. The Android build runs offline after installation. These links serve the published build. Check its version before comparing it with the 0.3 playtest candidate.
+[Play on Cloudflare](https://break-orbit.pages.dev/play/) or [download the Android test APK](https://break-orbit.pages.dev/#install-title). Drag with a finger or a held mouse button. The Android build runs offline after installation. These links serve the published build. Check its version before comparing it with the 0.4 playtest candidate.
 
 Build both exports from the same revision with [the site script](../AGENTS.md#tools). The browser uses a WebGL 2 release export. The arm64 Android APK is a debug build signed for testing. Compare its package, signing certificate and increasing version code with the previous download before testing an update. Check the generated filename, size, minimum Android version, permissions and SHA-256 against the APK.
 
-**Candidate restart check.** With a later chapter unlocked, open browser Restart from the map and again during a warning. Cancel or press Escape. Check that selections and unlocks survive and the warning stays paused until Resume. Confirm Restart once and expect Rail Sweeper, Twin, Normal and only Launch Rail open. Reloading the page or closing the app also clears the session. During loading, Restart retries directly. On failure, check Try again and the APK link.
+**Candidate restart check.** With a later chapter unlocked, open browser Restart from the map and again during a warning. Cancel or press Escape. Check that selections and unlocks survive and the warning stays paused until Resume. Confirm Restart and expect Rail Sweeper, Twin and Normal. Continue should show the furthest open chapter. Return to an earlier chapter to check its records. Repeat after a page reload and an Android process restart. During loading, Restart retries directly. On failure, check Try again and the APK link.
+
+**Local progress.** Only a completed dispatch can earn a record. Compare a faster replay with a slower one that earns a different medal. Check another difficulty separately. Closing during victory must leave the previous save intact. The app writes bounded JSON to `user://progress.json` and keeps a backup. Web also writes a synchronous copy under `break-orbit.progress` so a quick iframe restart can recover it. Saves merge the furthest completed chapter, fastest time and all medals before writing. Sequential stale tabs can merge achievements. Two tabs writing at exactly the same time can still race. The records are player-controlled, local and separate between the app and browser. With storage blocked, check the session warning and confirm you can still play and advance.
 
 **iPhone.** Safari support is unverified. Try the browser build on an iPhone and record model, OS and browser version. Check WebGL 2 startup, drag, first-touch sound, switching apps, Resume and Retry. Desktop emulation cannot confirm these. A native iOS app is outside the MVP and would need a separate Godot export, a Mac with Xcode, an app ID, signing, provisioning and device testing. Store delivery would also need developer accounts, distribution signing, listings, privacy disclosures and review. Neither store delivery nor release credentials are assumed.
 
@@ -32,6 +34,9 @@ After a clear, use **Next Chapter** for the next briefing, **Replay** to repeat 
 | Launch Rail | A sentry aims where you were when it flashed. | Break either of Deadbolt’s clamps, then thread the gap. |
 | Scrap Belt | Let a wreck block an attack. Move off its edge to return fire. | Use cover during Shear’s sweep. Feed scrap into the hopper. |
 | Relay Crown | Read the gate lights. Cross between pulses. | Track Choirmaster’s lit transmitter. One blink warns of a ring. Dodge through the gap. Two blinks signal the core opening, but the last ring can still hit you. |
+| Solar Furnace | Stay inside the moving shadow when the lamp discharges. | Heliostat exposes its diamond after each flare. |
+| Ghost Fleet | Wait for the ripple to become a solid hull, then step across its aim. | Find the Pale Admiral’s three prongs among the hollow copies. Dodge the fan and shoot the diamond. |
+| Event Horizon | Drag across a well and release. The ship stops while shots keep bending. | Break The Anchor’s two stabilizers, then the core. The wells reverse after each fan. |
 
 For a short debug session, run one of these instead of the second command.
 
@@ -41,9 +46,9 @@ tools\godot.cmd --path game -- --chapter=2
 tools\godot.cmd --path game -- --chapter=3 --boss --fighter=viper --rank=3 --mode=alt --difficulty=hard
 ```
 
-`--chapter=2` preselects Scrap Belt and unlocks it for that debug session. Choose a fighter and continue to the map. With `--boss`, the game opens directly on the selected boss. Chapter numbers run from 1 to 3.
+`--chapter=2` preselects Scrap Belt and unlocks it for that debug session. Choose a fighter and continue to the map. With `--boss`, the game opens directly on the selected boss. Chapter numbers run from 1 to 6. Chapter and rank overrides and boss practice cannot earn progress.
 
-**F4** runs the 34-second opening of Launch Rail. **F3** starts the selected boss. **F6** cycles Deadbolt, Shear and Choirmaster. **F1** cycles the debug fighter, **F2** the boss rank and **F5** the difficulty. The switches take `--fighter=latch|sweeper|viper`, `--difficulty=easy|normal|hard`, and `--mode=alt` for the second gun. The opening always starts at rank 1. The debug console reports how many forward volleys hit Deadbolt with the Sweeper and how many landed both banks.
+**F4** runs the 34-second opening of Launch Rail. **F3** starts the selected boss. **F6** cycles through all six bosses. **F1** cycles the debug fighter, **F2** the boss rank and **F5** the difficulty. The switches take `--fighter=latch|sweeper|viper`, `--difficulty=easy|normal|hard`, and `--mode=alt` for the second gun. The opening always starts at rank 1. The debug console reports how many forward volleys hit Deadbolt with the Sweeper and how many landed both banks.
 
 To run the tests faster, start four copies at once, each with its own part. `--only=` runs the tests whose name contains the text.
 
@@ -153,21 +158,22 @@ Resolve damage together at the end of each simulation tick. Check for a defeated
 
 - **Before launch:** Show the selected fighter firing its selected gun in the hangar, with the difficulty picked, then the map with its four-sector picture, the briefing, **Launch**, **Back**, **Field Log** and sector pins. The optional log opens over the map on Route, Craft or Threats. A sector pin opens Route on that sector. Close and Back return to the map, and the log never lets a tap through to Launch or Back behind it. Back on the plain map returns to the fighters.
 - **During flight:** Keep the four-sector backdrop changes and HUD progress strip driven by encounter state. The strip fills over 0:00 to 1:50 and lights the lock pip at 2:00.
-- **Win.** Stop attacks and remove shots. On Launch Rail, release the remaining clamp, light the rail and let the transport pass. Show the current dispatch. Only Chapters 1 and 2 have a next chapter.
-- **Loss:** Freeze the final hit and show **Retry** and **Map**.
+- **Win.** Stop attacks and remove shots. On Launch Rail, release the remaining clamp, light the rail and let the transport pass. Show the current dispatch and any new records. Chapters 1 through 5 offer **Next Chapter**. Event Horizon ends with **Replay** and **Map**.
+- **Loss.** Freeze the final hit, name the lethal hazard and show a countermeasure with **Retry** and **Map**.
 - **Retry or Replay.** Drop the old encounter, including pending attacks and touches. Start this chapter with its own encounter, full hull, both drops and rank 1. Keep the chosen craft, gun and difficulty.
 
-Lose after collecting both cells, retry, win and replay. Check for leftover projectiles, live gates, missing drops or a boss already taking damage. Pause a warning and confirm that it has the same time left on Resume. Open the log from a sector pin and confirm the controls behind it stay inactive. After all three clears, change the fighter and replay an earlier chapter. A cold start should restore the initial selection and locks.
+Lose after collecting both cells, retry, win and replay. Check for leftover projectiles, live gates, missing drops or a boss already taking damage. Pause a warning and confirm that it has the same time left on Resume. Open the log from a sector pin and confirm the controls behind it stay inactive. After all six clears, change the fighter and replay an earlier chapter. A cold start should restore the initial loadout and all six unlocks.
 
 ## 8. Hand over the phone
 
 Naufaldi runs [step 7](implementation-plan.md#7-decide-whether-it-is-fun) on the smallest available Android phone. Human testing and phone measurements are pending.
 
-1. Recruit five people who have never played or seen the game, even on video. Test them separately. Use anonymous paper notes, no analytics. Mute the phone and start a fresh session for each player. Record ID, phone and build.
+1. Recruit five people who have never played or seen the game, even on video. Test them separately. Use anonymous paper notes, no analytics. Mute the phone and use a fresh test profile for each player. Record ID, phone and build.
 2. Say only "Try this flight." Give no hints. Time app open to first flight. Note craft, gun, difficulty, first confusion, W1 behavior, pickups sought or missed, and time and cause of loss or time to clear.
 3. When the first result controls appear, wait silently for 20 seconds. Record the first action and delay. Count a voluntary Retry or Replay once per person. Log map starts, Next Chapter, prompted runs and assisted skips separately. Let a repeat finish before asking questions.
 4. Ask "Talk me through that." Let them finish. Then ask "What changed your ship? What did the first enemies do? What hit you? What happened to the convoy?" Record their words without correcting them. Have them fly both remaining craft muted and ask "How did the three feel different?"
-5. Watch both unlocks and access to earlier chapters. Note use of cover, crossing a dark gate and responses to one and two blinks. Ask "Why did the order change?" before showing the Field Log. Listen for the missing Sable-4, Nell breaking the seal, Directive 4 targeting all five ships and the corrected order. Record how many reached each moment unaided and how many understood it. Keep log readers and assisted attempts separate.
+5. Watch the first two unlocks and access to earlier chapters. Note use of cover, crossing a dark gate and responses to one and two blinks. Ask "Why did the order change?" before showing the Field Log. Listen for the missing Sable-4, Nell breaking the seal, Directive 4 targeting all five ships and the corrected order. Record how many reached each moment unaided and how many understood it. Keep log readers and assisted attempts separate.
+6. For players who continue, note who follows the shadow, recognizes the real command ship and adjusts to a reversed well without help. After a restart, watch which route they choose. Ask what they hope to improve on their next run.
 
 | Step 7 decision | Required out of five |
 | --- | --- |

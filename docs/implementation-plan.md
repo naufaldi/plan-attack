@@ -1,17 +1,17 @@
 # Break Orbit: implementation plan
 
-The [product requirements](prd.md) and [technical requirements](trd.md) define the [agreement](prd.md#the-agreement). This plan lists the build order and what to check. The [development guide](development-guide.md) gives the commands. Steps 1 through 6f cover Launch Rail, the hangar and combat. Steps 6g through 6j cover both exports and Cloudflare Pages. Step 6k completes the campaign. The five-player test in step 7 is still open.
+The [product requirements](prd.md) and [technical requirements](trd.md) define the [agreement](prd.md#the-agreement). This plan lists the build order and what to check. The [development guide](development-guide.md) gives the commands. Steps 1 through 6f cover Launch Rail, the hangar and combat. Steps 6g through 6j cover both exports and Cloudflare Pages. Step 6k completed the evacuation. Steps 6l through 6n extend it to six chapters. The five-player test in step 7 is still open.
 
 Steps 1 to 6 use plain shapes. Step 4 starts with the first thirty seconds, so they can be tried before the later waves and the boss exist. Step 7 decides whether the whole fight is fun. Only then does anyone draw final art.
 
 ```mermaid
 flowchart LR
-  S1[1 Phone] --> S2[2 Flight] --> S3[3 Cells] --> S4a[4a Opening] --> S4[4b Waves] --> S5[5 Deadbolt] --> S6[6 Endings] --> S7{7 Fun?}
+  S1[1 Phone] --> S2[2 Flight] --> S3[3 Cells] --> S4a[4a Opening] --> S4[4b Waves] --> S5[5 Deadbolt] --> S6[6 Endings] --> P[6l Progress] --> C[6m Rescue] --> V[6n Acceptance] --> S7{7 Fun?}
   S7 --> S8[8 Ten seconds] --> S9[9 Art] --> S11[11 Handover]
   S8 --> S10[10 Sound] --> S11
 ```
 
-Only steps 9 and 10 can run side by side. Before step 1, try the [paper flight](development-guide.md#1-try-the-flight-on-paper). It takes a few coins and can change the plan for free.
+The chapters in 6m can run in parallel after the shared interfaces are stable. Steps 9 and 10 can also run side by side. Before step 1, try the [paper flight](development-guide.md#1-try-the-flight-on-paper). It takes a few coins and can change the plan for free.
 
 ## Rules for every step
 
@@ -275,7 +275,7 @@ The complete site runs on Cloudflare, including both files that exceed the per-f
 - On this PC and on the live address, `check-live.mjs` passes. The APK and `index.wasm` answer GET and HEAD with the right headers, 404 for a wrong name and 405 for POST.
 - **First publish:** one browser run on the live address goes from loading to the hangar and into flight, and one press downloads the APK.
 
-### 6k. Finish the evacuation
+### 6k. Finish the evacuation (completed, session rules superseded by 6l)
 
 Expand the stage loop into three playable chapters. R59 to R61 and A35 to A38 cover the story, rules and delivery. Keep the Launch Rail combat schedule intact.
 
@@ -285,6 +285,18 @@ Expand the stage loop into three playable chapters. R59 to R61 and A35 to A38 co
 4. Tie the map, log, four sector pictures, HUD number, ending and replay to the same chapter. Inspect 360×640 and 360×800. A portrait change or a button under a log must never launch the wrong mission.
 5. Check each boss with rank 1 guns across all three craft, both gun modes and all three difficulties. Verify the public site offers the same campaign for browser play and Android. Simulated clears establish reachability. Step 7 covers human play.
 
+
+### 6l. Add local progression and replay goals
+
+Preserve all three evacuation chapters and their 54 rank-1 clears while extracting stage, rule and presentation interfaces. Add local unlocks, best times, medals and actionable loss feedback (A39, A40). Test fresh and persisted profiles, invalid and future formats, backup recovery, unavailable writes, stale tabs, duplicate actions and interrupted victories.
+
+### 6m. Bring the escorts home
+
+Build Solar Furnace, Ghost Fleet and Event Horizon against the shared interfaces. Each must pass its mechanic checks (A41 to A43), 18 rank-1 pilots and both pickup routes. Register completed chapters and their suites in order. Connect the map, Field Log, HUD, dispatch, ending and site copy. Preserve the Chapter 3 evacuation.
+
+### 6n. Verify the six-chapter campaign
+
+Gate version 0.4 (Android code 4) on A35 to A45 and T35. Import, run the default headless suite, export both games, pack and check the site. Inspect real touch flow, persistence, accessibility and performance. Obtain independent review before delivery. Keep publishing and human playtesting separate.
 
 ### 7. Decide whether it is fun
 
@@ -299,7 +311,7 @@ Expand the stage loop into three playable chapters. R59 to R61 and A35 to A38 co
 | Players can't say what hit them | Fix the warnings in step 4 or 5 |
 | Players understand it but stop after one run | Tune wave timing or gun feel, not art. New waves or attacks are a scope change |
 
-Check that a first clear with any craft opens Scrap Belt and its briefing while Launch Rail stays available (A13). Record both unlocks separately from assisted skips. Use the [PRD](prd.md) thresholds for A11, A12 and A14. Other tuning signals below are tentative. Change one thing at a time. Candidate art and audio remain provisional until their steps pass.
+Check that a first clear with any craft opens Scrap Belt and its briefing while Launch Rail stays available (A13). Record all five unlocks separately from assisted skips. Use the [PRD](prd.md) thresholds for A11, A12 and A14. Other tuning signals below are tentative. Change one thing at a time. Candidate art and audio remain provisional until their steps pass.
 
 | Question | Good enough | If not |
 | --- | --- | --- |
@@ -341,7 +353,7 @@ Check that a first clear with any craft opens Scrap Belt and its briefing while 
 **Build:** banking and gun states for Rail Sweeper and Viper, fighter screen, orbital map, sentry, battery, Deadbolt with tilt and drive plates, rail, transports with dimming windows, larger explosions, convoy sequence carrying both unchosen craft, HUD and result screens. Add the four sector backdrops, new subtype sprites, alternate gun ordnance and Field Log art from step 6b. **Needs:** 8.
 
 **Proof**
-- Compare the fighter screen, each map, wave and boss phase, loss, the two unlocks and the final clear.
+- Compare the fighter screen, each map, wave and boss phase, loss, the five unlocks and the final clear.
 - Grayscale captures of the final map with its text covered show the convoy, the broken rail and Deadbolt.
 - A recording of the ending with each fighter. Both unchosen craft are visible on the transport. A muted viewer who hasn't played says who escaped.
 - No large flash repeats more than three times a second. Enemy shots stay visible over every explosion.

@@ -390,6 +390,31 @@ dt { font-size: 0.875rem; color: var(--mint); }
   animation: signal 3s steps(1) infinite;
 }
 @keyframes signal { 0%, 9%, 22%, 100% { opacity: 0; } 4%, 17% { opacity: 1; } }
+
+.solar-furnace { --sky: 3; --y: 410; --ground: #230e1b; }
+.solar-furnace .vista::before { filter: saturate(2) hue-rotate(30deg); }
+.ghost-fleet { --sky: 2; --y: 510; --ground: #071b24; }
+.ghost-fleet .vista::before { filter: hue-rotate(-65deg) brightness(1.5); }
+.event-horizon { --sky: 0; --y: 220; --ground: #120e29; }
+.event-horizon .vista::before { filter: hue-rotate(60deg); }
+.star, .well {
+  position: absolute; left: 50%; top: 48%; transform: translate(-50%, -50%);
+  shape-rendering: crispEdges; height: min(80%, 288px);
+}
+.star { filter: drop-shadow(0 0 24px #ec4812); }
+.well { filter: drop-shadow(0 0 16px #914ae3); }
+.ghost-fleet .hull {
+  --px: 1px; left: calc(50% - 112px); top: calc(50% - 96px);
+  transform: rotate(180deg); filter: grayscale(1) sepia(1) hue-rotate(120deg);
+  mask-image: repeating-linear-gradient(black 0 4px, #0005 4px 6px);
+}
+.ghost-fleet .hull:first-child, .ghost-fleet .hull:last-child { opacity: 0.4; top: calc(50% - 142px); }
+.ghost-fleet .hull:first-child { left: calc(50% - 210px); }
+.ghost-fleet .hull:last-child { left: calc(50% - 14px); }
+.records { padding-bottom: clamp(44px, 6vw, 80px); }
+.records dl { display: grid; gap: 20px; margin-block: 12px; }
+.records dt { color: var(--mint); margin-bottom: 6px; }
+@media (min-width: 760px) { .records dl { grid-template-columns: repeat(3, 1fr); } }
 @media (min-width: 640px) and (max-width: 959px) {
   .chapter { display: grid; grid-template-columns: 42% 1fr; align-items: center; }
   .vista { height: 100%; }

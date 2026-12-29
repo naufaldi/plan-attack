@@ -4,7 +4,7 @@ extends RefCounted
 ## Every tick resolves in the order set by docs/trd.md T7.
 
 enum Outcome { RUNNING, WON, LOST }
-## BOSS is the whole fight of Chapters 2 and 3. Their boss object keeps its own steps.
+## BOSS is the whole fight after Chapter 1. Their boss object keeps its own steps.
 enum Phase { APPROACH, CALM, CLAMPS, TILT, DRIVE, BOSS }
 enum DriveStep { NONE, WARNING, WALL, PARTING, OPEN }
 
@@ -67,9 +67,13 @@ class Enemy:
 	var harmless: bool = false
 
 
-class FriendlyShot:
+class Projectile:
 	var position: Vector2 = Vector2.ZERO
+	var prev_position: Vector2 = Vector2.ZERO
 	var velocity: Vector2 = Vector2.ZERO
+
+
+class FriendlyShot extends Projectile:
 	var damage: int = 0
 	var volley: int = 0
 	var slot: int = 0
@@ -81,10 +85,7 @@ class FriendlyShot:
 	var struck := PackedInt32Array()
 
 
-class EnemyShot:
-	var position: Vector2 = Vector2.ZERO
-	var prev_position: Vector2 = Vector2.ZERO
-	var velocity: Vector2 = Vector2.ZERO
+class EnemyShot extends Projectile:
 	var radius: float = 5.0
 	var passing: bool = false
 	var kind: StringName = &"sentry"
@@ -112,6 +113,8 @@ class LaneStripe:
 	var prev_center_x: float = 180.0
 
 
+var rules: ChapterRules
+var last_damage_source: StringName = &""
 var stage: LaunchRail
 var fighter: Fighter
 var gun_mode: int = 0
@@ -151,7 +154,7 @@ var drive_gap_index: int = 0
 var drive_gap_center: float = 0.0
 var drive_openings: int = 0
 
-## Shear or Choirmaster. Null in Chapter 1 and before the boss arrives.
+## Chapter boss. Null in Chapter 1 and before the boss arrives.
 var boss: BossFight = null
 ## What an Echo repeats: the last aimed volley, with the gun that fired it.
 var last_volley: Dictionary = {}
@@ -161,6 +164,7 @@ var _spawn_queue: Array[Dictionary] = []
 
 func _init(launch_rail: LaunchRail = null, chosen_fighter: Fighter = null, chosen_mode: int = 0) -> void:
 	stage = launch_rail if launch_rail != null else LaunchRail.new()
+	rules = stage.make_rules()
 	fighter = chosen_fighter if chosen_fighter != null else load("res://fighters/rail_sweeper.tres") as Fighter
 	gun_mode = clampi(chosen_mode, 0, 1)
 	max_hull = maxi(fighter.max_hull, 1)
@@ -205,10 +209,14 @@ func step(drag: Vector2) -> void:
 	_emit_sector_event()
 	_advance_phase_and_spawns()
 	_schedule_attacks()
+	if rules != null:
+		rules.plan(self)
 
 	# 2. Record the start point, move the fighter by the drag and clamp it to the flight
 	# area. Movement past the craft's top speed is dropped, never saved for later.
 	prev_ship = ship
+	if rules != null and drag != Vector2.ZERO:
+		drag = rules.ship_delta(self, drag)
 	var move := drag.limit_length(speed_limit())
 	ship = Vector2(
 		clampf(ship.x + move.x, stage.flight_area.position.x, stage.flight_area.end.x),
@@ -229,6 +237,8 @@ func step(drag: Vector2) -> void:
 	_advance_attack_timers()
 	if boss != null:
 		boss.move(self)
+	if rules != null:
+		rules.move(self)
 	_resolve_cover()
 
 	# 5 and 6. Resolve friendly hits first, then sweep the hull past surviving threats.
@@ -354,6 +364,8 @@ func _spawn(entry: Dictionary) -> void:
 			enemy.rail_xs = rail_xs
 		_:
 			pass
+	if rules != null:
+		rules.configure_enemy(self, enemy, entry)
 	enemy.max_health = enemy.health
 	var x: float = float(entry.get("x", 180.0))
 	var y: float = float(entry.get("y", 0.0))
@@ -433,6 +445,8 @@ func _emit_sector_event() -> void:
 
 func _enter_calm() -> void:
 	phase = Phase.CALM
+	if rules != null:
+		rules.clear(self)
 	enemies.clear()
 	friendly_shots.clear()
 	enemy_shots.clear()
@@ -442,19 +456,17 @@ func _enter_calm() -> void:
 	_bring_boss()
 
 
-## Shear and Choirmaster arrive with the calm, so they can show their signal first.
+## Chapter bosses arrive with the calm, so they can show their signal first.
 func _bring_boss() -> void:
 	if boss != null:
 		return
-	match stage.boss:
-		&"shear":
-			boss = BossShear.new(stage)
-		&"choirmaster":
-			boss = BossChoirmaster.new(stage)
+	boss = stage.make_boss()
 
 
 func _enter_boss() -> void:
 	phase = Phase.BOSS
+	if rules != null:
+		rules.clear(self)
 	stripes.clear()
 	enemies.clear()
 	enemy_shots.clear()
@@ -946,7 +958,7 @@ func _forward_velocity() -> Vector2:
 	var direction := Vector2.UP
 	for enemy in enemies:
 		var distance := ship.y - enemy.position.y
-		if distance <= 0.0 or not _enemy_hittable(enemy) or is_solid(enemy):
+		if distance <= 0.0 or not _targetable(enemy):
 			continue
 		var dx := enemy.position.x - ship.x
 		# Lead a straight crossing. Weavers can still evade by changing course.
@@ -1026,9 +1038,14 @@ func _fire_volley(burst_index: int, diagonal_due: bool) -> void:
 
 func _move_shots() -> void:
 	for shot in friendly_shots:
+		shot.prev_position = shot.position
+		if rules != null:
+			rules.move_shot(self, shot, true)
 		shot.position += shot.velocity / TICKS_PER_SECOND
 	for shot in enemy_shots:
 		shot.prev_position = shot.position
+		if rules != null:
+			rules.move_shot(self, shot, false)
 		shot.position += shot.velocity / TICKS_PER_SECOND
 	for cell in cells:
 		cell.position.y += stage.cell_fall_speed / TICKS_PER_SECOND
@@ -1251,6 +1268,10 @@ func _release_tower_round(enemy: Enemy) -> void:
 
 # ---- steps 5 and 6 ---------------------------------------------------------
 
+func _targetable(enemy: Enemy) -> bool:
+	return _enemy_hittable(enemy) and not is_solid(enemy) and (rules == null or rules.can_hit_enemy(self, enemy))
+
+
 func _enemy_hittable(enemy: Enemy) -> bool:
 	if enemy.destroyed:
 		return false
@@ -1274,7 +1295,7 @@ func _resolve_cover() -> void:
 		return
 	var open_friendly: Array[FriendlyShot] = []
 	for shot in friendly_shots:
-		var cover := _cover_on_path(covers, shot.position - shot.velocity / TICKS_PER_SECOND, shot.position)
+		var cover := _cover_on_path(covers, shot.prev_position, shot.position)
 		if cover == null:
 			open_friendly.append(shot)
 			continue
@@ -1308,7 +1329,7 @@ func _resolve_friendly_hits() -> void:
 		return
 	var candidates: Array[Dictionary] = []
 	for enemy in enemies:
-		if _enemy_hittable(enemy) and not is_solid(enemy):
+		if _targetable(enemy):
 			candidates.append({"target": &"enemy", "enemy": enemy, "id": enemy.id, "pos": enemy.position, "size": enemy.size})
 	# Boss targets are filled in by the boss phase (step 5).
 	_collect_boss_targets(candidates)
@@ -1323,7 +1344,16 @@ func _resolve_friendly_hits() -> void:
 				continue
 			var half: Vector2 = Vector2(candidate.size) / 2.0
 			var pos: Vector2 = candidate.pos
-			if absf(shot.position.x - pos.x) <= half.x and absf(shot.position.y - pos.y) <= half.y:
+			var overlaps := absf(shot.position.x - pos.x) <= half.x and absf(shot.position.y - pos.y) <= half.y
+			if rules != null and not overlaps:
+				var start := shot.prev_position
+				if candidate.target == &"enemy":
+					var body: Enemy = candidate.enemy
+					start += pos - body.prev_position
+				else:
+					start += pos - Vector2(candidate.get("prev_pos", pos))
+				overlaps = _segment_intersects_rect(start, shot.position, pos - half, pos + half)
+			if overlaps:
 				if best.is_empty() or pos.y > best.pos.y:
 					best = candidate
 		if best.is_empty():
@@ -1544,7 +1574,7 @@ func _resolve_ship_hits() -> void:
 	enemy_shots = kept
 
 	for enemy in enemies:
-		if not _enemy_hittable(enemy) or enemy.harmless:
+		if not _enemy_hittable(enemy) or enemy.harmless or (rules != null and not rules.can_contact(self, enemy)):
 			enemy.in_body_contact = false
 			continue
 		var overlaps_now: bool = _body_at_position_overlaps(enemy)
@@ -1599,6 +1629,10 @@ func _resolve_ship_hits() -> void:
 			hit_shot = null
 			hit_enemy = null
 			hit_stripe = null
+	if rules != null and not was_immune and hit_damage == 0:
+		hit_cause = rules.hazard_hit(self)
+		if hit_cause != &"":
+			hit_damage = LaunchRail.STANDARD_DAMAGE
 	# Do not suggest a block the tick after this same strike dealt damage.
 	if not was_immune and hit_damage > 0:
 		for stripe in overlapping_stripes:
@@ -1607,6 +1641,11 @@ func _resolve_ship_hits() -> void:
 	if was_immune:
 		immune_ticks -= 1
 	elif hit_damage > 0:
+		last_damage_source = hit_cause
+		if hit_enemy != null:
+			last_damage_source = hit_enemy.variant if hit_enemy.variant != &"" else hit_enemy.kind
+		elif hit_stripe != null:
+			last_damage_source = hit_stripe.source
 		hull = maxi(hull - clampi(hit_damage, 1, 2), 0)
 		immune_ticks = stage.immunity_ticks
 		var hit := {"type": &"hull_hit", "hull": hull, "cause": hit_cause, "at": hit_at, "damage": hit_damage}
@@ -1809,6 +1848,8 @@ func _decide_outcome() -> void:
 		events.append({"type": &"drive_broken", "tick": ticks, "at": stage.drive_position})
 	elif phase == Phase.BOSS and boss.defeated:
 		outcome = Outcome.WON
+		if rules != null:
+			rules.clear(self)
 		friendly_shots.clear()
 		enemy_shots.clear()
 		stripes.clear()
@@ -1866,7 +1907,7 @@ func _remove_departed() -> void:
 
 func _enemy_left(enemy: Enemy) -> bool:
 	match enemy.motion:
-		&"hover":
+		&"hover", &"chapter":
 			return enemy.leave_tick >= 0 and ticks >= enemy.leave_tick
 		&"skiff_cross":
 			return enemy.position.x >= ARENA.x + stage.skiff_size.x / 2.0

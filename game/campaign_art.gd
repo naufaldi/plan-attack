@@ -43,7 +43,13 @@ static func draw_clipped(ci: CanvasItem, id: StringName, at: Vector2, clip: Rect
 
 ## Paints a chapter's sprites before its first launch, so nothing hitches in flight.
 static func warm(chapter: int) -> void:
-	for id: StringName in ([] if chapter == 0 else (SCRAP_SPRITES if chapter == 1 else CROWN_SPRITES)):
+	var view := ChapterCatalog.presentation(chapter)
+	if view != null:
+		view.warm()
+		return
+	if chapter != 1 and chapter != 2:
+		return
+	for id: StringName in (SCRAP_SPRITES if chapter == 1 else CROWN_SPRITES):
 		texture(id)
 
 

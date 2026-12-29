@@ -30,6 +30,10 @@ static func owns(enemy: Encounter.Enemy) -> bool:
 # ---- scenery -----------------------------------------------------------------
 
 static func scenery(v: Node2D, e: Encounter, scroll: float, visible: Rect2) -> void:
+	var view := ChapterCatalog.presentation(e.stage.chapter)
+	if view != null:
+		view.scenery(v, e, scroll, visible)
+		return
 	var name := "scrap" if e.stage.chapter == 1 else "crown"
 	var sector := e.sector_index()
 	var elapsed := e.ticks - e.stage.sector_ticks[sector]
@@ -255,6 +259,10 @@ static func _descent(v: Node2D, e: Encounter) -> float:
 
 ## `fall` runs from 0 to 1 after the win.
 static func boss(v: Node2D, e: Encounter, fall: float) -> void:
+	var view := ChapterCatalog.presentation(e.stage.chapter)
+	if view != null:
+		view.boss(v, e, fall)
+		return
 	if e.boss is BossShear:
 		_shear(v, e, e.boss, Vector2(0, _descent(v, e)), fall)
 	elif e.boss is BossChoirmaster:
@@ -419,6 +427,10 @@ static func _cabin(v: Node2D, at: Vector2) -> void:
 # ---- map ---------------------------------------------------------------------
 
 static func map(v: Node2D, chapter: int, scope: Rect2, tick: int, open: bool) -> void:
+	var view := ChapterCatalog.presentation(chapter)
+	if view != null:
+		view.map(v, scope, tick, open)
+		return
 	var at := scope.get_center().round()
 	Sprites.draw(v, &"scrap_map" if chapter == 1 else &"crown_map", at, Color.WHITE if open else Color(0.38, 0.42, 0.52))
 	if not open:

@@ -49,6 +49,7 @@ func _initialize() -> void:
 	var shard := 0
 	var shards := 1
 	var only := ""
+	var isolated := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shard="):
 			var parts := arg.trim_prefix("--shard=").split("/")
@@ -59,6 +60,12 @@ func _initialize() -> void:
 				return
 			shard = int(parts[0]) - 1
 			shards = int(parts[1])
+		elif arg.begins_with("--suite="):
+			isolated = arg.trim_prefix("--suite=")
+			if not isolated.is_valid_identifier() or not isolated.ends_with("_tests"):
+				printerr("Use --suite=name_tests for res://test/name_tests.gd.")
+				quit(1)
+				return
 		elif arg.begins_with("--only="):
 			only = arg.trim_prefix("--only=")
 	# Let the tree start first, so no scene under test ticks on its own.
@@ -66,14 +73,22 @@ func _initialize() -> void:
 	for i in 2:
 		await process_frame
 	var index := 0
-	var script: GDScript = load("res://test/campaign_tests.gd")
-	if script == null or not script.can_instantiate():
-		print("campaign_tests.gd does not load")
-		quit(1)
-		return
-	var campaign: RefCounted = script.new()
-	campaign.t = self
-	for suite: Object in [self, campaign]:
+	var suites: Array[Object] = []
+	var names := registered_suites()
+	if isolated.is_empty():
+		suites.append(self)
+	else:
+		names.assign([isolated])
+	for suite_name in names:
+		var script: GDScript = load("res://test/%s.gd" % suite_name)
+		if script == null or not script.can_instantiate():
+			printerr("%s.gd does not load" % suite_name)
+			quit(1)
+			return
+		var instance: RefCounted = script.new()
+		instance.t = self
+		suites.append(instance)
+	for suite in suites:
 		for method in suite.get_method_list():
 			if method.name.begins_with("test_"):
 				index += 1
@@ -89,6 +104,32 @@ func _initialize() -> void:
 		await process_frame
 	print("%d checks, %d failed, %d errors" % [checks, failures, log_errors.errors])
 	quit(1 if checks == 0 or failures > 0 or log_errors.errors > 0 else 0)
+
+
+## Test-only manifest. Never load test code from the production catalog.
+static func registered_suites() -> Array[String]:
+	return [
+		"campaign_tests", "foundation_tests", "progress_tests",
+		"solar_furnace_tests", "ghost_fleet_tests", "event_horizon_tests",
+	]
+
+
+## Factories create a fresh untuned stage and a pilot with drag(encounter) per run.
+func fly_rank_one(stage_factory: Callable, pilot_factory: Callable, level: int) -> void:
+	var difficulty := DIFFICULTY_LIST[level]
+	for fighter in SHIPPED:
+		for mode in 2:
+			var stage := difficulty.tune_stage(stage_factory.call())
+			var enc := Encounter.new(stage, fighter, mode)
+			var pilot: RefCounted = pilot_factory.call()
+			var peak := 0.0
+			while enc.outcome == Encounter.Outcome.RUNNING and enc.ticks < 14400:
+				var drag: Vector2 = pilot.drag(enc)
+				peak = maxf(peak, drag.length())
+				enc.step(drag)
+			var label := "%s %s gun %d %s" % [stage.title, fighter.id, mode, difficulty.id]
+			check(peak <= 6.001, true, label + " pilot respects 360 units/s")
+			check([enc.outcome, enc.rank], [Encounter.Outcome.WON, 1], label + " wins at rank 1")
 
 
 func check(actual: Variant, expected: Variant, label: String) -> void:
@@ -165,6 +206,7 @@ func test_each_step_is_one_tick() -> void:
 
 func test_every_phone_gets_the_same_arena() -> void:
 	var main: Node = load("res://main.tscn").instantiate()
+	main.progress_store = ProgressStore.memory()
 	root.add_child(main)
 	await process_frame
 	# Phone screen in pixels, then where the 360x640 arena must land on it.
@@ -2099,9 +2141,10 @@ func test_debug_boss_and_rank_shortcuts() -> void:
 
 # ---- touch, pause and HUD (step 2 behaviour kept) --------------------------
 
-func start_main() -> Node:
+func start_main(store: ProgressStore = null) -> Node:
 	root.size = Vector2i(720, 1280)
 	var main: Node = load("res://main.tscn").instantiate()
+	main.progress_store = store if store != null else ProgressStore.memory()
 	root.add_child(main)
 	main.set_physics_process(false)
 	await process_frame
@@ -2209,6 +2252,7 @@ func tap(finger: int, at: Vector2) -> void:
 func test_main_steps_once_per_physics_tick() -> void:
 	check(Engine.physics_ticks_per_second, 60, "ticks a second")
 	var main: Node = load("res://main.tscn").instantiate()
+	main.progress_store = ProgressStore.memory()
 	root.add_child(main)
 	await physics_frame
 	main._select_fighter(0)
@@ -4548,12 +4592,12 @@ func test_sfx_has_mode_and_route_cues() -> void:
 
 
 func test_sfx_music_follows_chapter_and_pause() -> void:
-	for chapter in 3:
+	for chapter in ChapterCatalog.count():
 		var main := await start_main()
 		var music: AudioStreamPlayer = main.sfx._music
 		check(music.playing, false, "no hangar music")
 		main._choose()
-		main.chapters_cleared = 2
+		main.chapters_cleared = chapter
 		main._select_chapter(chapter)
 		check(music.playing, false, "no map music")
 		main._launch()
@@ -6093,6 +6137,7 @@ func test_same_tick_heavy_and_standard_hits_cap_at_highest_damage() -> void:
 	var heavy := _add_direct_shot(enc, &"heavy_shell", Vector2(180, 520), 9.0, 2)
 	enc.stripes.append(_active_stripe(180.0, 150.0, true, &"battery", 40.0))
 	enc.step(Vector2.ZERO)
+	check(enc.last_damage_source, &"heavy_shell", "feedback follows the highest damage")
 	check(enc.hull, 1, "heavy + standard + body + beam costs only 2 hull, never 3 or 4")
 	check(enc.immune_ticks, 60, "one 60-tick immunity window")
 	var hits := events_of(enc.events, &"hull_hit")

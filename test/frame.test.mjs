@@ -6,7 +6,7 @@ import { runInNewContext } from 'node:vm';
 const script = readFileSync(new URL('../site/play/frame.js', import.meta.url), 'utf8');
 
 // Exercise the real startup sequence with synthetic canvas copies and a manual clock.
-async function startup(samples, { hidden = false, focused = true, preserved = true } = {}) {
+async function startup(samples, { hidden = false, focused = true, preserved = true, localStorage, onStart } = {}) {
   const messages = [];
   const timers = [];
   let reads = 0;
@@ -33,8 +33,9 @@ async function startup(samples, { hidden = false, focused = true, preserved = tr
       return { data };
     },
   };
+  const window = {};
   runInNewContext(script, {
-    window: {}, location: { origin: 'https://game.test' },
+    window, localStorage, location: { origin: 'https://game.test' },
     innerWidth: 360, innerHeight: 640, devicePixelRatio: 1,
     parent: { postMessage: message => messages.push(message.reason ?? message.type) },
     document: {
@@ -42,7 +43,10 @@ async function startup(samples, { hidden = false, focused = true, preserved = tr
       hidden, hasFocus: () => focused,
       createElement: () => ({ getContext: () => samples[0] === 'unsupported' ? null : context }),
     },
-    Engine: class { static getMissingFeatures() { return []; } startGame() {} },
+    Engine: class {
+      static getMissingFeatures() { return []; }
+      startGame() { onStart?.(window.BreakOrbitProgress); }
+    },
     addEventListener() {}, requestAnimationFrame: callback => callback(),
     setTimeout: callback => timers.push(callback),
   });
@@ -52,6 +56,37 @@ async function startup(samples, { hidden = false, focused = true, preserved = tr
   assert.equal(timers.length, 0);
   return { reads, result: messages.at(-1) };
 }
+
+test('progress at engine startup survives a new frame and rejects invalid writes', async () => {
+  const data = new Map();
+  const localStorage = {
+    getItem: key => data.get(key) ?? null,
+    setItem: (key, value) => data.set(key, value),
+  };
+  let progress;
+  const start = () => startup(['color'], { localStorage, onStart: api => { progress = api; } });
+  await start();
+  assert.equal(progress.read(), '');
+  const limit = 'x'.repeat(4096);
+  assert.equal(progress.write(limit), true);
+  for (const invalid of [null, {}, 42, limit + 'x']) assert.equal(progress.write(invalid), false);
+  await start();
+  assert.equal(progress.read(), limit);
+  data.set('break-orbit.progress', limit + 'x');
+  assert.equal(progress.read(), '!');
+  assert.equal(data.get('break-orbit.progress'), limit + 'x');
+});
+
+test('blocked storage signals session-only play without interrupting startup', async () => {
+  let progress;
+  const blocked = () => { throw new Error('Storage denied'); };
+  await startup(['color'], {
+    localStorage: { getItem: blocked, setItem: blocked },
+    onStart: api => { progress = api; },
+  });
+  assert.equal(progress.read(), null);
+  assert.equal(progress.write('{}'), false);
+});
 
 test('persistent opaque black reports graphics failure after three startup samples', async () => {
   assert.deepEqual(await startup(['black', 'black', 'black']), { reads: 3, result: 'graphics' });

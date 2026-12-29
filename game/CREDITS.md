@@ -99,6 +99,15 @@ no outside licence applies.
 | Choirmaster's mast, transmitters and core | The Chapter 3 boss |
 | Seal recorder, guard ships, convoy | The two endings |
 
+### Solar Furnace, Ghost Fleet and Event Horizon (`game/chapters/`)
+
+OpenAI Codex created the original sprites, maps and backdrops for these
+three chapters at Naufaldi's request. Each chapter's `art.gd` paints local
+textures with the game's pixel brushes. Its `view.gd` draws the action,
+portraits and ending. The solar mirrors, wrecks, raiders, gravity wells,
+escorts and three bosses use no third-party art. The website uses original
+vector and CSS illustrations alongside existing game sprites.
+
 ## Font (`game/art/`)
 
 | File | Creator | Source | Licence |
