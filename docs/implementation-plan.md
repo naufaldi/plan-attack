@@ -290,31 +290,31 @@ Expand the stage loop into three playable chapters. R59 to R61 and A35 to A38 co
 
 **Result.** Record whether to proceed to final production after watching new players. Cover A11 to A14 and observe the transitions in A35 to A37 after the initial run.
 
-**Do:** hand the phone to five people who have never seen any of the game, one at a time, using the [handover script](development-guide.md#8-hand-over-the-phone). Naufaldi runs this step. Don't explain the cells or the guns. Let each player choose a fighter, and note which. Record whether they retry or replay before you ask for anything, and how far into the stage they were when they lost. If someone starts another run through the map instead, note it separately and don't count it for A11. Then ask them to fly the other fighter.
+**Do:** hand the phone to five people who have never seen any of the game, one at a time, using the [handover script](development-guide.md#8-hand-over-the-phone). Naufaldi runs this step. Don't explain the cells or the guns. Let each player choose a fighter, and note which. Record whether they retry or replay before you ask for anything, and how far into the stage they were when they lost. If someone starts another run through the map instead, note it separately and don't count it for A11. Wait silently for 20 seconds at the first result before asking questions. After open recall, have them fly both remaining craft muted.
 
 | What happens | Next |
 | --- | --- |
-| Four explain the cell and three choose another run | Step 8 |
+| Four of five explain the cell and three of five voluntarily Retry or Replay (A11) | Check A12 to A14 before step 8 |
 | Players blame the controls | Back to step 2 |
 | Players can't say what hit them | Fix the warnings in step 4 or 5 |
 | Players understand it but stop after one run | Tune wave timing or gun feel, not art. New waves or attacks are a scope change |
 
-These are the open questions about two fighters and the new enemy schedule. The thresholds are tentative. Five players can point to a problem but can't prove balance.
+Check that a first clear with any craft opens Scrap Belt and its briefing while Launch Rail stays available (A13). Record both unlocks separately from assisted skips. Use the [PRD](prd.md) thresholds for A11, A12 and A14. Other tuning signals below are tentative. Change one thing at a time. Candidate art and audio remain provisional until their steps pass.
 
 | Question | Good enough | If not |
 | --- | --- | --- |
-| Can players feel the difference? | Four of five describe it after flying both, muted | Make the two trails and hit sparks easier to see, then retest. The barrels can't go much wider. If that fails, bring Naufaldi the looks-only option |
+| Can players feel the difference? | Four of five distinguish all three after flying them muted (A12) | Check gun trails, hit sparks and movement, then retest |
 | Can Sweeper pilots line up both barrels? | For four of five, at least 60% of the volleys that hit Deadbolt land both shots. The debug build counts them | Make the joined spark clearer, then narrow the barrels toward ±8 |
 | Does the Sweeper drag against Deadbolt? | At the same rank, a player's Sweeper boss time is at most 1.25 times their Latch time, for most players who reach the end in both | Same as above. Don't change boss health for one fighter |
 | Does the drive phase drag? | The middle rank 1 time is 45 seconds or less in each fighter | Speed the wall up toward 180 units/s and recheck the dodge. Keep drive health above 80, or rank 3 skips its third opening |
 | Is the gap readable from the pellets soon enough? | At most one wall in five hits the player | Check pellet contrast, then extend the wall's fall |
 | Do the two drops read? | Four of five see the first cell before collecting it. Three of five meet the second sentry's flash while going for the second cell | Move the skiff or the flash, not the health |
 | Is one fighter plainly safer? | On average, hull lost before 2:00 differs by at most one point between fighters | Check which attack caused it, then tune that warning |
-| Is the choice real? | When asked which they'd fly next, players don't all name the same one | Improve the preview before touching the guns. First picks don't count, because Latch is preselected |
-| Is W1 too much at once? | At most one of five loses hull in W1, and four describe two enemies | Delay the first flash, then slow the shot |
+| Is the choice real? | When asked which they'd fly next, players don't all name the same one | Improve the preview before touching the guns. First picks don't count, because Rail Sweeper is preselected |
+| Is W1 too much at once? | At most one of five loses hull in W1, and four of five describe two different enemy behaviors (A14) | Delay the first flash, then slow the shot |
 | Do unarmed scouts matter? | Three of five shoot at them on purpose | Move their paths across the guns. Giving scouts an attack is a scope change |
 | Is two minutes of waves too long a road back to the boss? | At least half of the players who lose after 2:00 start another run | Fix what killed them, then tighten the quiet stretches in the waves. A checkpoint is a scope change to bring to Naufaldi |
-| Can players find the other fighter? | Anyone who asks to try it gets there through the map without help | Make the way back clearer on the map. A direct switch on the end screens is a scope change |
+| Can players switch craft? | Anyone who asks to switch gets there through the map without help | Make the way back clearer on the map. A direct switch on the end screens is a scope change |
 | Do the new screens slow players down? | Most reach flight within 20 seconds of opening the app | Shorten the text and transitions |
 
 **Proof:** notes per player with fighter, pickups, first confusion, cause of defeat or clear time, and whether they played again. Also record a full clear at rank 1 and one with upgrades in each fighter. Save the tuned values in the project and update the TRD table to match.
@@ -325,11 +325,11 @@ These are the open questions about two fighters and the new enemy schedule. The 
 
 **Result:** the first skiff scene looks and sounds final, so the style is settled before the rest is drawn. Covers R24 to R30 for that scene, and T10.
 
-**Build:** final Latch with banking and three gun states, the Rail Sweeper level and at rank 1 so both outlines are settled together, a scout, skiff, cell, shots, small explosion, shadow, three background layers and their sounds. **Needs:** 7.
+**Build:** final Latch with banking and three gun states, Rail Sweeper and Viper level and at rank 1 so all three outlines are settled together, a scout, skiff, cell, shots, small explosion, shadow, three background layers and their sounds. **Needs:** 7.
 
 **Proof**
 - Before and after captures of the same seconds, in color and grayscale. Someone who hasn't seen it points out every threat.
-- A grayscale capture of both fighters side by side. Someone new can tell them apart and point to the same bright center on each.
+- A grayscale capture of all three fighters side by side. Someone new can tell them apart and point to the same bright center on each.
 - A short recording shows banking, parallax and the upgrade.
 - Existing tests pass unchanged, because art can't alter the rules.
 - **Naufaldi approves the look** before step 9.
@@ -338,12 +338,12 @@ These are the open questions about two fighters and the new enemy schedule. The 
 
 **Result:** all of Launch Rail in the approved style, with the convoy story readable on mute. Covers R22, R24 to R30, the look of R37, R38, R40 and R45, and A16.
 
-**Build:** the Rail Sweeper's banking and gun states, fighter screen, orbital map, sentry, battery, Deadbolt with tilt and drive plates, rail, transports with dimming windows, larger explosions, convoy sequence carrying the unchosen craft, HUD and result screens. Add the four sector backdrops, new subtype sprites, alternate gun ordnance and Field Log art from step 6b. **Needs:** 8.
+**Build:** banking and gun states for Rail Sweeper and Viper, fighter screen, orbital map, sentry, battery, Deadbolt with tilt and drive plates, rail, transports with dimming windows, larger explosions, convoy sequence carrying both unchosen craft, HUD and result screens. Add the four sector backdrops, new subtype sprites, alternate gun ordnance and Field Log art from step 6b. **Needs:** 8.
 
 **Proof**
 - Compare the fighter screen, each map, wave and boss phase, loss, the two unlocks and the final clear.
 - Grayscale captures of the final map with its text covered show the convoy, the broken rail and Deadbolt.
-- A recording of the ending with each fighter. The other craft is visible on the transport. A muted viewer who hasn't played says who escaped.
+- A recording of the ending with each fighter. Both unchosen craft are visible on the transport. A muted viewer who hasn't played says who escaped.
 - No large flash repeats more than three times a second. Enemy shots stay visible over every explosion.
 - `game/CREDITS.md` lists every image and font.
 
@@ -354,7 +354,7 @@ These are the open questions about two fighters and the new enemy schedule. The 
 **Build:** the PRD's sound list, stage and boss tracks, two buses. Add the mode shot cues and sector chime from step 6b. **Needs:** 8.
 
 **Proof**
-- **Phone:** the sentry and lane charge warnings are audible over either fighter's rank 3 fire on the speaker. Pause silences everything. Unplugging headphones and playing another app's music don't break the run.
+- **Phone:** the sentry and lane charge warnings are audible over rank 3 fire in each craft and mode on the speaker. Pause silences everything. Unplugging headphones and playing another app's music don't break the run.
 - One full clear with the phone muted.
 - `game/CREDITS.md` lists every sound.
 
@@ -362,7 +362,7 @@ These are the open questions about two fighters and the new enemy schedule. The 
 
 **Result:** Stage 1 is finished on real devices. Covers A1 to A10, the final check of A11 to A16, and T12. **Needs:** 9 and 10.
 
-**Do:** test a release build on the weakest Android phone available and on a recent tall one, 120 Hz if possible. Fix what fails.
+**Do:** follow the [phone checks](development-guide.md#9-check-the-candidate-on-phones) with an authorized release build on the weakest supported Android phone and on a recent tall one, 120 Hz if possible. Fix what fails.
 
 **Proof**
 - The [performance checks](trd.md#performance) pass on the weaker phone, with the numbers recorded.
@@ -370,7 +370,7 @@ These are the open questions about two fighters and the new enemy schedule. The 
 - In each fighter, one full clear at rank 1 and one with upgrades on the final build. The debug shortcuts are gone.
 - Each acceptance line A1 to A16 has a link to its evidence or is listed as not met.
 
-Stop there. If time runs short, propose cuts to Naufaldi in this order: music, extra scouts, background layers. Each cut is a spec change. Never propose cutting the second fighter's gun, the mixed opening, a cell, a warning, the rank 1 clear, retry or the convoy ending.
+Stop there. If time runs short, propose cuts to Naufaldi in this order: music, extra scouts, background layers. Each cut is a spec change. Never propose cutting any fighter's gun, the mixed opening, a cell, a warning, the rank 1 clear, retry or the convoy ending.
 
 ## Risks
 
@@ -380,7 +380,7 @@ Stop there. If time runs short, propose cuts to Naufaldi in this order: music, e
 | The opening doesn't make anyone want another go | Early check in step 4a if people are available, otherwise step 7 | Fix the reason they give, in the order listed there |
 | Rank 1 is unfair in one fighter | Scripted run in step 4, players in step 7 | Widen the escape or slow the attack before cutting health |
 | Sweeper pilots land one barrel and don't know why | Boss lengths in step 5, players in step 7 | Show hit sparks per shot, then narrow the barrels. Paper worst case is twice as long |
-| Two fighters double the art | Step 8 | Reuse sizes, hit area, shadow method and sounds. Finish the Sweeper only after the style is approved |
+| Three fighters increase the artwork | Step 8 | Reuse sizes, hit area, shadow method and sounds. Finish the Sweeper and Viper only after the style is approved |
 | Rank 3 skips the boss | Fight lengths in step 5 | Raise drive health |
 | Pixel art hides threats | Grayscale capture in step 8 | Darken the scenery, not the shots |
 | No phone or testers available | Step 1 or 7 | Say so and hold that gate. An emulator can't judge feel |

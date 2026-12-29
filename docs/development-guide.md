@@ -6,7 +6,13 @@ Use the [product requirements](prd.md) and [technical requirements](trd.md) for 
 
 ## Play the prototype
 
-[Play on Cloudflare](https://break-orbit.pages.dev/play/) or [download the Android test APK](https://break-orbit.pages.dev/#install-title). Drag with a finger or a held mouse button. The Android build runs offline after installation. Both builds keep chapter unlocks in memory. Closing the app, restarting the browser game or reloading the page starts a new session.
+[Play on Cloudflare](https://break-orbit.pages.dev/play/) or [download the Android test APK](https://break-orbit.pages.dev/#install-title). Drag with a finger or a held mouse button. The Android build runs offline after installation. These links serve the published build. Check its version before comparing it with the 0.3 playtest candidate.
+
+Build both exports from the same revision with [the site script](../AGENTS.md#tools). The browser uses a WebGL 2 release export. The arm64 Android APK is a debug build signed for testing. Compare its package, signing certificate and increasing version code with the previous download before testing an update. Check the generated filename, size, minimum Android version, permissions and SHA-256 against the APK.
+
+**Candidate restart check.** With a later chapter unlocked, open browser Restart from the map and again during a warning. Cancel or press Escape. Check that selections and unlocks survive and the warning stays paused until Resume. Confirm Restart once and expect Rail Sweeper, Twin, Normal and only Launch Rail open. Reloading the page or closing the app also clears the session. During loading, Restart retries directly. On failure, check Try again and the APK link.
+
+**iPhone.** Safari support is unverified. Try the browser build on an iPhone and record model, OS and browser version. Check WebGL 2 startup, drag, first-touch sound, switching apps, Resume and Retry. Desktop emulation cannot confirm these. A native iOS app is outside the MVP and would need a separate Godot export, a Mac with Xcode, an app ID, signing, provisioning and device testing. Store delivery would also need developer accounts, distribution signing, listings, privacy disclosures and review. Neither store delivery nor release credentials are assumed.
 
 GitHub Actions publishes only to [Cloudflare Pages](https://break-orbit.pages.dev/) after a successful push to `main`, including a merge. A pull request builds and checks the complete site with a throwaway key. It cannot publish. The [Netlify address](https://break-orbit.netlify.app/) still serves the older single-stage build. Use the [Cloudflare commands](../AGENTS.md#tools) for a local rehearsal or an approved manual release.
 
@@ -25,7 +31,7 @@ After a clear, use **Next Chapter** for the next briefing, **Replay** to repeat 
 | --- | --- | --- |
 | Launch Rail | A sentry aims where you were when it flashed. | Break either of Deadbolt’s clamps, then thread the gap. |
 | Scrap Belt | Let a wreck block an attack. Move off its edge to return fire. | Use cover during Shear’s sweep. Feed scrap into the hopper. |
-| Relay Crown | Read the gate lights. Cross between pulses. | Track Choirmaster’s lit transmitter. Watch for the two-blink opening. |
+| Relay Crown | Read the gate lights. Cross between pulses. | Track Choirmaster’s lit transmitter. One blink warns of a ring. Dodge through the gap. Two blinks signal the core opening, but the last ring can still hit you. |
 
 For a short debug session, run one of these instead of the second command.
 
@@ -149,16 +155,40 @@ Resolve damage together at the end of each simulation tick. Check for a defeated
 - **During flight:** Keep the four-sector backdrop changes and HUD progress strip driven by encounter state. The strip fills over 0:00 to 1:50 and lights the lock pip at 2:00.
 - **Win.** Stop attacks and remove shots. On Launch Rail, release the remaining clamp, light the rail and let the transport pass. Show the current dispatch. Only Chapters 1 and 2 have a next chapter.
 - **Loss:** Freeze the final hit and show **Retry** and **Map**.
-- **Restart.** Drop the old encounter, including pending attacks and touches. Start this chapter with its own encounter, full hull, both drops and rank 1. Keep the chosen craft, gun and difficulty.
+- **Retry or Replay.** Drop the old encounter, including pending attacks and touches. Start this chapter with its own encounter, full hull, both drops and rank 1. Keep the chosen craft, gun and difficulty.
 
 Lose after collecting both cells, retry, win and replay. Check for leftover projectiles, live gates, missing drops or a boss already taking damage. Pause a warning and confirm that it has the same time left on Resume. Open the log from a sector pin and confirm the controls behind it stay inactive. After all three clears, change the fighter and replay an earlier chapter. A cold start should restore the initial selection and locks.
 
 ## 8. Hand over the phone
 
-Use the smallest available phone, muted. Pick people who have never seen the game, including the opening check. Say “Try this flight.” Don't explain the cells or the guns. After the first run, stay quiet for twenty seconds and see whether they play again. A second run you suggested doesn't count.
+Naufaldi runs [step 7](implementation-plan.md#7-decide-whether-it-is-fun) on the smallest available Android phone. Human testing and phone measurements are pending.
 
-Then ask “Talk me through that,” and let them finish before asking anything narrower. Follow with: “What hit you, and could you see it coming? Did your ship change, and what did that? What did the first enemies do? What opened the rail? Where next?” Finally ask them to fly the other fighter and say what it was like. Watch whether the player deliberately goes for a drop and retries without help. If you skip ahead to show the boss, record that separately from full runs.
+1. Recruit five people who have never played or seen the game, even on video. Test them separately. Use anonymous paper notes, no analytics. Mute the phone and start a fresh session for each player. Record ID, phone and build.
+2. Say only "Try this flight." Give no hints. Time app open to first flight. Note craft, gun, difficulty, first confusion, W1 behavior, pickups sought or missed, and time and cause of loss or time to clear.
+3. When the first result controls appear, wait silently for 20 seconds. Record the first action and delay. Count a voluntary Retry or Replay once per person. Log map starts, Next Chapter, prompted runs and assisted skips separately. Let a repeat finish before asking questions.
+4. Ask "Talk me through that." Let them finish. Then ask "What changed your ship? What did the first enemies do? What hit you? What happened to the convoy?" Record their words without correcting them. Have them fly both remaining craft muted and ask "How did the three feel different?"
+5. Watch both unlocks and access to earlier chapters. Note use of cover, crossing a dark gate and responses to one and two blinks. Ask "Why did the order change?" before showing the Field Log. Listen for the missing Sable-4, Nell breaking the seal, Directive 4 targeting all five ships and the corrected order. Record how many reached each moment unaided and how many understood it. Keep log readers and assisted attempts separate.
 
-Log the device, build, fighter, pickups, first confusing moment, time to clear or time and cause of defeat, and one change to try. If a player confuses a cell with a bullet, fix its shape before adding text. If they miss the convoy leaving, hold the result screen back a little longer.
+| Step 7 decision | Required out of five |
+| --- | --- |
+| A11 | At least four explain that collecting a cell upgrades the gun and at least three voluntarily Retry or Replay |
+| A12 | At least four distinguish Latch, Rail Sweeper and Viper after flying all three muted |
+| A14 | At least four describe two different enemy behaviors after W1, such as scouts crossing and a sentry aiming |
 
-**Stop when** you've observed a full phone clear with upgraded fire and another at rank 1 in each fighter, and a new player can explain the pickup and the rescue. Cut music, chatter and extra formations before cutting either fighter's gun, either drop, a warning or the ending. Leave saved unlocks, medals and a hangar out of this build.
+Report each count out of five. Mark missing observations and hold incomplete gates. A majority reaching flight within 20 seconds is a tentative usability signal. For a miss, follow step 7, change one thing and retest with fresh players. Bots cannot answer these questions.
+
+## 9. Check the candidate on phones
+
+Keep candidate experiments provisional. Step 8 needs fresh threat recognition, matched color and grayscale captures of the first ten seconds, a grayscale comparison of all three craft and Naufaldi's look approval before step 9. Check each ending muted with a new viewer and confirm the rescue reads. Check image, font and audio credits.
+
+For step 10, listen on the phone speaker. Check that menus have no music, stage music loops from launch and starts fresh on Retry or Replay, boss music takes over at 2:00 and music stops for the result cue. Listen for sentry and lane charges over rank 3 fire in every gun mode. Pause should silence music and effects. Resume should continue the track. Try headphone removal and another app playing music. Complete a muted run.
+
+For step 11, use an authorized Android release build without debug shortcuts on the weakest supported phone and a recent tall phone, preferably 120 Hz. On both, check a loss, Retry, a clear, a call mid-warning, lock and unlock, Back and HUD clearance around cutouts. Interruptions must preserve the warning until Resume. Record a full rank 1 clear and an upgraded clear for each craft.
+
+**Measure [T12](trd.md#performance) on the weakest phone.**
+
+1. Record model, Android version, refresh rate, build revision and run boundaries. Capture the game surface's presentation timestamps with an Android frame trace. Use consecutive gameplay frames within each run, excluding menus and pauses. Never bridge a pause.
+2. Target 60 fps. For each of three full runs report elapsed play time, total intervals, intervals over 33 ms and their percentage. Divide the combined slow count by the combined total. Require less than 1% overall and no visible stall at Deadbolt's entrance. After 15 minutes of play, check the last full run separately against the same limits.
+3. Record peak simultaneous shots in real play and stress once at twice that count. Profile failures before reducing particles or background layers. Keep warnings and rules intact.
+
+Mark missing testers, approvals, release build, phones, traces or stress measurements as separate blockers. A debug APK, emulator, browser, CI run or simulation tick count cannot establish T12.
