@@ -3,6 +3,7 @@ extends Control
 ## crisp chrome live here; the world behind them is drawn by arena_view.
 
 const LogBook := preload("res://field_log.gd")
+const Arcade := preload("res://arcade_view.gd")
 const MODE_ICONS: Texture2D = preload("res://art/gun_select.png")
 const VIPER_ICONS: Texture2D = preload("res://art/viper_guns.png")
 const PILOT_LOG: Texture2D = preload("res://art/logbook.png")
@@ -53,6 +54,7 @@ var _log_box := Rect2()
 var _page := Rect2()
 var _brief := Rect2()
 var _layout_key: Array = []
+var _state: Dictionary
 
 var screen: int = 0
 var selected_fighter: int = 0
@@ -118,6 +120,9 @@ func update(state: Dictionary) -> void:
 	# The shooting previews live in ArenaView. Static log text needs layout only
 	# on a page, selection or viewport change, never for every physics tick.
 	var key: Array = [
+		state.arcade_page, state.today, state.run_spec, state.lap, state.paused, state.confirming_end,
+		state.arcade_session_only, state.active_color, state.color_index, state.notes.enabled,
+		state.note_index, state.notes.rows.size(),
 		state.screen, state.fighter_index, state.chapter, state.run_chapter, state.chapters_cleared,
 		state.session_only, state.damage_source, state.state_ticks >= lost_hold_ticks, state.opening_mode, state.visible_size,
 		state.area, state.min_touch, state.gun_mode, state.difficulty_index, state.log_open, state.log_tab, state.log_sector, state.log_threat,
@@ -128,6 +133,7 @@ func update(state: Dictionary) -> void:
 	var old_tab := log_tab
 	var old_threat := log_threat
 	_layout_key = key
+	_state = state
 	gun_mode = state.gun_mode
 	difficulty_index = state.difficulty_index
 	_stage = state.stage
@@ -160,7 +166,11 @@ func update(state: Dictionary) -> void:
 ## in from the side it lies on: the map is to the right of the hangar, and the log
 ## rises over the map.
 func _start_motion(resized: bool, old_tab: int, old_threat: StringName) -> void:
-	var page := [screen, log_open, lost_ready]
+	if _state.paused:
+		# Show pause immediately without advancing or resetting the flight fade.
+		modulate.a = 1.0
+		return
+	var page := [screen, log_open, lost_ready, _state.arcade_page]
 	var turned := page != _page_key
 	if turned:
 		var from: int = _page_key[0] if not _page_key.is_empty() else -1
@@ -184,11 +194,11 @@ func _start_motion(resized: bool, old_tab: int, old_threat: StringName) -> void:
 		_content_tick = 0
 	elif log_threat != old_threat:
 		_profile_tick = 0
-	if resized:
+	if resized or _state.arcade_page != &"":
 		_page_tick = PAGE_TICKS + 8
 	var snap := turned or resized
 	match screen:
-		0:
+		0 when _state.arcade_page == &"":
 			_marks.name.send(Rect2(_name_mark(selected_fighter) - Vector2(0, 2), Vector2(16, 6)), snap)
 			_marks.gun.send(_choice_bar(MODE_ACTIONS[gun_mode]), snap)
 			_marks.level.send(_choice_bar(LEVEL_ACTIONS[difficulty_index]), snap)
@@ -291,6 +301,9 @@ func _layout() -> void:
 	_order.clear()
 	bay_rect = Rect2()
 	map_scope = Rect2()
+	if _state.paused or _state.arcade_page != &"" or (_challenge() and screen in [Main.Screen.LOST, Main.Screen.CLEAR]):
+		Arcade.layout(self, _state)
+		return
 	match screen:
 		0:  # FIGHTER
 			_layout_fighter()
@@ -318,14 +331,16 @@ func _menu_bounds() -> Rect2:
 	return Rect2((area.get_center() - size / 2.0).round(), size)
 
 
-## Rows stack up from Continue. The bay takes whatever height is left.
+## Rows stack up from Choose and Arcade. The bay takes whatever height is left.
 func _layout_fighter() -> void:
 	var frame := _menu_bounds()
 	var left := frame.position.x + 12.0
 	var width := frame.size.x - 24.0
 	var row := maxf(ceilf(min_touch), 48.0)
 	var y := frame.end.y - 14.0 - maxf(row, 52.0)
-	_register(&"choose", Rect2(left + 44.0, y, width - 88.0, maxf(row, 52.0)))
+	var primary := floorf(width * 0.58)
+	_register(&"choose", Rect2(left, y, primary, maxf(row, 52.0)))
+	_register(&"arcade", Rect2(left + primary + 10, y, width - primary - 10, maxf(row, 52.0)))
 	y -= 9.0 + row
 	var third := floorf((width - 16.0) / 3.0)
 	for i in LEVEL_ACTIONS.size():
@@ -433,7 +448,7 @@ func _layout_clear() -> void:
 		_register(&"map", Rect2(x + 116.0, y + 14.0, 116.0, 48.0))
 		_register(&"next", Rect2(x, y + 76.0, 220.0, 56.0))
 	else:
-		_register(&"replay", Rect2(x, y, 220.0, 56.0))
+		_register(&"replay", Rect2(x, y + 7, 220.0, 56.0))
 		_register(&"map", Rect2(x + 50.0, y + 80.0, 120.0, 48.0))
 
 
@@ -459,7 +474,16 @@ func panel_rect() -> Rect2:
 	return _hit.get(&"_panel", Rect2())
 
 
+func _challenge() -> bool:
+	return _state.run_spec != null and _state.run_spec.mode != &"campaign"
+
+
 func _draw() -> void:
+	if _state.is_empty():
+		return
+	if _state.paused or _state.arcade_page != &"" or (_challenge() and screen in [Main.Screen.LAUNCH, Main.Screen.LOST, Main.Screen.CLEAR]):
+		Arcade.paint(self, _state)
+		return
 	match screen:
 		0:
 			_draw_fighter()
@@ -573,7 +597,8 @@ func _draw_fighter() -> void:
 		var r := _draw_choice(LEVEL_ACTIONS[level], level == difficulty_index, AMBER, Color("3a2810"))
 		_text_in(Main.DIFFICULTIES[level].title, r, 15, Color("ffd68c") if level == difficulty_index else IVORY)
 	draw_rect(_marks.level.now(), AMBER)
-	_draw_button(&"choose", "CONTINUE", true, 20)
+	_draw_button(&"choose", "CHOOSE", true, 20)
+	_draw_button(&"arcade", "ARCADE", false, 17)
 
 
 ## A stepped arrow on a dark slab, drawn on the pixel grid. An arrow with nowhere to
@@ -645,11 +670,7 @@ func _draw_records(frame: Rect2, y: float, loadout: String) -> void:
 	line += loadout
 	_text_in(line, row, Art.fit_size(FONT, line, 12, row.size.x), AMBER if session_only else IVORY)
 	row.position.y += 19
-	var earned_count := 0
-	for medal in MEDALS:
-		if int(record.medals) & int(medal[0]):
-			earned_count += 1
-	_draw_caption("BEST %s   /   %d OF 3 MEDALS" % [_time(record.best_ticks), earned_count], row)
+	_draw_caption("BEST %s  /  CUMULATIVE GRADE %s" % [_time(record.best_ticks), ArcadeRecords.grade(record)], row)
 	var w := floorf(row.size.x / 3)
 	for i in MEDALS.size():
 		var medal: Array = MEDALS[i]
@@ -658,7 +679,8 @@ func _draw_records(frame: Rect2, y: float, loadout: String) -> void:
 		var name: String = ("+ " if earned else "") + medal[1]
 		_text_in(name, box, Art.fit_size(FONT, name, 11, w - 4), MINT if earned else AMBER)
 		box.position.y += 17
-		_text_in(medal[2], box, Art.fit_size(FONT, medal[2], 11, w - 4), MUTED)
+		var goal: String = "EARNED" if earned else medal[2]
+		_text_in(goal, box, Art.fit_size(FONT, goal, 11, w - 4), MUTED)
 
 
 func _draw_map() -> void:
@@ -849,7 +871,7 @@ func _draw_clear() -> void:
 		var line: String = story.clear[i]
 		_text_in(line, Rect2(x, panel.position.y + first_y + 18 * i, w, 18), Art.fit_size(FONT, line, 13, w - 24.0), MINT if i == 0 else IVORY)
 	# What the clear opened, or how it all ended.
-	var card := Rect2(x + 18.0, panel.position.y + 106.0, w - 36.0, 112.0)
+	var card := Rect2(x + 18.0, panel.position.y + 101.0, w - 36.0, 108.0)
 	Art.fill_cut(self, Rect2(card.position.x, card.position.y + 3.0, card.size.x, card.size.y), 6.0, DEEP_SHADOW)
 	Art.fill_cut(self, card, 6.0, Color("0b2036"))
 	Art.stroke_cut(self, card, 6.0, MINT if last else Color("6f8db0"), 2.0)
@@ -887,7 +909,7 @@ func _draw_clear() -> void:
 		for medal in MEDALS:
 			if int(_clear_result.new_medals) & int(medal[0]):
 				awards.append(medal[1])
-		var row := Rect2(x, panel.position.y + 222, w, 17)
+		var row := Rect2(x, panel.position.y + 212, w, 15)
 		_text_in(summary, row, Art.fit_size(FONT, summary, 13, w - 22), IVORY)
 		row.position.y += 16
 		if not awards.is_empty():
@@ -901,6 +923,13 @@ func _draw_clear() -> void:
 					goal = "TRY %s  /  %s" % [medal[1], medal[2]]
 					break
 			_text_in(goal, row, Art.fit_size(FONT, goal, 11, w - 20), MINT)
+		var grade := ArcadeRecords.grade(_progress.record_for(run_chapter, difficulty_index))
+		var reward := ("GRADE UP  /  " if _clear_result.get("grade_up", false) else "GRADE ") + grade
+		var color: int = _clear_result.get("new_color", -1)
+		if color > 0:
+			reward += "  /  %s UNLOCKED" % ArcadeRecords.COLORS[color]
+		row.position.y += 15
+		_text_in(reward, row, Art.fit_size(FONT, reward, 12, w - 20), AMBER)
 	_hold()
 	if not last:
 		_draw_button(&"next", "NEXT CHAPTER", true, 18)

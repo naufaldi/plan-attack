@@ -42,6 +42,8 @@ var _gun_heat := 0
 
 
 func _ready() -> void:
+	# The menu also paints the pause actions, above the dimmer but below Resume.
+	move_child(shade, 0)
 	if OS.has_feature("web"):
 		# The display font has no comma, plus or percent. A browser lends no system font.
 		menu.FONT.fallbacks = [ThemeDB.fallback_font]
@@ -72,10 +74,16 @@ func refresh(main: Node) -> void:
 			pips[i].texture = _pip_full if i < encounter.hull else _pip_empty
 		gun_label.text = "GUN %d" % encounter.rank
 		stage_label.text = "STAGE %d" % (encounter.stage.chapter + 1)
+		if main.run_spec != null:
+			if main.run_spec.mode == &"daily":
+				stage_label.text = "DAILY"
+			elif main.run_spec.mode == &"endless":
+				# Reserve eight glyphs beside Pause. Cards retain the exact count.
+				stage_label.text = "LAP %d" % main.lap if main.lap < 1000 else "LAP 999+"
 	_tint_changes(encounter)
 	pause_button.visible = hud_active and not paused
 	shade.visible = paused
-	resume_button.visible = paused
+	resume_button.visible = paused and not main.confirming_end
 	resume_button.set_pressed_no_signal(paused and main._finger != main.NO_FINGER)
 	_sync_menu()
 
@@ -118,6 +126,19 @@ func _sync_menu() -> void:
 	if _main == null:
 		return
 	menu.update({
+		"paused": _main.paused,
+		"confirming_end": _main.confirming_end,
+		"arcade_page": _main.arcade_page,
+		"today": _main.today,
+		"run_spec": _main.run_spec,
+		"lap": _main.lap,
+		"hull": _main.encounter.hull if _main.encounter != null else 0,
+		"records": _main.records,
+		"arcade_session_only": _main.arcade_session_only,
+		"active_color": _main.active_color,
+		"color_index": _main.color_index,
+		"notes": _main.notes,
+		"note_index": _main.note_index,
 		"screen": _main.screen,
 		"fighter_index": _main.fighter_index,
 		"gun_mode": _main.gun_mode,
@@ -191,7 +212,7 @@ func fit(area: Rect2, units_per_dp: float) -> void:
 	# Reserve Pause's expanded hit area and both labels first. Trim the
 	# two pip atlases equally on compact screens, keeping whole pixels.
 	status.size.x = safe.size.x - ceilf(_min_touch) - 6.0
-	stage_label.position.x = status.size.x - 61.0
+	stage_label.position.x = status.size.x - 76.0
 	gun_label.position.x = minf(150.0, stage_label.position.x - 54.0)
 	var first := pips[0].position.x
 	var width := clampf(floorf((gun_label.position.x - first - 9.0) / pips.size()) - 1.0, 1.0, 16.0)
