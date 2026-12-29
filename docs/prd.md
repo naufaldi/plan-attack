@@ -276,11 +276,11 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 - **R60. Scrap Belt.** The player learns to use wreckage as cover before facing Shear. Cover changes which attacks connect and can also block the player’s gun. The boss rewards using the wreckage deliberately. No cell or specific loadout is required.
 - **R61. Relay Crown.** The player learns to cross a gate between pulses, then reads the revolving transmitters and Choirmaster’s signal. Movement, automatic fire and the original drag controls are enough to finish the evacuation.
 
-- **R62. Records.** Each open chapter shows the selected difficulty?s best successful flight time and medals. The dispatch highlights improvements. Untouched means no hull damage, Fully Charged means both cells and Stock Guns means finishing at rank 1. Medals never change power or gate progress. A slower clear keeps earlier records.
+- **R62. Records.** Each open chapter shows the selected difficulty’s best successful flight time and medals. The dispatch highlights improvements. Untouched means no hull damage, Fully Charged means both cells and Stock Guns means finishing at rank 1. Medals never change power or gate progress. A slower clear keeps earlier records.
 - **R63. Loss feedback.** Name the lethal threat and give one concrete dodge tip. Clear the feedback on Retry.
 - **R64. Solar Furnace.** Read the emitter charge, then take shelter in rotating shield shadows. Heliostat turns its shields between flares and exposes its core after discharge.
-- **R65. Ghost Fleet.** Distortions reveal ships before they can ram or fire on a committed path. Distinguish the Pale Admiral?s command hull from decoys by sight alone.
-- **R66. Event Horizon.** Bounded gravity bends active steering and both teams? shots. The Anchor reverses polarity. Break its stabilizers to expose the core and bring the escorts home. Keep the speed cap and stop on release.
+- **R65. Ghost Fleet.** Distortions reveal ships before they can ram or fire on a committed path. Distinguish the Pale Admiral’s command hull from decoys by sight alone.
+- **R66. Event Horizon.** Bounded gravity bends active steering and both teams’ shots. The Anchor reverses polarity. Break its stabilizers to expose the core and bring the escorts home. Keep the speed cap and stop on release.
 - **R67.** Each new chapter has four distinct sectors, a harmless preview, two optional cells, three authored schedules, original pixel art, portraits, a map, briefing, roster, victory and dispatch. Missed boss openings recur.
 
 ## Website
@@ -341,7 +341,7 @@ Pause can interrupt launch, any fight and the victory sequence. Resume returns t
 | A40 | Records match successful simulation time and medal conditions per difficulty. The loss tip identifies the actual winning collision | R62, R63 |
 | A41 | Charge is harmless, shadow edges protect correctly, safe zones move and missed core windows recur | R64 |
 | A42 | Cloaked ships cannot fire or collide. Reveals and the real target in every cycle read muted | R65 |
-| A43 | Zero-distance wells are safe. Both teams? curved shots sweep, steering stays bounded and retry clears all velocity | R66 |
+| A43 | Zero-distance wells are safe. Both teams’ curved shots sweep, steering stays bounded and retry clears all velocity | R66 |
 | A44 | All 108 rank-1 combinations clear with real damage and missed cells. Both cells are reachable, parking fails and difficulty changes pressure | R39, R55, R67 |
 | A45 | Touch flow, accessibility, bounded simulation and both exported builds pass T35 before human testing | R57 to R67 |
 
