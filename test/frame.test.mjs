@@ -6,7 +6,7 @@ import { runInNewContext } from 'node:vm';
 const script = readFileSync(new URL('../site/play/frame.js', import.meta.url), 'utf8');
 
 // Exercise the real startup sequence with synthetic canvas copies and a manual clock.
-async function startup(samples, { hidden = false, focused = true, preserved = true, localStorage, onStart } = {}) {
+async function startup(samples, { hidden = false, focused = true, preserved = true, localStorage, onStart, listeners = {} } = {}) {
   const messages = [];
   const timers = [];
   let reads = 0;
@@ -53,13 +53,14 @@ async function startup(samples, { hidden = false, focused = true, preserved = tr
       static getMissingFeatures() { return []; }
       startGame() { onStart?.(window.BreakOrbitProgress, window.BreakOrbitArcade); }
     },
-    addEventListener() {}, requestAnimationFrame: callback => callback(),
+    addEventListener(type, callback) { listeners[type] = callback; }, requestAnimationFrame: callback => callback(),
     setTimeout: callback => timers.push(callback),
   });
   await Promise.resolve();
   assert.deepEqual(messages, ['hello', 'size', 'playing']);
   for (let i = 0; i < 3 && timers.length; i++) timers.shift()();
   assert.equal(timers.length, 0);
+  Object.assign(listeners, { canvas, page: window.breakOrbitPage });
   return { reads, result: messages.at(-1) };
 }
 
@@ -147,4 +148,28 @@ test('inconclusive readback and inactive frames leave the game alone', async () 
   for (const options of [{ hidden: true }, { focused: false }, { preserved: false }]) {
     assert.deepEqual(await startup([], options), { reads: 0, result: 'playing' });
   }
+});
+
+test('only game keys reach the focused canvas, including release after a modifier', async () => {
+  const listeners = {};
+  await startup(['color'], { listeners });
+  const { canvas, page } = listeners;
+  function reachesGame(key, extra = {}, type = 'keydown') {
+    let forwarded = true;
+    listeners[type]({ key, target: canvas, stopImmediatePropagation() { forwarded = false; }, ...extra });
+    return forwarded;
+  }
+  for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', ' ', 'Escape', 'p', 'P']) {
+    assert.equal(reachesGame(key), true);
+    assert.equal(reachesGame(key, {}, 'keyup'), true);
+    assert.equal(reachesGame(key, { target: {} }), false);
+  }
+  for (const key of ['Tab', 'F3', 'F5', 'Home', 'End', '+', 'a']) assert.equal(reachesGame(key), false);
+  assert.equal(reachesGame('ArrowLeft', { altKey: true }), false);
+  assert.equal(reachesGame('ArrowLeft', { altKey: true }, 'keyup'), true);
+  assert.equal(reachesGame('p', { ctrlKey: true }), false);
+  assert.equal(reachesGame('p', { metaKey: true }), false);
+  assert.equal(reachesGame('Enter', { isComposing: true }), false);
+  page.announce('Hangar. Choose button.');
+  assert.equal(canvas.textContent, 'Hangar. Choose button.');
 });

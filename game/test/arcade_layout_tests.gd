@@ -35,7 +35,8 @@ func test_arcade_safe_pages_and_confirmations() -> void:
 			main.notes.clear()
 			main.progress = Progress.new()
 			main.color_index = 0
-			await _page(main, &"", [&"prev", &"next", &"mode_0", &"mode_1", &"easy", &"normal", &"hard", &"choose", &"arcade"])
+			await _page(main, &"guide", [&"motion", &"back"])
+			await _page(main, &"", [&"guide", &"prev", &"next", &"mode_0", &"mode_1", &"easy", &"normal", &"hard", &"choose", &"arcade"])
 			var entry: Rect2 = menu.hit_rect(&"arcade")
 			await _page(main, &"hub", [&"back", &"daily", &"endless", &"colors", &"playtest"])
 			t.check(menu.button_at(entry.get_center()), &"", "double tap does not open Playtest")

@@ -98,6 +98,11 @@ var _finger := NO_FINGER
 var _held_action: StringName = &""
 var _drag := Vector2.ZERO
 var _activity: JavaObject
+var _arrows: Dictionary[Key, bool] = {}
+# A fast tap may start and finish between two physics ticks.
+var _tapped := Vector2.ZERO
+var firing := true
+var reduced_motion := false
 
 @onready var arena: Node2D = $Arena
 @onready var hud: CanvasLayer = $HUD
@@ -105,6 +110,9 @@ var _activity: JavaObject
 
 
 func _ready() -> void:
+	if OS.has_feature("web"):
+		var page := JavaScriptBridge.get_interface("breakOrbitPage")
+		reduced_motion = page != null and page.reducedMotion == true
 	var loaded := progress_store.load_progress()
 	progress = loaded.progress
 	session_only = not loaded.ok
@@ -307,6 +315,7 @@ func _start_run(fighter: Fighter, stage: LaunchRail, rank: int, from_launch: boo
 	_reset_log()
 	var chosen_mode: int = gun_mode if mode < 0 else clampi(mode, 0, 1)
 	LogBook.Sprites.warm(stage.chapter)
+	firing = true
 	encounter = Encounter.new(stage, fighter, chosen_mode)
 	encounter.rank = rank
 	if hull > 0:
@@ -494,10 +503,12 @@ func _physics_process(_delta: float) -> void:
 func advance_tick() -> void:
 	var previous := screen
 	var reveal := screen == Screen.LOST and state_ticks == LOST_HOLD_TICKS - 1
-	scroll_ticks += 1
+	if not reduced_motion or hud_active():
+		scroll_ticks += 1
 	match screen:
 		Screen.FIGHTER:
-			preview_ticks += 1
+			if not reduced_motion:
+				preview_ticks += 1
 		Screen.LAUNCH:
 			state_ticks += 1
 			if state_ticks >= LAUNCH_TICKS:
@@ -527,7 +538,11 @@ func _advance_playing() -> void:
 	arena.advance_effects()
 	var drag_now := _drag
 	_drag = Vector2.ZERO
-	encounter.step(drag_now)
+	if _finger == NO_FINGER and (not _arrows.is_empty() or _tapped != Vector2.ZERO):
+		var direction := _arrow_direction() if not _arrows.is_empty() else _tapped
+		drag_now = direction.normalized() * encounter.speed_limit()
+	_tapped = Vector2.ZERO
+	encounter.step(drag_now, firing)
 	_consume_events()
 	if opening_mode and OS.is_debug_build() and not _opening_first_drag_logged and drag_now.length_squared() > 0.0:
 		_opening_first_drag_logged = true
@@ -588,8 +603,8 @@ func _log_opening_events(events: Array[Dictionary]) -> void:
 # ---- input and lifecycle (T8, T5) -----------------------------------------
 
 func _input(event: InputEvent) -> void:
-	if OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo:
-		_debug_key(event.keycode)
+	if event is InputEventKey:
+		_key_input(event)
 	elif event is InputEventScreenTouch:
 		if event.pressed:
 			if event.double_tap and (paused or arcade_page != &""):
@@ -602,9 +617,9 @@ func _input(event: InputEvent) -> void:
 				return
 			if action == &"resume":
 				if paused and not confirming_end and hud.resume_rect().has_point(event.position):
-					sfx.set_paused(false)
-					paused = false
-				_refresh_view()
+					_pause_action(&"resume")
+				else:
+					_refresh_view()
 			elif hud.button_at(event.position) == action:
 				if paused:
 					_pause_action(action)
@@ -614,6 +629,61 @@ func _input(event: InputEvent) -> void:
 					_result_action(action)
 	elif event is InputEventScreenDrag and event.index == _finger and not paused and screen == Screen.PLAYING:
 		_drag += event.relative
+
+
+func _arrow_direction() -> Vector2:
+	return Vector2(int(_arrows.has(KEY_RIGHT)) - int(_arrows.has(KEY_LEFT)),
+		int(_arrows.has(KEY_DOWN)) - int(_arrows.has(KEY_UP)))
+
+
+func _key_input(event: InputEventKey) -> void:
+	var key := event.keycode
+	if not event.pressed:
+		_arrows.erase(key)
+		return
+	if event.echo or event.alt_pressed or event.ctrl_pressed or event.meta_pressed or _is_covered():
+		return
+	if OS.is_debug_build() and key >= KEY_F1 and key <= KEY_F6:
+		_debug_key(key)
+		return
+	var arrow := key in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]
+	if not arrow and key not in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_ESCAPE, KEY_P]:
+		return
+	if hud_active() and not paused:
+		if key in [KEY_ESCAPE, KEY_P]:
+			hud.navigation.use_keyboard()
+			_pause()
+		elif screen in [Screen.LAUNCH, Screen.PLAYING]:
+			if arrow and _finger == NO_FINGER:
+				_arrows[key] = true
+				if screen == Screen.PLAYING:
+					_tapped = _arrow_direction()
+			elif key == KEY_SPACE:
+				firing = not firing
+				_refresh_view()
+		return
+	if _finger != NO_FINGER or (screen == Screen.LOST and state_ticks < LOST_HOLD_TICKS):
+		return
+	if key == KEY_P and not paused:
+		return
+	hud.navigation.use_keyboard()
+	if key in [KEY_ESCAPE, KEY_P]:
+		if paused:
+			_pause_action(&"cancel" if confirming_end else &"resume")
+		elif screen != Screen.FIGHTER or arcade_page != &"":
+			_back_pressed()
+	elif arrow:
+		hud.navigation.move(key)
+	else:
+		var action: StringName = hud.navigation.current
+		if paused:
+			_pause_action(action)
+		elif screen == Screen.FIGHTER:
+			_fighter_action(action)
+		elif screen == Screen.MAP:
+			_map_action(action)
+		else:
+			_result_action(action)
 
 
 func _notification(what: int) -> void:
@@ -695,7 +765,7 @@ func _arcade_action(action: StringName) -> void:
 		return
 	if action == &"back":
 		match arcade_page:
-			&"hub":
+			&"hub", &"guide":
 				_show_page(&"")
 			&"notes", &"erase":
 				_show_page(&"playtest")
@@ -703,6 +773,12 @@ func _arcade_action(action: StringName) -> void:
 				_show_page(&"hub")
 		return
 	match arcade_page:
+		&"guide":
+			if action == &"motion":
+				reduced_motion = not reduced_motion
+				preview_ticks = 0
+				arena.enter_screen()
+				_refresh_view()
 		&"hub":
 			if action in [&"daily", &"endless", &"colors", &"playtest"]:
 				_show_page(action)
@@ -753,6 +829,8 @@ func _fighter_action(action: StringName) -> void:
 		return
 	hud.menu.press(action)
 	match action:
+		&"guide":
+			_show_page(&"guide")
 		&"arcade":
 			_show_page(&"hub")
 		&"prev":
@@ -833,6 +911,7 @@ func _is_covered() -> bool:
 ## Buttons act on the first touch here by position: Godot's own buttons follow
 ## only the first finger, and that finger is usually steering.
 func _touch_down(index: int, at: Vector2) -> void:
+	hud.navigation.use_pointer()
 	if paused:
 		if _finger == NO_FINGER:
 			if not confirming_end and hud.resume_rect().has_point(at):
@@ -846,7 +925,7 @@ func _touch_down(index: int, at: Vector2) -> void:
 			if _finger != NO_FINGER:
 				return
 			var action: StringName = hud.button_at(at)
-			if arcade_page != &"" or action == &"arcade":
+			if arcade_page != &"" or action in [&"arcade", &"guide"]:
 				_hold(index, action)
 			else:
 				_fighter_action(action)
@@ -857,6 +936,9 @@ func _touch_down(index: int, at: Vector2) -> void:
 				_pause()
 			elif _finger == NO_FINGER:
 				_finger = index
+				if not firing:
+					firing = true
+					_refresh_view()
 		Screen.VICTORY:
 			if hud.pause_rect().has_point(at):
 				_pause()
@@ -910,6 +992,12 @@ func _return_to_origin() -> void:
 func _pause_action(action: StringName) -> void:
 	if not paused:
 		return
+	if not confirming_end and action == &"resume":
+		_forget_touch()
+		sfx.set_paused(false)
+		paused = false
+		_refresh_view()
+		return
 	if confirming_end and action == &"confirm_end":
 		_return_to_origin()
 		return
@@ -929,6 +1017,8 @@ func _pause() -> void:
 
 
 func _forget_touch() -> void:
+	_arrows.clear()
+	_tapped = Vector2.ZERO
 	_finger = NO_FINGER
 	_held_action = &""
 	_drag = Vector2.ZERO
