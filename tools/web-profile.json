@@ -1,0 +1,27 @@
+{
+  "disabled_classes": [
+    "AStar2D", "AStarGrid2D", "AnimationMixer", "AnimationNode", "Animation",
+    "AnimationLibrary", "AnimatedSprite2D", "Sprite2D", "SpriteFrames", "BitMap",
+    "Bone2D", "BoneMap", "Skeleton2D", "SkeletonProfile", "Camera2D", "CanvasGroup",
+    "CanvasModulate", "CPUParticles2D", "GPUParticles2D", "ParticleProcessMaterial",
+    "Light2D", "LightOccluder2D", "OccluderPolygon2D", "Line2D", "Marker2D",
+    "MeshInstance2D", "MultiMeshInstance2D", "MeshLibrary", "SurfaceTool", "MeshDataTool",
+    "MultiMesh", "PrimitiveMesh", "MeshTexture", "Polygon2D", "PolygonPathFinder",
+    "Path2D", "PathFollow2D", "Parallax2D", "ParallaxBackground", "ParallaxLayer",
+    "RemoteTransform2D", "TouchScreenButton", "VisibleOnScreenNotifier2D", "Curve2D",
+    "HTTPClient", "HTTPRequest", "PacketPeer", "StreamPeer", "SocketServer",
+    "TCPServer", "UDPServer", "UDSServer", "XMLParser", "PCKPacker", "Expression",
+    "UndoRedo", "PackedDataContainer", "TriangleMesh", "FuzzySearch",
+    "Texture3D", "TextureLayered", "StreamedTexture2D", "PortableCompressedTexture2D",
+    "GradientTexture1D", "GradientTexture2D", "AnimatedTexture", "DPITexture", "Texture2DRD",
+    "AudioListener2D", "AudioStreamPlayer2D", "AudioStreamMicrophone", "AudioStreamRandomizer",
+    "AudioStreamGenerator", "AudioStreamPolyphonic", "AudioEffectAmplify", "AudioEffectFilter",
+    "AudioEffectEQ", "AudioEffectReverb", "AudioEffectDistortion", "AudioEffectStereoEnhance",
+    "AudioEffectPanner", "AudioEffectChorus", "AudioEffectDelay", "AudioEffectCompressor",
+    "AudioEffectPitchShift", "AudioEffectPhaser", "AudioEffectRecord", "AudioEffectCapture",
+    "AudioEffectSpectrumAnalyzer", "AudioEffectLimiter", "RenderingDevice", "RenderData",
+    "RenderSceneData", "RenderSceneBuffers", "ShaderGlobalsOverride", "ResourcePreloader",
+    "TextureButton", "CheckButton", "CheckBox", "LinkButton", "NinePatchRect",
+    "ReferenceRect", "Range", "VideoStreamPlayer", "VirtualJoystick", "Container"
+  ]
+}

@@ -24,21 +24,25 @@ async function onlyEntry(dir) {
   return names[0];
 }
 
-async function get(name) {
+async function get(name, coding) {
   const response = await fetch(new URL(name, address), {
     cache: 'no-store',
+    headers: coding ? { 'Accept-Encoding': coding } : {},
     signal: AbortSignal.timeout(REQUEST_MS),
   });
   if (response.status !== 200) throw new Error(`${name || 'home page'} answered ${response.status}`);
   return { headers: response.headers, bytes: Buffer.from(await response.arrayBuffer()) };
 }
 
-async function expectText(name, text) {
-  if (!(await get(name)).bytes.includes(text)) throw new Error(`${name || 'home page'} does not mention ${text}`);
+async function expectText(name, ...texts) {
+  const { bytes } = await get(name);
+  for (const text of texts) {
+    if (!bytes.includes(text)) throw new Error(`${name || 'home page'} does not mention ${text}`);
+  }
 }
 
-async function expectFile(name) {
-  const { headers, bytes } = await get(name);
+async function expectFile(name, coding) {
+  const { headers, bytes } = await get(name, coding);
   const wanted = sha256(await local(name));
   if (sha256(bytes) !== wanted) throw new Error(`${name} is not this build's file, SHA-256 ${wanted}`);
   return headers;
@@ -48,21 +52,39 @@ const apk = `downloads/${await onlyEntry('downloads')}`;
 const game = `play/game/${await onlyEntry('play/game')}`;
 const apkSha = sha256(await local(apk));
 
+async function checkGameFile(name, type, coding) {
+  const headers = await expectFile(`${game}/${name}`, coding);
+  const actual = headers.get('content-type');
+  const encoding = headers.get('content-encoding');
+  if (actual !== type) throw new Error(`${name} arrives as ${actual}`);
+  if (coding ? encoding !== coding : !['br', 'gzip', 'zstd'].includes(encoding)) {
+    throw new Error(`${name} expected ${coding || 'compression'}, got ${encoding}`);
+  }
+  if (!headers.get('cache-control')?.includes('immutable')) throw new Error(`${name} is missing immutable caching`);
+  console.log(`${name}: ${type}, ${encoding}`);
+}
+
 async function check() {
   const files = await readdir(path.join(folder, game));
-  const [wasm] = await Promise.all([
-    expectFile(`${game}/index.wasm`),
-    ...files.filter((name) => name !== 'index.wasm').map((name) => expectFile(`${game}/${name}`)),
+  const packs = files.filter(name => name.endsWith('.pck'));
+  if (packs.length !== 1) throw new Error('Expected exactly one game pack');
+  const [pack] = packs;
+  const poster = 'https://break-orbit.pages.dev/break-orbit.png';
+  const localPages = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(address).hostname);
+  const codings = localPages ? ['br', 'gzip'] : [undefined];
+  const [card] = await Promise.all([
+    expectFile('break-orbit.png'),
+    expectFile('robots.txt'),
+    expectFile('sitemap.xml'),
+    ...codings.map(coding => checkGameFile('index.wasm', 'application/wasm', coding)),
+    ...codings.map(coding => checkGameFile(pack, 'application/octet-stream', coding)),
+    ...files.filter(name => name !== 'index.wasm' && name !== pack).map(name => expectFile(`${game}/${name}`)),
     expectFile(apk),
-    expectText('', apkSha),
-    expectText('play/', path.basename(apk)),
-    expectText('play/frame.html', `${path.basename(game)}/index.js`),
+    expectText('', apkSha, path.basename(apk), poster, 'application/ld+json'),
+    expectText('play/', path.basename(apk), poster),
+    expectText('play/frame.html', `${path.basename(game)}/index.js`, `${path.basename(game)}/${pack}`),
   ]);
-  const type = wasm.get('content-type');
-  const encoding = wasm.get('content-encoding');
-  if (type !== 'application/wasm') throw new Error(`index.wasm arrives as ${type}`);
-  if (!['br', 'gzip', 'zstd'].includes(encoding)) throw new Error('index.wasm is not compressed');
-  console.log(`index.wasm: ${type}, ${encoding}`);
+  if (card.get('content-type') !== 'image/png') throw new Error('The social card must be a PNG');
 }
 
 for (let attempt = 1; ; attempt++) {

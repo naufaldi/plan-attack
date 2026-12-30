@@ -29,29 +29,27 @@ const ENAMEL := [
 static var _sheets: Dictionary = {}
 
 
-## Prepare once at arena setup. Both finishes share a single scan per atlas.
-static func prepare() -> void:
-	if not _sheets.is_empty():
-		return
+## The stock hangar never needs to scan or upload the cosmetic variants.
+## Prepare just the requested sheet and share its scan between both finishes.
+static func _prepare(source: Texture2D) -> void:
 	var palette: Dictionary[int, Vector2i] = {}
 	for ramp in ENAMEL:
 		palette[_pixel(ramp[0])] = Vector2i(_pixel(ramp[1]), _pixel(ramp[2]))
-	for source: Texture2D in [HULLS, DART, BAY]:
-		var image := source.get_image()
-		if image == null:
-			continue
-		if image.get_format() != Image.FORMAT_RGBA8:
-			image = image.duplicate()
-			image.convert(Image.FORMAT_RGBA8)
-		var ember := image.get_data().to_int32_array()
-		var aurora := ember.duplicate()
-		for i in ember.size():
-			var pixel := ember[i]
-			if palette.has(pixel):
-				var pair := palette[pixel]
-				ember[i] = pair.x
-				aurora[i] = pair.y
-		_sheets[source] = [source, _texture(source, ember), _texture(source, aurora)]
+	var image := source.get_image()
+	if image == null:
+		return
+	if image.get_format() != Image.FORMAT_RGBA8:
+		image = image.duplicate()
+		image.convert(Image.FORMAT_RGBA8)
+	var ember := image.get_data().to_int32_array()
+	var aurora := ember.duplicate()
+	for i in ember.size():
+		var pixel := ember[i]
+		if palette.has(pixel):
+			var pair := palette[pixel]
+			ember[i] = pair.x
+			aurora[i] = pair.y
+	_sheets[source] = [source, _texture(source, ember), _texture(source, aurora)]
 
 
 static func _texture(source: Texture2D, pixels: PackedInt32Array) -> ImageTexture:
@@ -66,8 +64,12 @@ static func _pixel(hex: String) -> int:
 
 
 static func sheet(source: Texture2D, id: int) -> Texture2D:
-	if id < 1 or id > 2 or not _sheets.has(source):
+	if id < 1 or id > 2:
 		return source
+	if not _sheets.has(source):
+		_prepare(source)
+		if not _sheets.has(source):
+			return source
 	return _sheets[source][id]
 
 

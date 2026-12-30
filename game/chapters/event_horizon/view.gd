@@ -78,15 +78,7 @@ func _init() -> void:
 func warm() -> void:
 	if not textures.is_empty():
 		return
-	textures[&"eclipse"] = ImageTexture.create_from_image(Art.eclipse())
-	textures[&"bridge"] = ImageTexture.create_from_image(Art.bridge())
-	textures[&"socket"] = ImageTexture.create_from_image(Art.socket())
-	textures[&"foe_stabilizer"] = ImageTexture.create_from_image(Art.rotor(false))
-	textures[&"foe_anchor"] = ImageTexture.create_from_image(Art.rotor(true))
-	textures[&"foe_auger"] = ImageTexture.create_from_image(Art.auger())
-	textures[&"foe_well"] = ImageTexture.create_from_image(Art.well())
-	textures[&"escort"] = ImageTexture.create_from_image(Art.escort())
-	textures[&"shard"] = ImageTexture.create_from_image(Art.shard())
+	Art.Sheets.unpack(load("res://art/event.png"), Art.REGIONS, textures)
 
 
 func _sprite(v: CanvasItem, key: StringName, at: Vector2, tint := Color.WHITE, scale := 1.0) -> void:

@@ -28,10 +28,10 @@ shadow_color = Color(0, 0, 0, 0.5)
 shadow_size = 1
 shadow_offset = Vector2(0, 4)
 
-[node name="HUD" type="CanvasLayer"]
+[node name="HUD" type="CanvasLayer" unique_id=2005097455]
 script = ExtResource("1")
 
-[node name="Menu" type="Control" parent="."]
+[node name="Menu" type="Control" parent="." unique_id=2032345120]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -41,7 +41,7 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("2")
 
-[node name="Shade" type="ColorRect" parent="."]
+[node name="Shade" type="ColorRect" parent="." unique_id=89865613]
 visible = false
 anchors_preset = 15
 anchor_right = 1.0
@@ -51,17 +51,17 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(0.016, 0.04, 0.08, 0.72)
 
-[node name="Safe" type="Control" parent="."]
+[node name="Safe" type="Control" parent="." unique_id=344573925]
 mouse_filter = 2
 
-[node name="Status" type="Control" parent="Safe"]
+[node name="Status" type="Control" parent="Safe" unique_id=1559942338]
 offset_left = 0.0
 offset_top = 0.0
 offset_right = 306.0
 offset_bottom = 28.0
 mouse_filter = 2
 
-[node name="Band" type="ColorRect" parent="Safe/Status"]
+[node name="Band" type="ColorRect" parent="Safe/Status" unique_id=1167162101]
 offset_left = 0.0
 offset_top = 0.0
 offset_right = 360.0
@@ -69,7 +69,7 @@ offset_bottom = 28.0
 mouse_filter = 2
 color = Color(0.0157, 0.0549, 0.1059, 1)
 
-[node name="Hull" type="Label" parent="Safe/Status"]
+[node name="Hull" type="Label" parent="Safe/Status" unique_id=1281937107]
 offset_left = 10.0
 offset_top = 0.0
 offset_right = 52.0
@@ -81,42 +81,42 @@ theme_override_font_sizes/font_size = 14
 text = "HULL"
 vertical_alignment = 1
 
-[node name="Pip1" type="TextureRect" parent="Safe/Status"]
+[node name="Pip1" type="TextureRect" parent="Safe/Status" unique_id=1938194122]
 offset_left = 56.0
 offset_top = 9.0
 offset_right = 72.0
 offset_bottom = 19.0
 mouse_filter = 2
 
-[node name="Pip2" type="TextureRect" parent="Safe/Status"]
+[node name="Pip2" type="TextureRect" parent="Safe/Status" unique_id=1501162440]
 offset_left = 73.0
 offset_top = 9.0
 offset_right = 89.0
 offset_bottom = 19.0
 mouse_filter = 2
 
-[node name="Pip3" type="TextureRect" parent="Safe/Status"]
+[node name="Pip3" type="TextureRect" parent="Safe/Status" unique_id=1241245682]
 offset_left = 90.0
 offset_top = 9.0
 offset_right = 106.0
 offset_bottom = 19.0
 mouse_filter = 2
 
-[node name="Pip4" type="TextureRect" parent="Safe/Status"]
+[node name="Pip4" type="TextureRect" parent="Safe/Status" unique_id=1227132747]
 offset_left = 107.0
 offset_top = 9.0
 offset_right = 123.0
 offset_bottom = 19.0
 mouse_filter = 2
 
-[node name="Pip5" type="TextureRect" parent="Safe/Status"]
+[node name="Pip5" type="TextureRect" parent="Safe/Status" unique_id=2085153928]
 offset_left = 124.0
 offset_top = 9.0
 offset_right = 140.0
 offset_bottom = 19.0
 mouse_filter = 2
 
-[node name="Gun" type="Label" parent="Safe/Status"]
+[node name="Gun" type="Label" parent="Safe/Status" unique_id=1351103039]
 offset_left = 150.0
 offset_top = 0.0
 offset_right = 238.0
@@ -128,7 +128,7 @@ theme_override_font_sizes/font_size = 14
 text = "GUN 1"
 vertical_alignment = 1
 
-[node name="Stage" type="Label" parent="Safe/Status"]
+[node name="Stage" type="Label" parent="Safe/Status" unique_id=236330635]
 offset_left = 245.0
 offset_top = 0.0
 offset_right = 316.0
@@ -140,7 +140,7 @@ theme_override_font_sizes/font_size = 14
 text = "STAGE 1"
 vertical_alignment = 1
 
-[node name="Pause" type="Button" parent="Safe"]
+[node name="Pause" type="Button" parent="Safe" unique_id=1313362296]
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
@@ -156,7 +156,7 @@ theme_override_styles/hover = SubResource("empty")
 theme_override_styles/pressed = SubResource("empty")
 theme_override_styles/normal = SubResource("empty")
 
-[node name="Backdrop" type="ColorRect" parent="Safe/Pause"]
+[node name="Backdrop" type="ColorRect" parent="Safe/Pause" unique_id=201668987]
 visible = false
 offset_left = 9.0
 offset_right = 39.0
@@ -164,7 +164,7 @@ offset_bottom = 28.0
 mouse_filter = 2
 color = Color(0.0157, 0.0549, 0.1059, 1)
 
-[node name="Left" type="ColorRect" parent="Safe/Pause"]
+[node name="Left" type="ColorRect" parent="Safe/Pause" unique_id=1554317181]
 offset_left = 18.0
 offset_top = 8.0
 offset_right = 22.0
@@ -172,7 +172,7 @@ offset_bottom = 20.0
 mouse_filter = 2
 color = Color(1, 0.9333, 0.8157, 1)
 
-[node name="Right" type="ColorRect" parent="Safe/Pause"]
+[node name="Right" type="ColorRect" parent="Safe/Pause" unique_id=561812324]
 offset_left = 26.0
 offset_top = 8.0
 offset_right = 30.0
@@ -180,7 +180,7 @@ offset_bottom = 20.0
 mouse_filter = 2
 color = Color(1, 0.9333, 0.8157, 1)
 
-[node name="Resume" type="Button" parent="Safe"]
+[node name="Resume" type="Button" parent="Safe" unique_id=264510582]
 visible = false
 anchors_preset = 8
 anchor_left = 0.5
@@ -207,7 +207,7 @@ theme_override_styles/normal = SubResource("resume")
 toggle_mode = true
 text = "RESUME"
 
-[node name="AccentL" type="ColorRect" parent="Safe/Resume"]
+[node name="AccentL" type="ColorRect" parent="Safe/Resume" unique_id=1950274099]
 offset_left = 8.0
 offset_top = 49.0
 offset_right = 20.0
@@ -215,7 +215,7 @@ offset_bottom = 51.0
 mouse_filter = 2
 color = Color(0.9647, 0.6627, 0.2196, 1)
 
-[node name="AccentR" type="ColorRect" parent="Safe/Resume"]
+[node name="AccentR" type="ColorRect" parent="Safe/Resume" unique_id=1326613645]
 offset_left = 140.0
 offset_top = 49.0
 offset_right = 152.0

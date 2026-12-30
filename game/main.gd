@@ -159,10 +159,10 @@ func _debug_fighter_resource() -> Fighter:
 	return FIGHTERS[_debug_fighter]
 
 
-func _refresh_view() -> void:
+func _refresh_view(sync_menu := true) -> void:
 	arena.queue_redraw()
 	if hud != null and hud.has_method("refresh"):
-		hud.refresh(self)
+		hud.refresh(self, sync_menu)
 
 
 # ---- state entries (T5) ----------------------------------------------------
@@ -492,6 +492,8 @@ func _physics_process(_delta: float) -> void:
 
 ## Advances the non-paused game by one 1/60 s tick. Tests call it directly.
 func advance_tick() -> void:
+	var previous := screen
+	var reveal := screen == Screen.LOST and state_ticks == LOST_HOLD_TICKS - 1
 	scroll_ticks += 1
 	match screen:
 		Screen.FIGHTER:
@@ -516,7 +518,9 @@ func advance_tick() -> void:
 			pass
 	arena.advance_motion()
 	hud.advance_motion()
-	_refresh_view()
+	# Menu choices refresh on input and resize. Only a transition or the
+	# end of the loss hold can change the menu during an ordinary tick.
+	_refresh_view(screen != previous or reveal)
 
 
 func _advance_playing() -> void:

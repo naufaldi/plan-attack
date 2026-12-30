@@ -39,11 +39,17 @@ async function startup(samples, { hidden = false, focused = true, preserved = tr
     innerWidth: 360, innerHeight: 640, devicePixelRatio: 1,
     parent: { postMessage: message => messages.push(message.reason ?? message.type) },
     document: {
-      body: { dataset: {} }, getElementById: () => canvas, addEventListener() {},
+      body: { dataset: { game: 'v1/index', pack: 'v1/index-012345abcdef.pck', wasm: '100', pck: '22' } },
+      getElementById: () => canvas, addEventListener() {},
       hidden, hasFocus: () => focused,
       createElement: () => ({ getContext: () => samples[0] === 'unsupported' ? null : context }),
     },
     Engine: class {
+      constructor(options) {
+        assert.equal(options.mainPack, 'v1/index-012345abcdef.pck');
+        assert.equal(options.fileSizes[options.mainPack], 22);
+        assert.equal(options.fileSizes[options.executable + '.wasm'], 100);
+      }
       static getMissingFeatures() { return []; }
       startGame() { onStart?.(window.BreakOrbitProgress, window.BreakOrbitArcade); }
     },

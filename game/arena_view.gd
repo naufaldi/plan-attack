@@ -27,6 +27,10 @@ const TEX_FLARES: Texture2D = preload("res://art/core_flare.png")
 const FLARE_FRAME := Vector2i(48, 48)
 const FLARE_PIVOT := Vector2(24, 24)
 const SKY_FRAME := Vector2i(360, 1120)
+# Empty gaps occupy almost half of the truss sheet.
+const TRUSS_BANDS := [Rect2(0, 132, 360, 337), Rect2(0, 577, 360, 192),
+		Rect2(297, 770, 27, 101), Rect2(215, 925, 141, 97)]
+const STAR_BAND := [Rect2(0, 0, 360, 960)]
 const GANTRY_FRAME := Vector2i(360, 1408)
 const SKY_CENTER_SCROLL := [480.0, 1780.0, 3580.0, 4480.0]
 const DAWN_TICKS := 120
@@ -129,7 +133,6 @@ const CARRIER_SPANS := [
 	Rect2(0, 400, 22, 22), Rect2(0, 422, 17, 37), Rect2(0, 459, 10, 18),
 ]
 
-const SPACE := Color("040f20")
 const INK := Color("03070f")
 const MINT := Color("64f8cc")
 const SHADOW_TINT := Color(0.012, 0.024, 0.04, 0.86)
@@ -219,7 +222,6 @@ var _active_ports := 0
 
 
 func _ready() -> void:
-	ShipColors.prepare()
 	var local_heat := ShaderMaterial.new()
 	local_heat.shader = HEAT
 	for i in 2:
@@ -484,7 +486,6 @@ func _draw() -> void:
 	if main == null:
 		for aperture in _heat:
 			aperture.hide()
-		draw_rect(_visible_rect(), SPACE)
 		return
 	_finish = main.active_color
 	# Screen ids follow Main.Screen: 0 FIGHTER, 1 MAP, 2 LAUNCH, 3 PLAYING, 4 VICTORY, 5 LOST, 6 CLEAR.
@@ -505,8 +506,6 @@ func _draw() -> void:
 		6:
 			if encounter != null:
 				_draw_clear_screen()
-		_:
-			draw_rect(_visible_rect(), SPACE)
 	for i in _heat.size():
 		_heat[i].visible = i < _active_ports
 	if int(main.screen) < Main.Screen.PLAYING and _veil_ticks > 0:
@@ -520,28 +519,18 @@ func _draw_dim(amount: float) -> void:
 
 # ---- shared scenery --------------------------------------------------------
 
-func _draw_stars(rail_scroll: float, visible: Rect2) -> void:
-	var off: int = int(roundf(fposmod(rail_scroll * 0.1, 960.0)))
-	var k: int = int(floor((visible.position.y - float(off)) / 960.0))
-	while true:
-		var ty: int = k * 960 + off
-		if ty >= int(visible.end.y):
-			break
-		if ty + 960 > int(visible.position.y):
-			Art.frame_clipped(self, TEX_STARS, Vector2i(360, 960), 0, 0, Vector2.ZERO, Vector2(0.0, float(ty)), visible)
-		k += 1
-
-
-func _draw_trusses(rail_scroll: float, visible: Rect2) -> void:
-	var off: int = int(roundf(fposmod(rail_scroll * 0.4, 1080.0)))
-	var k: int = int(floor((visible.position.y - float(off)) / 1080.0))
-	while true:
-		var ty: int = k * 1080 + off
-		if ty >= int(visible.end.y):
-			break
-		if ty + 1080 > int(visible.position.y):
-			Art.frame_clipped(self, TEX_TRUSSES, Vector2i(360, 1080), 0, 0, Vector2.ZERO, Vector2(0.0, float(ty)), visible, Color(1, 1, 1, 0.38))
-		k += 1
+func _draw_tiles(sheet: Texture2D, regions: Array, scroll: float, visible: Rect2, tint := Color.WHITE) -> void:
+	var period := sheet.get_height()
+	var top := int(visible.position.y)
+	# Start with the tile that straddles the top edge, including a negative origin.
+	var y := top - posmod(top - roundi(scroll), period)
+	while y < visible.end.y:
+		var offset := Vector2(0, y)
+		for src: Rect2 in regions:
+			var dest := Rect2(src.position + offset, src.size).intersection(visible)
+			if dest.has_area():
+				draw_texture_rect_region(sheet, dest, Rect2(dest.position - offset, dest.size), tint)
+		y += period
 
 
 func _draw_carriers(rail_scroll: float, window_dim: float, visible: Rect2) -> void:
@@ -616,6 +605,9 @@ func _add_receiver(rect: Rect2, visible: Rect2) -> void:
 func _draw_horizon(sector: int, rail_scroll: float, clip: Rect2, opacity: float) -> void:
 	var offset: float = rail_scroll - SKY_CENTER_SCROLL[sector]
 	var origin := Vector2(0, roundf(-240.0 + offset * 0.1))
+	# Each sky is opaque. Only very tall views can see past its top or foot.
+	if opacity == 1.0 and (clip.position.y < origin.y or clip.end.y > origin.y + SKY_FRAME.y):
+		_draw_tiles(TEX_STARS, STAR_BAND, rail_scroll * 0.1, clip)
 	Art.frame_clipped(self, TEX_HORIZONS, SKY_FRAME, sector, 0, Vector2.ZERO,
 		origin, clip, Color(1, 1, 1, opacity))
 
@@ -630,7 +622,7 @@ func _draw_route(rail_scroll: float, visible: Rect2) -> void:
 		blend = smoothstep(0.0, float(DAWN_TICKS), float(elapsed))
 		_draw_horizon(sector - 1, rail_scroll, visible, 1.0)
 	_draw_horizon(sector, rail_scroll, visible, blend)
-	_draw_trusses(rail_scroll, visible)
+	_draw_tiles(TEX_TRUSSES, TRUSS_BANDS, rail_scroll * 0.4, visible, Color(1, 1, 1, 0.38))
 	# These two frames are a continuous 2816-unit mural from the evacuation
 	# berths to the blockade. It moves past the camera exactly once.
 	var y := roundf(rail_scroll * 0.4) - 1936.0
@@ -642,11 +634,9 @@ func _draw_route(rail_scroll: float, visible: Rect2) -> void:
 func _draw_scenery(rail_scroll: float, window_dim: float, show_transports: bool, coils_lit_from_y: float) -> void:
 	var visible := _visible_int()
 	_receivers.clear()
-	draw_rect(visible, SPACE)
 	if encounter.stage.chapter > 0:
 		Campaign.scenery(self, encounter, rail_scroll, visible)
 		return
-	_draw_stars(rail_scroll, visible)
 	_draw_route(rail_scroll, visible)
 	if show_transports:
 		_draw_carriers(rail_scroll, window_dim, visible)
@@ -858,6 +848,16 @@ func _draw_ship(at: Vector2, fighter: Fighter, gun_rank: int, immune: bool, lit:
 		bank_col: int, ticks: int, throttle := 0.0, engines := 1.0) -> void:
 	var look := _look(fighter)
 	if immune:
+		# The hollow outline stays intact. Armor returns from the engines to
+		# the nose over the actual immunity window, even while banking.
+		var left := float(encounter.immune_ticks) / Encounter.IMMUNITY_TICKS
+		var edge := roundf(at.y - 36.0 + 68.0 * left)
+		var clip := Rect2(at.x - FIGHTER_PIVOT.x, edge, FIGHTER_FRAME.x, FIGHTER_FRAME.y)
+		var sheet := ShipColors.sheet(look.sheet, _finish)
+		var row := _fighter_row(fighter, gun_rank, lit)
+		Art.frame_clipped(self, sheet, FIGHTER_FRAME, bank_col, row, FIGHTER_PIVOT, at, clip, Color("94e6f4df"))
+		clip.size.y = 2
+		Art.frame_clipped(self, sheet, FIGHTER_FRAME, bank_col, row, FIGHTER_PIVOT, at, clip, Color(1.3, 3.2, 3.2))
 		Art.frame(self, look.immune, FIGHTER_FRAME, bank_col, look.immune_row, FIGHTER_PIVOT, at)
 		return
 	if lit:
@@ -1388,12 +1388,9 @@ func _draw_sentry(enemy: Encounter.Enemy, at: Vector2, tint := Color.WHITE, quie
 		if quiet or not enemy.flashing:
 			continue
 		var heat := clampi(4 * elapsed / maxi(1, encounter.stage.sentry_flash_ticks), 0, 3)
-		# The steel rim and hot center remain readable without the shader.
-		draw_rect(Rect2(port - Vector2(5, 3), Vector2(11, 7)), INK)
-		draw_rect(Rect2(port - Vector2(3, 5), Vector2(7, 11)), INK)
-		var r := 2 + heat / 2
-		draw_rect(Rect2(port - Vector2(r, r), Vector2.ONE * (2 * r + 1)), ENEMY_SHOT)
-		draw_rect(Rect2(port - Vector2(1, 1), Vector2(3, 3)), Color.WHITE)
+		# A dark-edged flare grows in four steps, centered on the lock.
+		# The twin sockets have enough space to stay separate at full heat.
+		_draw_flash(port, heat * 0.25, 4)
 		# The small shader child draws last. Yield to cells and live rounds.
 		if _active_ports < _heat.size() and _clear_aperture(port):
 			var aperture := _heat[_active_ports]
@@ -1493,47 +1490,94 @@ func _draw_friendly_shot_sprite(shape: StringName, rank: int, diagonal: bool, at
 	if clip.size.x > 0.0 and clip.size.y > 0.0:
 		Art.frame_clipped(self, sheet, ORDNANCE_FRAME, col, row, ORDNANCE_PIVOT, at, clip, tint)
 	else:
-		Art.frame(self, sheet, ORDNANCE_FRAME, col, row, ORDNANCE_PIVOT, at, tint)
+		var crop := _shot_bounds(sheet, row)
+		var dest := Art.screen_snap(self, at - ORDNANCE_PIVOT) + crop.position
+		crop.position += Vector2(Vector2i(col, row) * ORDNANCE_FRAME)
+		draw_texture_rect_region(sheet, Rect2(dest, crop.size), crop, tint)
+
+
+## Skip the transparent padding shared by all four animation frames in a row.
+static func _shot_bounds(sheet: Texture2D, row: int) -> Rect2:
+	if sheet == TEX_VIPER_SHOTS:
+		return Rect2(13, 6, 23, 47)
+	if sheet == TEX_MODES:
+		return Rect2(10, 5, 29, 54)
+	if row < 3:
+		return Rect2(6, 3, 37, 94)
+	if row < 5:
+		return Rect2(16, 0, 17, 58)
+	return Rect2(8, 10, 32, 67)
 
 
 func _draw_cells() -> void:
 	for cell in encounter.cells:
-		_draw_cell(cell, float(encounter.ticks))
+		_draw_cell(cell.position, encounter.ticks - cell.born_tick)
 	if not _catch.is_empty():
 		var t := Motion.ease_in(1.0 - float(_catch.ttl) / CATCH_TICKS)
 		var at: Vector2 = _catch.from.lerp(encounter.ship, t)
 		Art.frame(self, TEX_OBJECTS, OBJECT_FRAME, posmod(encounter.ticks, 8), 1, Vector2(20.0, 22.0), at)
 
 
-func _draw_cell(cell: Encounter.Cell, ticks_now: float) -> void:
-	var ready: bool = int(ticks_now) - cell.born_tick >= encounter.stage.cell_collect_delay
-	var col: int = posmod(int(ticks_now / 4.0), 8)
-	var mod: Color = Color.WHITE if ready else Color(1.0, 1.0, 1.0, 0.75)
-	Art.frame(self, TEX_OBJECTS, OBJECT_FRAME, col, 1, Vector2(20.0, 22.0), cell.position, mod)
-	for y in [-11, 9]:
-		draw_rect(Rect2(cell.position.round() + Vector2(-4, y), Vector2(8, 3)), Color.WHITE if ready else MINT)
+## The two caps slide apart as the skiff's cargo arms. Only a loose, ready
+## cell has white handles, visible even as the hollow ring turns edge-on.
+func _draw_cell(at: Vector2, age := -1) -> void:
+	var delay := encounter.stage.cell_collect_delay
+	var ready := age >= delay
+	var tint := Color.WHITE if ready else Color("add5d9bb")
+	var center := at.round()
+	if ready:
+		for side in SIDES:
+			var wing := Rect2(center + Vector2(9 * side - 5, -1), Vector2(11, 3))
+			draw_rect(wing.grow(2), INK)
+			draw_rect(wing, MINT)
+			draw_rect(Rect2(center + Vector2(11 * side - 1, -3), Vector2(3, 7)), MINT)
+	Art.frame(self, TEX_OBJECTS, OBJECT_FRAME, encounter.ticks / 4 % 8, 1, Vector2(20, 22), at, tint)
+	var arm := 7 + 5 * clampi(age, 0, delay) / maxi(1, delay)
+	for side in SIDES:
+		var cap := center + Vector2(0, side * arm)
+		draw_rect(Rect2(cap - Vector2(6, 3), Vector2(12, 6)), INK)
+		draw_rect(Rect2(cap - Vector2(4, 2), Vector2(8, 4)), Color.WHITE if ready else MINT)
 
 
 func _draw_enemy_shots() -> void:
+	# All trails and spent pellets sit behind every live round.
 	for shot in encounter.enemy_shots:
 		if shot.passing:
 			# A pellet spent against a shield is no longer a live red threat.
 			var p := shot.position.round()
 			draw_rect(Rect2(p - Vector2(2, 2), Vector2(4, 4)), Color("345267"))
 			draw_rect(Rect2(p - Vector2(1, 1), Vector2(2, 2)), Color("82a8b3"))
-		else:
-			_draw_enemy_shot_sprite(shot.position, shot.kind)
+		elif shot.kind != &"wall":
+			_draw_trail(shot)
+	for shot in encounter.enemy_shots:
+		if not shot.passing:
+			_draw_enemy_shot_sprite(shot)
 	# R17: on loss, keep the lethal projectile visible on the frozen hit
 	# above every other effect during the hold.
 	if encounter.outcome == Encounter.Outcome.LOST:
 		for fx in effects:
 			var lethal: Encounter.EnemyShot = fx.get("lethal_shot")
 			if lethal != null:
-				_draw_enemy_shot_sprite(lethal.position, lethal.kind)
+				_draw_enemy_shot_sprite(lethal)
 
 
-func _draw_enemy_shot_sprite(at: Vector2, kind: StringName) -> void:
-	if kind == &"heavy_shell":
+func _draw_trail(shot: Encounter.EnemyShot) -> void:
+	var at := shot.position
+	# Use the last step, including any deflection by a well. No aim prediction.
+	var travel := at - shot.prev_position
+	if travel.is_zero_approx():
+		return
+	var back := -travel.normalized()
+	var tail := at + back * (shot.radius + 5.0)
+	var end := (tail + back * 4.0).round()
+	draw_line(at.round(), end, INK, 5)
+	draw_line(at.round(), end, Color("ad3748"), 3)
+	draw_line(at.round(), tail.round(), ENEMY_SHOT_HI, 3)
+
+
+func _draw_enemy_shot_sprite(shot: Encounter.EnemyShot) -> void:
+	var at := shot.position
+	if shot.kind == &"heavy_shell":
 		var col := posmod(int(encounter.ticks / 6), 4)
 		Art.frame(self, TEX_SIEGE, SIEGE_FRAME, col, 0, SIEGE_PIVOT, at)
 		return
@@ -1743,8 +1787,7 @@ func _draw_clear_screen() -> void:
 
 func _draw_fighter_screen() -> void:
 	var visible := _visible_int()
-	draw_rect(visible, SPACE)
-	_draw_stars(float(main.scroll_ticks) * SCROLL_PER_TICK, visible)
+	_draw_tiles(TEX_STARS, STAR_BAND, float(main.scroll_ticks) * SCROLL_PER_TICK * 0.1, visible)
 	if main == null or main.hud == null:
 		return
 	var menu: Control = main.hud.menu
@@ -2014,8 +2057,7 @@ func _step_demo(gap: float) -> void:
 
 func _draw_map_screen() -> void:
 	var visible := _visible_int()
-	draw_rect(visible, SPACE)
-	_draw_stars(float(main.scroll_ticks) * SCROLL_PER_TICK, visible)
+	_draw_tiles(TEX_STARS, STAR_BAND, float(main.scroll_ticks) * SCROLL_PER_TICK * 0.1, visible)
 	if main == null or main.hud == null:
 		return
 	var menu: Control = main.hud.menu

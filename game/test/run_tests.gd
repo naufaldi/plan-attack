@@ -304,6 +304,25 @@ func test_center_hits_within_a_second_cost_one_hull_point() -> void:
 		check(encounter.hull, cases[flashes], "hull after flashes %s" % [flashes])
 
 
+func test_relative_shot_sweeps_include_target_edges_in_both_directions() -> void:
+	var low := Vector2(30, 20)
+	var high := Vector2(40, 50)
+	for pair in [
+		[Vector2(35, 40), Vector2(35, 40), true], # stationary inside
+		[Vector2(40, 50), Vector2(40, 50), true], # stationary corner
+		[Vector2(40.001, 50), Vector2(40.001, 50), false],
+		[Vector2(25, 50), Vector2(55, 50), true], # sliding on an edge
+		[Vector2(25, 50.01), Vector2(55, 50.01), false],
+		[Vector2(24, 26), Vector2(35, 15), true], # touches just the upper left
+		[Vector2(24, 25.99), Vector2(35, 14.99), false],
+		[Vector2(35, -90), Vector2(35, 200), true], # tunnels across the target
+		[Vector2(10, 0), Vector2(80, 90), true],
+		[Vector2(15, 55), Vector2(45, 49.5), false], # boxes overlap, paths miss
+	]:
+		check(Encounter._segment_intersects_rect(pair[0], pair[1], low, high), pair[2], str(pair))
+		check(Encounter._segment_intersects_rect(pair[1], pair[0], low, high), pair[2], "reverse " + str(pair))
+
+
 func test_solid_hull_hit_area_and_cosmetic_graze() -> void:
 	# A sentry at (180, 460) flashes at tick 10 and locks straight down.
 	# Move sideways after the lock: strict under 15 + 5 = 20 hits; 20+ grazes.
@@ -924,10 +943,10 @@ func test_flank_split_sweeps_and_exits_without_firing() -> void:
 	enc.prev_ship = enc.ship
 	left.position = middle - motion * 0.5
 	left.prev_position = left.position
-	check(enc._body_at_position_overlaps(left), false, "before graze")
+	check(enc._body_touches(left), false, "before graze")
 	left.position += motion
-	check(enc._body_at_position_overlaps(left), false, "after graze")
-	check(enc._body_swept_hits(left), true, "sweep catches the intervening contact")
+	check(enc._body_touches(left), true, "sweep catches the intervening contact")
+	check(left.in_body_contact, false, "after graze")
 
 
 func test_flank_replay_through_two_retries() -> void:
@@ -2249,6 +2268,14 @@ func tick_main(main: Node, count: int = 1) -> void:
 func tap(finger: int, at: Vector2) -> void:
 	touch(finger, at, true)
 	touch(finger, at, false)
+
+
+func test_web_pack_keeps_scene_ids_across_exports() -> void:
+	# Otherwise the exporter generates random IDs and invalidates the cached pack.
+	for path in ["res://main.tscn", "res://hud.tscn"]:
+		var scene: PackedScene = load(path)
+		var ids := FileAccess.get_file_as_string(path).count(" unique_id=")
+		check(ids, scene.get_state().get_node_count(), path + " saves every node ID")
 
 
 func test_main_steps_once_per_physics_tick() -> void:

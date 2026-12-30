@@ -3,12 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@ui-sdk/web@0.1.0-beta.26/; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'">
-<title>Play Break Orbit</title>
-<meta name="description" content="Play Break Orbit in your browser. Drag to steer. The guns never stop.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@ui-sdk/web@0.1.0-beta.26/; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Play Break Orbit | Browser Arcade Shooter</title>
+<meta name="description" content="Drag to steer and dodge enemy fire in Break Orbit. Pick a fighter, power up your guns and challenge six bosses, the Daily clock or Endless laps.">
+<meta name="robots" content="max-image-preview:large">
+<link rel="canonical" href="https://break-orbit.pages.dev/play/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Break Orbit">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://break-orbit.pages.dev/play/">
+<meta property="og:title" content="Play Break Orbit | Browser Arcade Shooter">
+<meta property="og:description" content="Drag to steer and dodge enemy fire in Break Orbit. Pick a fighter, power up your guns and challenge six bosses, the Daily clock or Endless laps.">
+<meta property="og:image" content="https://break-orbit.pages.dev/break-orbit.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Break Orbit arcade shooter. A fighter fires twin lasers between enemy ships above two planets.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Play Break Orbit | Browser Arcade Shooter">
+<meta name="twitter:description" content="Drag to steer and dodge enemy fire in Break Orbit. Pick a fighter, power up your guns and challenge six bosses, the Daily clock or Endless laps.">
+<meta name="twitter:image" content="https://break-orbit.pages.dev/break-orbit.png">
+<meta name="twitter:image:alt" content="Break Orbit arcade shooter. A fighter fires twin lasers between enemy ships above two planets.">
+<link rel="apple-touch-icon" href="../art/orbit.png">
 <meta name="theme-color" content="#03070f">
 <link rel="icon" href="../art/orbit.png" type="image/png">
-<link rel="stylesheet" href="../web.css">
+<link rel="stylesheet" id="ui-sdk" href="../web.css" media="print">
 <link rel="stylesheet" href="../site.css">
 <link rel="stylesheet" href="play.css">
 <script type="module" async src="https://cdn.jsdelivr.net/npm/@ui-sdk/web@0.1.0-beta.26/browser/web.js" integrity="sha256-a5Ugn198MLe6RPajy7NGJqySt6LCaKaES7qYD5MnSTE=" crossorigin="anonymous"></script>
@@ -37,11 +56,11 @@
   <section class="notice" id="loading" aria-labelledby="loading-title">
     <div class="pad" aria-hidden="true"><i class="flame flame-left"></i><i class="flame flame-right"></i><i class="hull"></i></div>
     <h2 id="loading-title">Fueling up</h2>
-    <ui-progress id="progress" aria-labelledby="loading-title" max="{{GAME_BYTES}}">
+    <ui-progress id="progress" role="progressbar" aria-labelledby="loading-title" max="100" value="0">
       <ui-progress-track><ui-progress-indicator></ui-progress-indicator></ui-progress-track>
     </ui-progress>
-    <p id="amount">{{GAME_MB}} MB to load</p>
-    <p class="how">Drag with a finger, or hold the mouse button and drag. The guns fire by themselves.</p>
+    <p id="amount">0% ready</p>
+    <p id="how">Drag to steer with a finger or mouse. Your guns fire automatically.</p>
     <p class="slow" id="slow" role="status"></p>
     <noscript><p>The game needs JavaScript. You can still <a href="../{{APK_PATH}}" download="{{APK_NAME}}">download the Android test build</a>.</p></noscript>
   </section>

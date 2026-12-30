@@ -185,9 +185,9 @@ func test_fleet_view() -> void:
 		t.check(view.threat_stats(stage, action).x > 0, true, "tuned profile %s" % action)
 	t.check(view.art.skies.size(), 4, "four sector skies")
 	t.check(view.art.ships.size(), 7, "warmed ships and chart")
-	var echo := view.art._echo()
+	var echo := view.art.ships[&"echo"].get_image()
 	for open in [false, true]:
-		var hull := view.art._admiral(open)
+		var hull := view.art.ships[&"bridge" if open else &"shield"].get_image()
 		for x in [41, 50, 59]:
 			t.check(hull.get_pixel(x, 6).get_luminance() > 0.9, true, "bright solid command prong")
 			t.check(echo.get_pixel(x, 6).a, 0.0, "no prongs on copies")

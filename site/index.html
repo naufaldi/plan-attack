@@ -3,15 +3,50 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@ui-sdk/web@0.1.0-beta.26/; style-src 'self' 'sha256-cEReegDi9rwqo6z2ihrxKQ8n5PBz6Rqn0LjZkNcUG/8='; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
-<title>Break Orbit: play in your browser or on Android</title>
-<meta name="description" content="Fly six chapters of Break Orbit, race the Daily clock or survive Endless laps. Play this portrait arcade shooter in your browser or download the Android test build.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@ui-sdk/web@0.1.0-beta.26/; style-src 'self' 'sha256-cEReegDi9rwqo6z2ihrxKQ8n5PBz6Rqn0LjZkNcUG/8='; img-src 'self' data:; font-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Break Orbit | Arcade Shooter for Web and Android</title>
+<meta name="description" content="Play Break Orbit in your browser or download the Android test build. Dodge fire through six chapters, race the Daily clock or survive Endless laps.">
+<meta name="robots" content="max-image-preview:large">
+<link rel="canonical" href="https://break-orbit.pages.dev/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Break Orbit">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://break-orbit.pages.dev/">
+<meta property="og:title" content="Break Orbit | Arcade Shooter for Web and Android">
+<meta property="og:description" content="Play Break Orbit in your browser or download the Android test build. Dodge fire through six chapters, race the Daily clock or survive Endless laps.">
+<meta property="og:image" content="https://break-orbit.pages.dev/break-orbit.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Break Orbit arcade shooter. A fighter fires twin lasers between enemy ships above two planets.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Break Orbit | Arcade Shooter for Web and Android">
+<meta name="twitter:description" content="Play Break Orbit in your browser or download the Android test build. Dodge fire through six chapters, race the Daily clock or survive Endless laps.">
+<meta name="twitter:image" content="https://break-orbit.pages.dev/break-orbit.png">
+<meta name="twitter:image:alt" content="Break Orbit arcade shooter. A fighter fires twin lasers between enemy ships above two planets.">
+<link rel="apple-touch-icon" href="art/orbit.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "VideoGame",
+  "name": "Break Orbit",
+  "url": "https://break-orbit.pages.dev/",
+  "image": "https://break-orbit.pages.dev/break-orbit.png",
+  "description": "Steer a fighter through six chapters of this portrait arcade shooter. Collect power cells, race the Daily clock or fly Endless laps.",
+  "inLanguage": "en",
+  "softwareVersion": "{{VERSION}}",
+  "applicationCategory": "GameApplication",
+  "gamePlatform": ["Web browser", "Android"],
+  "genre": ["Arcade", "Shoot 'em up"],
+  "playMode": "https://schema.org/SinglePlayer",
+  "potentialAction": { "@type": "PlayAction", "target": "https://break-orbit.pages.dev/play/" }
+}
+</script>
 <meta name="theme-color" content="#03070f">
 <link rel="icon" href="art/orbit.png" type="image/png">
-<link rel="preload" href="art/orbit_relay.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="web.css">
+<link rel="stylesheet" id="ui-sdk" href="web.css" media="print">
 <link rel="stylesheet" href="site.css">
-<script type="module" src="https://cdn.jsdelivr.net/npm/@ui-sdk/web@0.1.0-beta.26/browser/web.js" integrity="sha256-a5Ugn198MLe6RPajy7NGJqySt6LCaKaES7qYD5MnSTE=" crossorigin="anonymous"></script>
+<script type="module" async src="https://cdn.jsdelivr.net/npm/@ui-sdk/web@0.1.0-beta.26/browser/web.js" integrity="sha256-a5Ugn198MLe6RPajy7NGJqySt6LCaKaES7qYD5MnSTE=" crossorigin="anonymous"></script>
 <script type="module" src="site.js"></script>
 </head>
 <body>

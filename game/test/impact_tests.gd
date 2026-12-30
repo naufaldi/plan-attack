@@ -95,11 +95,29 @@ func test_rank_three_warning_and_opening_voices_survive_and_freeze() -> void:
 	main.free()
 
 
+func test_skipped_areas_of_the_atlases_are_empty_or_hidden() -> void:
+	t.check(Arena.TEX_HORIZONS.get_image().detect_alpha(), Image.ALPHA_NONE, "sky covers the stars")
+	var trusses := Arena.TEX_TRUSSES.get_image()
+	for band: Rect2 in Arena.TRUSS_BANDS:
+		trusses.fill_rect(Rect2i(band), Color.TRANSPARENT)
+	t.check(trusses.get_used_rect().has_area(), false, "truss bands cover every painted pixel")
+	var size := Arena.ORDNANCE_FRAME
+	for sheet: Texture2D in [Arena.TEX_ORDNANCE, Arena.TEX_MODES, Arena.TEX_VIPER_SHOTS]:
+		var image := sheet.get_image()
+		for row in image.get_height() / size.y:
+			var bounds := Rect2i(Arena._shot_bounds(sheet, row))
+			for col in image.get_width() / size.x:
+				var frame := image.get_region(Rect2i(Vector2i(col, row) * size, size))
+				t.check(bounds.encloses(frame.get_used_rect()), true,
+						"%s %d,%d keeps the whole shot" % [sheet.resource_path, col, row])
+
+
 func test_paint_preserves_silhouettes_and_keylines() -> void:
-	ShipColors.prepare()
+	ShipColors._sheets.clear()
 	for source: Texture2D in [ShipColors.HULLS, ShipColors.DART, ShipColors.BAY]:
 		t.check(ShipColors.sheet(source, -1), source, "invalid id falls back to stock")
 		t.check(ShipColors.sheet(source, 0), source, "stock reuses original art")
+		t.check(ShipColors._sheets.has(source), false, "stock needs no palette scan")
 		var stock := source.get_image().get_data().to_int32_array()
 		var ember := ShipColors.sheet(source, 1).get_image().get_data().to_int32_array()
 		var aurora := ShipColors.sheet(source, 2).get_image().get_data().to_int32_array()
@@ -115,3 +133,29 @@ func test_paint_preserves_silhouettes_and_keylines() -> void:
 				distinct += 1
 		t.check(changed_outline, false, "all banks retain the same outline and transparency")
 		t.check(distinct > 5000, true, "each finish repaints substantial armor across the sheet")
+
+
+func test_live_hud_updates_and_loss_reveal_without_menu_input() -> void:
+	var main: Main = await t.start_flight(1)
+	var hud: Node = main.hud
+	var menu: Node = hud.menu
+	for glyph in ",+'%":
+		t.check(menu.FONT.has_char(glyph.unicode_at(0)), true, "bundled glyph " + glyph)
+	var run := main.encounter
+	run.hull -= 1
+	run.rank = 2
+	t.tick_main(main)
+	t.check([hud.pips[run.hull].texture, hud.gun_label.text], [hud._pip_empty, "GUN 2"], "live HUD")
+	t.check([hud._pip_heat[run.hull], hud._gun_heat], [hud.PIP_COOL_TICKS, hud.GUN_COOL_TICKS],
+		"simultaneous hull loss and cell pickup")
+	t.tick_main(main, maxi(hud.PIP_COOL_TICKS, hud.GUN_COOL_TICKS))
+	t.check([hud.pips[run.hull].modulate, hud.gun_label.modulate], [Color.WHITE, Color.WHITE], "cues settle")
+	run.hull = 0
+	run.outcome = Encounter.Outcome.LOST
+	main._enter_lost()
+	t.tick_main(main, Main.LOST_HOLD_TICKS - 1)
+	t.check(menu.lost_ready, false, "loss still holds the lethal hit")
+	t.tick_main(main)
+	t.check(menu.lost_ready, true, "one clock tick reveals the result")
+	t.check(menu.button_at(menu.hit_rect(&"retry").get_center()), &"retry", "retry is interactive on reveal")
+	main.free()

@@ -978,16 +978,16 @@ func test_the_view_follows_a_whole_chapter_without_changing_it() -> void:
 		main.free()
 
 
-func test_every_campaign_sprite_paints_something() -> void:
+func test_every_campaign_sprite_has_visible_pixels() -> void:
 	var art: GDScript = load("res://campaign_art.gd")
-	var ids: Array = art.SCRAP_SPRITES + art.CROWN_SPRITES + [&"scrap_map", &"crown_map"]
+	var ids: Array = art.SCRAP.keys() + art.CROWN.keys()
 	for name in ["scrap", "crown"]:
 		for i in 4:
 			ids.append(StringName("%s_sky_%d" % [name, i]))
 		for i in 2:
 			ids.append(StringName("%s_mural_%d" % [name, i]))
 	for id: StringName in ids:
-		t.check(art.paint(id).get_used_rect().size.x >= 12, true, "%s is drawn" % id)
+		t.check(art.texture(id).get_image().get_used_rect().size.x >= 12, true, "%s is drawn" % id)
 
 
 ## Cover has to look like the box that stops shots.
@@ -997,7 +997,7 @@ func test_solid_bodies_are_drawn_at_their_real_size() -> void:
 	var sizes: Dictionary = stage.wreck_sizes.duplicate()
 	sizes[&"shear_slab"] = stage.shear_slab_size
 	for id: StringName in sizes:
-		var drawn := Vector2(art.paint(id).get_used_rect().size)
+		var drawn := Vector2(art.texture(id).get_image().get_used_rect().size)
 		t.check(absf(drawn.x - sizes[id].x) <= 4.0 and absf(drawn.y - sizes[id].y) <= 4.0, true, "%s is drawn %s for a body of %s" % [id, drawn, sizes[id]])
 
 

@@ -10,6 +10,8 @@
 param(
     [string]$Apk,
     [string]$Web,
+    [string]$WebRuntime,
+    [string]$Godot = "$PSScriptRoot\godot.cmd",
     [switch]$SkipExport,
     [string]$CertSha256,
     [string]$AndroidSdk = "$env:LOCALAPPDATA\Android\Sdk"
@@ -22,12 +24,13 @@ $source = Join-Path $repo 'site'
 $out = Join-Path $build 'site'
 $utf8 = New-Object Text.UTF8Encoding $false
 
-$art = 'ark', 'asteroids', 'carriers', 'clamps', 'crane', 'crossbar', 'drive', 'gantries', 'hangar', 'hero_craft', 'hero_flame',
-'hero_scout', 'hero_shots', 'horizons', 'hull', 'logbook', 'orbit', 'rail', 'stars' | ForEach-Object { "$_.png" }
-$engine = 'index.js', 'index.wasm', 'index.pck', 'index.audio.worklet.js', 'index.audio.position.worklet.js'
+$art = 'ark', 'carriers', 'crane', 'crossbar', 'drive', 'hangar', 'hero_flame',
+'hero_scout', 'hull', 'orbit', 'stars' | ForEach-Object { "$_.png" }
+$engine = 'index.js', 'index.wasm', 'index.audio.worklet.js', 'index.audio.position.worklet.js'
 $pages = 'index.html', 'play\index.html', 'play\frame.html', '_headers'
 # Only these sources are public. A local draft or .env file must never reach a download.
-$assets = 'site.css', 'site.js', 'web.css', 'licenses\ui-sdk.txt', 'licenses\godot.txt',
+$assets = 'break-orbit.png', 'robots.txt', 'sitemap.xml',
+'site.css', 'site.js', 'web.css', 'licenses\ui-sdk.txt', 'licenses\godot.txt',
 'play\play.css', 'play\play.js', 'play\frame.css', 'play\frame.js'
 
 function Get-Sha256([string]$path) { (Get-FileHash $path -Algorithm SHA256).Hash.ToLowerInvariant() }
@@ -48,15 +51,23 @@ if ($exported) {
                 @{ Args = '--export-release', 'Web', (Join-Path $Web 'index.html'); File = (Join-Path $Web 'index.wasm') })) {
             if ($job.File -and (Test-Path $job.File)) { Remove-Item $job.File }
             Write-Host "godot $($job.Args -join ' ')"
-            & "$PSScriptRoot\godot.cmd" --headless --path $game @($job.Args) | Out-Null
+            & $Godot --headless --path $game @($job.Args) | Out-Null
             if ($LASTEXITCODE -ne 0) { throw "Godot failed: $($job.Args -join ' ')" }
             if ($job.File -and -not (Test-Path $job.File)) { throw "Godot did not write $($job.File)" }
         }
     }
 }
 if (-not (Test-Path $Apk -PathType Leaf)) { throw "No APK at $Apk" }
+# CI passes the smaller Godot runtime. A plain local export can still use the
+# standard template in the editor. The game pack always comes from this export.
+if (-not $WebRuntime) {
+    $compiled = Join-Path $build 'web-runtime'
+    $WebRuntime = if ($exported -and (Test-Path $compiled)) { $compiled } else { $Web }
+}
+$pack = Join-Path $Web 'index.pck'
+if (-not (Test-Path $pack -PathType Leaf)) { throw "Missing $pack" }
 foreach ($file in $engine) {
-    if (-not (Test-Path (Join-Path $Web $file))) { throw "The web export has no $file in $Web" }
+    if (-not (Test-Path (Join-Path $WebRuntime $file) -PathType Leaf)) { throw "Missing $file in $WebRuntime" }
 }
 
 # ---- facts, read from the files --------------------------------------------
@@ -96,9 +107,11 @@ if (-not ($debug -and $testKey)) { throw 'The page describes a test build signed
 $bytes = (Get-Item $Apk).Length
 $sha = Get-Sha256 $Apk
 $apkName = "break-orbit-$version-test-$($sha.Substring(0, 8)).apk"
-$wasm = (Get-Item (Join-Path $Web 'index.wasm')).Length
-$pck = (Get-Item (Join-Path $Web 'index.pck')).Length
-$hashes = ($engine | ForEach-Object { Get-Sha256 (Join-Path $Web $_) }) -join ''
+$wasm = (Get-Item (Join-Path $WebRuntime 'index.wasm')).Length
+$pck = (Get-Item $pack).Length
+$packId = (Get-Sha256 $pack).Substring(0, 12)
+$packName = "index-$packId.pck"
+$hashes = ($engine | ForEach-Object { Get-Sha256 (Join-Path $WebRuntime $_) }) -join ''
 $hasher = [Security.Cryptography.SHA256]::Create()
 $gameId = [BitConverter]::ToString($hasher.ComputeHash($utf8.GetBytes($hashes))).Replace('-', '').Substring(0, 8).ToLowerInvariant()
 
@@ -116,11 +129,11 @@ $facts = @{
     ABI          = '64-bit ARM'
     PERMISSIONS  = $(if ($permissions) { $permissions -join ', ' } else { 'None' })
     GAME_ID      = $gameId
-    GAME_BYTES   = "$($wasm + $pck)"
+    PACK_NAME    = $packName
     GAME_MB      = (($wasm + $pck) / 1MB).ToString('0.0', $inv)
     WASM_BYTES   = "$wasm"
     PCK_BYTES    = "$pck"
-    BUILD_ID     = "$gameId-$($sha.Substring(0, 8))"
+    BUILD_ID     = "$gameId-$packId-$($sha.Substring(0, 8))"
 }
 
 # ---- assemble --------------------------------------------------------------
@@ -136,12 +149,30 @@ if (Test-Path -LiteralPath $out) {
 foreach ($dir in 'art', 'licenses', 'downloads', "play\game\$gameId") { New-Item -ItemType Directory -Force (Join-Path $out $dir) | Out-Null }
 foreach ($file in $pages + $assets) { Copy-Item -LiteralPath (Join-Path $source $file) -Destination (Join-Path $out $file) }
 foreach ($file in $art + 'orbit_relay.ttf') { Copy-Item (Join-Path $repo "game\art\$file") "$out\art" }
-foreach ($file in $engine) { Copy-Item (Join-Path $Web $file) "$out\play\game\$gameId" }
+& $Godot --headless --path (Join-Path $repo 'game') --script (Join-Path $PSScriptRoot 'site-art.gd') -- (Join-Path $out 'art') | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'Could not extract the site sprites' }
+foreach ($file in $engine) { Copy-Item (Join-Path $WebRuntime $file) "$out\play\game\$gameId" }
+Copy-Item $pack "$out\play\game\$gameId\$packName"
 Copy-Item $Apk "$out\downloads\$apkName"
 
+# Inline the first paint, including the small display font. Hash LF-normalized
+# style text so the home page keeps its strict CSP on Windows and Linux.
+$font = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $repo 'game/art/orbit_relay.ttf')))
+$style = [IO.File]::ReadAllText((Join-Path $source 'site.css')).Replace("`r`n", "`n")
+$style = $style.Replace('art/orbit_relay.ttf', "data:font/ttf;base64,$font")
+$styleHash = [Convert]::ToBase64String($hasher.ComputeHash($utf8.GetBytes($style)))
 foreach ($page in $pages) {
     $path = Join-Path $out $page
     $text = [IO.File]::ReadAllText($path, $utf8)
+    if ($page -eq 'index.html') {
+        $text = $text.Replace('<link rel="stylesheet" href="site.css">', "<style>$style</style>")
+        $text = $text.Replace("style-src 'self'", "style-src 'self' 'sha256-$styleHash'")
+    } elseif ($page -eq 'play\index.html') {
+        $playStyle = $style.Replace('url("art/', 'url("../art/')
+        $bar = [IO.File]::ReadAllText((Join-Path $source 'play/play.css'))
+        $text = $text.Replace('<link rel="stylesheet" href="../site.css">', "<style>$playStyle</style>")
+        $text = $text.Replace('<link rel="stylesheet" href="play.css">', "<style>$bar</style>")
+    }
     foreach ($key in $facts.Keys) { $text = $text.Replace("{{$key}}", [Net.WebUtility]::HtmlEncode($facts[$key])) }
     [IO.File]::WriteAllText($path, $text, $utf8)
 }
@@ -154,13 +185,15 @@ $checkout = '(?i)' + (($repo -split '[\\/]+' | Where-Object { $_ } | ForEach-Obj
 foreach ($file in Get-ChildItem $out -Recurse -File) {
     $name = $file.FullName.Substring($out.Length + 1)
     if ($file.Extension -in '.idsig', '.keystore', '.jks', '.import', '.md', '.map') { $problems.Add("$name should not be published") }
-    if ($file.Extension -notin '.html', '.css', '.js', '.txt', '.pck', '' ) { continue }
+    if ($file.Extension -notin '.html', '.css', '.js', '.txt', '.xml', '.pck', '' ) { continue }
     $text = [IO.File]::ReadAllText($file.FullName, [Text.Encoding]::GetEncoding(28591))
     if ($file.Extension -in '.html', '.css', '' -and $text -match '\{\{.*?\}\}') { $problems.Add("$name still has $($Matches[0])") }
     foreach ($secret in '(?i)[a-z]:[\\/]+(Users|WebApps)\b', $checkout, '-----BEGIN', '\.keystore') {
         if ($text -cmatch $secret) { $problems.Add("$name contains '$($Matches[0])'") }
     }
     if ($file.Name -eq 'web.css' -or $file.Extension -notin '.html', '.css') { continue }
+    # Only canonical metadata points to production. All navigation stays relative.
+    $text = $text -creplace '<link rel="canonical" href="https://break-orbit\.pages\.dev/(?:play/)?">', ''
     $links = @([regex]::Matches($text, '(?:href|src)="([^"]*)"|url\("([^"]*)"\)') | ForEach-Object { $_.Groups[1].Value + $_.Groups[2].Value })
     foreach ($link in $links) {
         if ($link -match '^(https://cdn\.jsdelivr\.net/npm/@ui-sdk/web@|data:|#)') { continue }
@@ -179,5 +212,5 @@ if ($problems.Count) {
 
 Write-Host "site: $out"
 Write-Host "apk:  $apkName, $($facts.APK_BYTES) bytes, SHA-256 $sha"
-Write-Host "game: $gameId, $($facts.GAME_MB) MB"
+Write-Host "game: $gameId / $packId, $($facts.GAME_MB) MiB uncompressed"
 exit 0

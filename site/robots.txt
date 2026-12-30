@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://break-orbit.pages.dev/sitemap.xml

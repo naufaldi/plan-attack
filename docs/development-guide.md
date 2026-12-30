@@ -68,6 +68,8 @@ tools\godot.cmd --headless --path game --export-debug Android ../build/break-orb
 
 For T3 testing on this PC, check the shared emulator is free first. Run `powershell -NoProfile -File tools\emulator.ps1 -Panel` to boot the disposable read-only copy and install the APK. Open that running copy in the Device panel, launch Break Orbit there, and shut the copy down through the panel after the check.
 
+See the [before and after measurements](performance.md) for the web runtime build, local slow-3G test and repeatable six-chapter benchmark.
+
 ## 1. Try the flight on paper
 
 Draw the rails on a phone-sized rectangle. Put a coin near the bottom for Latch, a skiff halfway up and two scouts near the edges. Draw a straight line up from the coin for the nose gun. Slide the coin under the skiff, remove the skiff and slide a paper cell down the rail. On contact, add two diagonal lines to the coin's firing pattern.

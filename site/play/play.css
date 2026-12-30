@@ -1,7 +1,7 @@
 /* The play page: one bar, then the game in the tallest portrait frame that fits. */
 .play { --bar: 56px; height: 100dvh; display: grid; grid-template-rows: var(--bar) minmax(0, 1fr); overflow: hidden; background: var(--ink) url("../art/stars.png") 50% 0 / 720px auto; image-rendering: pixelated; }
 .bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right)); background: var(--ui-background); }
-.bar h1 { font-size: 1.125rem; line-height: 1; }
+.bar h1 { font-size: 1.125rem; line-height: 1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tools { display: flex; justify-content: end; gap: 4px; }
 .tool, .tool[data-slot="button"] { display: inline-flex; align-items: center; gap: 10px; justify-self: start; min-width: 48px; height: 48px; padding: 0 12px; border: 0; background: none; color: var(--ui-foreground); font: 400 0.9375rem/1 var(--display); text-transform: uppercase; text-decoration: none; }
 .tool:hover, .tool[data-slot="button"]:hover:not([data-disabled]) { background: var(--ui-muted); color: var(--mint); }
@@ -19,9 +19,14 @@
 .stage iframe:focus { outline-color: var(--mint); }
 .stage.dismissed iframe { pointer-events: none; }
 /* A phone's screen is the frame. */
-@media (max-width: 599px) {
+@media (max-width: 37.49em) {
+  .bar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; }
   .stage iframe, .notice { width: 100%; outline: 0; }
   .tools span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 22em) {
+  #exit { padding-inline: 5px; gap: 4px; }
+  .bar h1 { font-size: 0.9375rem; }
 }
 @media (max-height: 620px) { .play { --bar: 48px; } }
 
@@ -30,14 +35,13 @@
 .notice[hidden] { display: none; }
 .notice h2 { font-size: 1.625rem; }
 .notice p { max-width: 34ch; color: var(--ui-muted-foreground); }
-.notice .pad { background: none; width: 100%; height: calc(200 * var(--px)); max-height: 46vh; }
+.notice .pad { --px: 1px; background: none; width: 100%; height: 210px; }
 .notice .actions { justify-content: center; margin-block: 8px; }
 #amount { color: var(--ui-foreground); font-variant-numeric: tabular-nums; }
 .slow:empty { display: none; }
 
 /* Leave room for instructions and the slow-connection hint below browser chrome. */
 @media (max-height: 740px) {
-  #loading .pad { --px: 1px; }
   #loading { padding: 12px 16px; gap: 8px; }
 }
 @media (max-height: 590px) {
@@ -73,5 +77,5 @@
 }
 
 ui-progress { display: block; width: min(100%, 300px); }
-[data-slot="progress-track"] { display: block; height: 20px; padding: 4px; border: 2px solid var(--ui-input); background: var(--ui-muted); overflow: hidden; }
-[data-slot="progress-indicator"] { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--mint) 0 10px, #1d7766 10px 12px); }
+ui-progress-track, [data-slot="progress-track"] { display: block; height: 20px; padding: 4px; border: 2px solid var(--ui-input); background: var(--ui-muted); overflow: hidden; }
+ui-progress-indicator, [data-slot="progress-indicator"] { display: block; width: var(--ready, 0); height: 100%; background: repeating-linear-gradient(90deg, var(--mint) 0 10px, #1d7766 10px 12px); }

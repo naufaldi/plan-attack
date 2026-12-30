@@ -1,6 +1,6 @@
 // Runs the exported game. Loads no outside script. Talks only to play.js.
 const canvas = document.getElementById('canvas');
-const { game, wasm, pck } = document.body.dataset;
+const { game, pack, wasm, pck } = document.body.dataset;
 const tell = (message) => parent.postMessage(message, location.origin);
 
 const BASE = [360, 640]; // The game's base size (T2).
@@ -11,56 +11,35 @@ const MAX_SCALE = 4;
 const page = { pixelRatio: 1 };
 window.breakOrbitPage = page;
 
-// ProgressStore validates the JSON. Keep missing, oversized and unavailable
-// storage distinct so the game can warn without overwriting unknown data.
-const progressKey = 'break-orbit.progress';
-const maxProgressLength = 4096;
-window.BreakOrbitProgress = {
-  read() {
-    try {
-      const value = localStorage.getItem(progressKey);
-      if (value === null) return '';
-      return value.length > maxProgressLength ? '!' : value;
-    } catch {
-      return null;
-    }
-  },
-  write(value) {
-    if (typeof value !== 'string' || value.length > maxProgressLength) return false;
-    try {
-      localStorage.setItem(progressKey, value);
-      return true;
-    } catch {
-      return false;
-    }
-  },
-};
+// Keep the two keys independent and distinguish missing, invalid and blocked
+// storage. Only the game validates records and merges concurrent writes.
+function store(key, valid) {
+  return {
+    read() {
+      try {
+        const value = localStorage.getItem(key);
+        if (value === null) return '';
+        return valid(value) ? value : '!';
+      } catch {
+        return null;
+      }
+    },
+    write(value) {
+      if (!valid(value)) return false;
+      try {
+        localStorage.setItem(key, value);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+  };
+}
 
-// ArcadeStore validates the schema and merges records before writing. Limit
-// the bridge to one independent key and one byte per character.
-const arcadeKey = 'break-orbit.arcade';
-const arcadeText = value => typeof value === 'string' && value.length > 0
-  && value.length <= 4096 && !/[^\x01-\x7f]/.test(value);
-window.BreakOrbitArcade = {
-  read() {
-    try {
-      const value = localStorage.getItem(arcadeKey);
-      if (value === null) return '';
-      return arcadeText(value) ? value : '!';
-    } catch {
-      return null;
-    }
-  },
-  write(value) {
-    if (!arcadeText(value)) return false;
-    try {
-      localStorage.setItem(arcadeKey, value);
-      return true;
-    } catch {
-      return false;
-    }
-  },
-};
+const bounded = value => typeof value === 'string' && value.length <= 4096;
+window.BreakOrbitProgress = store('break-orbit.progress', bounded);
+window.BreakOrbitArcade = store('break-orbit.arcade',
+  value => bounded(value) && value.length > 0 && !/[^\x01-\x7f]/.test(value));
 
 let last = '';
 
@@ -149,8 +128,8 @@ async function run() {
     canvas,
     canvasResizePolicy: 0,
     executable: game,
-    mainPack: `${game}.pck`,
-    fileSizes: { [`${game}.wasm`]: Number(wasm), [`${game}.pck`]: Number(pck) },
+    mainPack: pack,
+    fileSizes: { [`${game}.wasm`]: Number(wasm), [pack]: Number(pck) },
     focusCanvas: true,
     args: [],
     gdextensionLibs: [],

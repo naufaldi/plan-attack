@@ -135,6 +135,7 @@ func test_endless_plays_a_lap_and_counts_lethal_win_once() -> void:
 		[Encounter.Outcome.WON, Main.Screen.LAUNCH, 2, first.ticks], "real pilot reaches lap card")
 	t.check([m.encounter.hull, m.encounter.rank, m.run_difficulty.level, m.notes.rows.size(), store.writes],
 		[first.hull, 1, 2, 0, 0], "only hull carries to Hard")
+	t.check(m.hud.stage_label.text, "LAP 2", "refresh label before the next flight")
 	m.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	t.tick_main(m, 10)
 	t.check([m.paused, m.state_ticks], [true, 0], "lap card pauses")
@@ -156,6 +157,7 @@ func test_endless_plays_a_lap_and_counts_lethal_win_once() -> void:
 	m._result_action(&"retry")
 	t.check([m.lap, m.prior_ticks, m.run_difficulty.level, m.encounter.hull],
 		[1, 0, 1, first.max_hull], "new survival attempt")
+	t.check([m.hud.stage_label.text, m.hud.gun_label.text], ["LAP 1", "GUN 1"], "retry refreshes both labels")
 	_win(m, 8900)
 	_quit(m)
 	t.check([m.arcade_page, store.writes, m.progress_store._snapshot, m.notes.totals.quit],

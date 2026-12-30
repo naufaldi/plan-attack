@@ -44,9 +44,6 @@ var _gun_heat := 0
 func _ready() -> void:
 	# The menu also paints the pause actions, above the dimmer but below Resume.
 	move_child(shade, 0)
-	if OS.has_feature("web"):
-		# The display font has no comma, plus or percent. A browser lends no system font.
-		menu.FONT.fallbacks = [ThemeDB.fallback_font]
 	band.draw.connect(_draw_rail_progress)
 	_pip_full = AtlasTexture.new()
 	_pip_full.atlas = HULL_TEX
@@ -61,7 +58,7 @@ func _ready() -> void:
 
 
 ## Called every frame and after every state change in Main.
-func refresh(main: Node) -> void:
+func refresh(main: Node, sync_menu := true) -> void:
 	_main = main
 	var encounter: Encounter = main.encounter
 	var paused: bool = main.paused
@@ -69,23 +66,27 @@ func refresh(main: Node) -> void:
 	status.visible = hud_active and encounter != null
 	if encounter != null:
 		band.queue_redraw()
-		for i in pips.size():
-			pips[i].visible = i < encounter.max_hull
-			pips[i].texture = _pip_full if i < encounter.hull else _pip_empty
-		gun_label.text = "GUN %d" % encounter.rank
-		stage_label.text = "STAGE %d" % (encounter.stage.chapter + 1)
-		if main.run_spec != null:
-			if main.run_spec.mode == &"daily":
-				stage_label.text = "DAILY"
-			elif main.run_spec.mode == &"endless":
-				# Reserve eight glyphs beside Pause. Cards retain the exact count.
-				stage_label.text = "LAP %d" % main.lap if main.lap < 1000 else "LAP 999+"
+		if encounter != _shown or encounter.hull != _shown_hull:
+			for i in pips.size():
+				pips[i].visible = i < encounter.max_hull
+				pips[i].texture = _pip_full if i < encounter.hull else _pip_empty
+		if encounter != _shown or encounter.rank != _shown_rank:
+			gun_label.text = "GUN %d" % encounter.rank
+		if sync_menu or encounter != _shown:
+			stage_label.text = "STAGE %d" % (encounter.stage.chapter + 1)
+			if main.run_spec != null:
+				if main.run_spec.mode == &"daily":
+					stage_label.text = "DAILY"
+				elif main.run_spec.mode == &"endless":
+					# Reserve eight glyphs beside Pause. Cards retain the exact count.
+					stage_label.text = "LAP %d" % main.lap if main.lap < 1000 else "LAP 999+"
 	_tint_changes(encounter)
 	pause_button.visible = hud_active and not paused
 	shade.visible = paused
 	resume_button.visible = paused and not main.confirming_end
 	resume_button.set_pressed_no_signal(paused and main._finger != main.NO_FINGER)
-	_sync_menu()
+	if sync_menu:
+		_sync_menu()
 
 
 ## One unpaused tick.
