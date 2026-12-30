@@ -366,16 +366,11 @@ static func _result(m: Control, s: Dictionary) -> void:
 		m.draw_rect(Rect2(Vector2.ZERO, s.visible_size).grow(20), Color(0.016, 0.04, 0.08, 0.72))
 	m._draw_panel(card, 9, m.STEEL if lost else m.MINT)
 	var subtitle := "DAILY  /  " + RunSpec.date_label(spec.day) + " UTC" if daily else "ENDLESS"
-	_line(m, card, y + 25, subtitle, 13, m.MINT)
-	_line(m, card, y + 57, "HULL LOST" if lost else "RAIL CLEAR", 23, m.IVORY)
+	_line(m, card, y + 19, subtitle, 13, m.MINT)
 	if lost:
-		var tip := LogBook.loss_tip(spec.chapter, s.damage_source)
-		_line(m, card, y + 91, tip[0], 15, m.AMBER)
-		var line_y := y + 115
-		for part: String in LogBook._wrap(tip[1], 13, card.size.x - 28):
-			_line(m, card, line_y, part, 13, m.IVORY)
-			line_y += 17
+		m._draw_loss_report(Rect2(card.position + Vector2(0, 17), card.size))
 	else:
+		_line(m, card, y + 57, "RAIL CLEAR", 23, m.IVORY)
 		_badge(m, Vector2(card.get_center().x, y + 110), 0, ACCENTS[0])
 	var best := _distance(s.records.laps, s.records.step)
 	if daily:
@@ -384,13 +379,14 @@ static func _result(m: Control, s: Dictionary) -> void:
 		if not lost:
 			_line(m, card, y + 164, "TIME  " + m._time(s.run_ticks), 19, m.IVORY)
 	else:
-		_line(m, card, y + 164, _distance(result.laps, result.step), 17, m.IVORY)
+		_line(m, card, y + 186, _distance(result.laps, result.step), 17, m.IVORY)
 	var prefix := "NEW BEST" if result.get("new_best", false) else "BEST"
-	_line(m, card, y + 194, prefix + "  /  " + best, 14, m.MINT)
+	var best_y := y + (194 if daily else 213)
+	_line(m, card, best_y, prefix + "  /  " + best, 14, m.MINT)
 	if s.arcade_session_only:
-		_line(m, card, y + 220, "ARCADE SAVE  /  SESSION ONLY", 11, m.AMBER)
+		_line(m, card, best_y + 22, "ARCADE SAVE  /  SESSION ONLY", 11, m.AMBER)
 	elif not daily:
-		_line(m, card, y + 220, "RETRY STARTS AT LAP 1", 11, m.MUTED)
+		_line(m, card, best_y + 22, "RETRY STARTS AT LAP 1", 11, m.MUTED)
 	if lost:
 		m._draw_button(&"retry", "RETRY", true, 20)
 	else:

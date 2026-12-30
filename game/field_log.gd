@@ -298,15 +298,15 @@ const LOSS_TIPS := {
 	&"bulwark": ["BULWARK", "GIVE ITS WIDE HULL SOME ROOM."],
 	&"skiff": ["SKIFF", "FIRE FROM BELOW. LEAVE ROOM TO TURN."],
 	&"escort": ["ESCORT", "MOVE ASIDE BEFORE IT DIVES."],
-	&"sentry": ["SENTRY", "SLIDE SIDEWAYS WHEN IT FLASHES."],
-	&"twin_sentry": ["TWIN SENTRY", "MOVE CLEAR OF BOTH MUZZLES."],
-	&"battery": ["LANE BATTERY", "LEAVE THE LIT LANE BEFORE IT FIRES."],
-	&"carriage_battery": ["CARRIAGE BATTERY", "STAY CLEAR OF ITS SLIDING BASE."],
-	&"turret": ["RAIL TURRET", "SLIDE PAST THE LAST SHOT."],
+	&"sentry": ["SENTRY", "SLIDE SIDEWAYS WHEN THE BARREL FLASHES."],
+	&"twin_sentry": ["TWIN ARC", "WHEN BOTH BARRELS GLOW, SLIP PAST THE PAIR."],
+	&"battery": ["BATTERY", "MOVE OUT FROM UNDER THE GLOWING BARREL."],
+	&"carriage_battery": ["CARRIAGE", "WHEN THE GUN STOPS SLIDING, MOVE TO ONE SIDE."],
+	&"turret": ["RAIL TURRET", "STAY WIDE FOR ALL THREE SHOTS."],
 	&"siege_tower": ["SIEGE TOWER", "KEEP SOME SPACE BELOW THE TOWER."],
 	&"heavy_shell": ["HEAVY SHELL", "MOVE SIDEWAYS AS THE BARREL FLASHES."],
-	&"clamp": ["CLAMP BEAM", "LEAVE THE STRIPED LANE BEFORE IT FIRES."],
-	&"wall": ["DEADBOLT WALL", "LINE UP WITH THE GAP BETWEEN SHOTS."],
+	&"clamp": ["DEADBOLT CLAMP", "DODGE THE GLOWING JAW. RETURN AFTER THE BEAM."],
+	&"wall": ["DEADBOLT DRIVE", "DROP BACK TO FIND THE GAP BETWEEN SHOTS."],
 	&"large": ["LARGE ASTEROID", "LEAVE ROOM FOR THE SPLIT."],
 	&"small": ["ROCK FRAGMENT", "SLIDE AWAY FROM THE DRIFTING ROCK."],
 	&"slab": ["WRECK SLAB", "TAKE THE OPEN SIDE OF THE SLAB."],
@@ -319,9 +319,20 @@ const LOSS_TIPS := {
 	&"hopper": ["HOPPER", "STEER THROUGH A GAP IN THE SHOTS."],
 	&"gate": ["ARC GATE", "WAIT FOR THE ARC TO GO DARK."],
 	&"warden": ["WARDEN", "MOVE ASIDE AND FIRE AT THE WARDEN."],
-	&"echo": ["ECHO", "MOVE AGAIN WHEN THE ECHO FLASHES."],
+	&"echo": ["ECHO", "STAY CLEAR OF THE SPOT THE LAST GUN AIMED AT."],
 	&"song": ["TRANSMITTER", "SLIDE AS THE TRANSMITTER FIRES."],
 	&"ring": ["CHOIR RING", "AIM FOR THE GAP IN THE RING."],
+}
+
+
+## Match the cause to the same picture the player can find in the Field Log.
+## Several attacks have a different name from the gun that fired them.
+const ATTACKERS := {
+	&"twin_sentry": &"foe_twin", &"carriage_battery": &"foe_carriage",
+	&"heavy_shell": &"foe_siege", &"siege_tower": &"foe_siege", &"wall": &"foe_drive",
+	&"slab": &"foe_wreck", &"block": &"foe_wreck", &"girder": &"foe_wreck", &"hull": &"foe_wreck",
+	&"sweep": &"foe_cutter", &"song": &"foe_transmitter", &"ring": &"foe_crown",
+	&"solar_flare": &"foe_sun_lamp", &"pale_admiral": &"foe_admiral", &"anchor_pulse": &"foe_anchor",
 }
 
 
@@ -330,6 +341,49 @@ static func loss_tip(chapter: int, source: StringName) -> Array:
 	if view != null and view.tips.has(source):
 		return view.tips[source]
 	return LOSS_TIPS.get(source, ["IMPACT", "TRY A SHORT SIDEWAYS SWIPE."])
+
+
+static func loss_threat(chapter: int, source: StringName, during_boss: bool) -> StringName:
+	var action: StringName = ATTACKERS.get(source, StringName("foe_" + String(source)))
+	if source == &"solar_flare" and during_boss:
+		action = &"foe_heliostat"
+	return action if roster(chapter).has(action) else &""
+
+
+static func draw_loss_portrait(canvas: Control, chapter: int, source: StringName, during_boss: bool, box: Rect2) -> bool:
+	var action := loss_threat(chapter, source, during_boss)
+	if action == &"":
+		return false
+	# The log groups all wreckage together. Show the piece that actually hit.
+	if action == &"foe_wreck":
+		Sprites.draw_clipped(canvas, source, box.get_center().round(), box)
+	else:
+		_portrait(canvas, chapter, action, box, false)
+	return true
+
+
+## Keep a two-part dodge together at the pause, or split it near the middle.
+static func loss_lines(text: String, width: float) -> PackedStringArray:
+	if Art.text_width(FONT, text, 13) <= width:
+		return PackedStringArray([text])
+	var best := INF
+	var lines := PackedStringArray()
+	for i in text.length():
+		if text[i] != " ":
+			continue
+		var left := text.left(i)
+		var right := text.substr(i + 1)
+		var a := Art.text_width(FONT, left, 13)
+		var b := Art.text_width(FONT, right, 13)
+		if maxf(a, b) > width:
+			continue
+		var cost := absf(a - b)
+		if left.ends_with(".") or left.ends_with(","):
+			return PackedStringArray([left, right])
+		if cost < best:
+			best = cost
+			lines = PackedStringArray([left, right])
+	return lines if not lines.is_empty() else _wrap(text, 13, width)
 
 
 static func story(chapter: int) -> Dictionary:

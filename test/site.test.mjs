@@ -47,8 +47,28 @@ test('game metadata names the real entry point without preloading the game', asy
   assert.equal(game['@type'], 'VideoGame');
   assert.equal(game.softwareVersion, '{{VERSION}}');
   assert.equal(game.image, poster);
+  assert.equal(game.name, 'Break Orbit');
+  assert.equal(game.isAccessibleForFree, true);
+  assert.equal(game.screenshot, base + 'flight/launch-rail.webp');
   assert.equal(game.url, base);
   assert.equal(game.potentialAction.target, base + 'play/');
   assert.match(home, /{{APK_SHA256}}/);
   assert.doesNotMatch(home, /<iframe|\.(wasm|pck)\b|(?:href|src)="(?:https?:)?\/\/[^"]+\.apk"/);
+});
+
+test('each of the six chapter controls opens a real portrait capture without script', async () => {
+  const home = await site('index.html');
+  const chapters = [...home.matchAll(/<input type="radio" name="chapter" id="([^"]+)"( checked)?>/g)];
+  assert.equal(chapters.length, 6);
+  assert.equal(chapters.filter(m => m[2]).length, 1);
+  for (const [, id] of chapters) {
+    const name = 'flight/' + id + '.webp';
+    assert.ok(home.includes('<label for="' + id + '">'));
+    assert.ok(home.includes('src="' + name + '" width="360" height="640" loading="lazy" alt="'));
+    const bytes = await readFile(new URL('../site/' + name, import.meta.url));
+    assert.equal(bytes.toString('ascii', 8, 16), 'WEBPVP8L');
+    // Lossless WebP stores width and height minus one in consecutive 14-bit fields.
+    const size = bytes.readUInt32LE(21);
+    assert.deepEqual([(size & 16383) + 1, ((size >>> 14) & 16383) + 1], [360, 640]);
+  }
 });

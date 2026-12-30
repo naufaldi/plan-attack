@@ -24,12 +24,14 @@ $source = Join-Path $repo 'site'
 $out = Join-Path $build 'site'
 $utf8 = New-Object Text.UTF8Encoding $false
 
-$art = 'ark', 'carriers', 'crane', 'crossbar', 'drive', 'hangar', 'hero_flame',
-'hero_scout', 'hull', 'orbit', 'stars' | ForEach-Object { "$_.png" }
+$art = 'ark', 'carriers', 'crane', 'emblems', 'gun_select', 'hangar', 'hero_flame',
+'hero_scout', 'hull', 'orbit', 'stars', 'viper_guns' | ForEach-Object { "$_.png" }
 $engine = 'index.js', 'index.wasm', 'index.audio.worklet.js', 'index.audio.position.worklet.js'
 $pages = 'index.html', 'play\index.html', 'play\frame.html', '_headers'
 # Only these sources are public. A local draft or .env file must never reach a download.
 $assets = 'break-orbit.png', 'robots.txt', 'sitemap.xml',
+'flight\launch-rail.webp', 'flight\scrap-belt.webp', 'flight\relay-crown.webp',
+'flight\solar-furnace.webp', 'flight\ghost-fleet.webp', 'flight\event-horizon.webp',
 'site.css', 'site.js', 'web.css', 'licenses\ui-sdk.txt', 'licenses\godot.txt',
 'play\play.css', 'play\play.js', 'play\frame.css', 'play\frame.js'
 
@@ -146,11 +148,14 @@ if (Test-Path -LiteralPath $out) {
     }
     Remove-Item -LiteralPath $out -Recurse -Force
 }
-foreach ($dir in 'art', 'licenses', 'downloads', "play\game\$gameId") { New-Item -ItemType Directory -Force (Join-Path $out $dir) | Out-Null }
+foreach ($dir in 'art', 'flight', 'licenses', 'downloads', "play\game\$gameId") { New-Item -ItemType Directory -Force (Join-Path $out $dir) | Out-Null }
 foreach ($file in $pages + $assets) { Copy-Item -LiteralPath (Join-Path $source $file) -Destination (Join-Path $out $file) }
 foreach ($file in $art + 'orbit_relay.ttf') { Copy-Item (Join-Path $repo "game\art\$file") "$out\art" }
-& $Godot --headless --path (Join-Path $repo 'game') --script (Join-Path $PSScriptRoot 'site-art.gd') -- (Join-Path $out 'art') | Out-Null
+$artOutput = & $Godot --headless --path (Join-Path $repo 'game') --script (Join-Path $PSScriptRoot 'site-art.gd') -- (Join-Path $out 'art')
 if ($LASTEXITCODE -ne 0) { throw 'Could not extract the site sprites' }
+$rotation = @($artOutput | Where-Object { $_ -clike 'DAILY=*' })
+if ($rotation.Count -ne 1) { throw 'Godot did not provide the Daily rotation.' }
+$facts.DAILY_ROTATION = $rotation[0].Substring(6)
 foreach ($file in $engine) { Copy-Item (Join-Path $WebRuntime $file) "$out\play\game\$gameId" }
 Copy-Item $pack "$out\play\game\$gameId\$packName"
 Copy-Item $Apk "$out\downloads\$apkName"
@@ -187,13 +192,18 @@ foreach ($file in Get-ChildItem $out -Recurse -File) {
     if ($file.Extension -in '.idsig', '.keystore', '.jks', '.import', '.md', '.map') { $problems.Add("$name should not be published") }
     if ($file.Extension -notin '.html', '.css', '.js', '.txt', '.xml', '.pck', '' ) { continue }
     $text = [IO.File]::ReadAllText($file.FullName, [Text.Encoding]::GetEncoding(28591))
-    if ($file.Extension -in '.html', '.css', '' -and $text -match '\{\{.*?\}\}') { $problems.Add("$name still has $($Matches[0])") }
+    if ($file.Extension -in '.html', '.css', '.txt', '.xml', '' -and $text -match '\{\{.*?\}\}') { $problems.Add("$name still has $($Matches[0])") }
     foreach ($secret in '(?i)[a-z]:[\\/]+(Users|WebApps)\b', $checkout, '-----BEGIN', '\.keystore') {
         if ($text -cmatch $secret) { $problems.Add("$name contains '$($Matches[0])'") }
     }
     if ($file.Name -eq 'web.css' -or $file.Extension -notin '.html', '.css') { continue }
     # Only canonical metadata points to production. All navigation stays relative.
-    $text = $text -creplace '<link rel="canonical" href="https://break-orbit\.pages\.dev/(?:play/)?">', ''
+    if ($file.Name -eq 'index.html') {
+        $route = ($name -replace '\\', '/') -replace 'index\.html$', ''
+        $canonical = '<link rel="canonical" href="https://break-orbit.pages.dev/' + $route + '">'
+        if (-not $text.Contains($canonical)) { $problems.Add("$name needs $canonical") }
+        $text = $text.Replace($canonical, '')
+    }
     $links = @([regex]::Matches($text, '(?:href|src)="([^"]*)"|url\("([^"]*)"\)') | ForEach-Object { $_.Groups[1].Value + $_.Groups[2].Value })
     foreach ($link in $links) {
         if ($link -match '^(https://cdn\.jsdelivr\.net/npm/@ui-sdk/web@|data:|#)') { continue }

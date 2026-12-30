@@ -4,10 +4,6 @@ const FRAMES := {
 	"hero_craft": Rect2i(448, 0, 224, 576),
 	"hero_shots": Rect2i(0, 896, 96, 224),
 	"rail": Rect2i(112, 0, 112, 544),
-	"asteroids": Rect2i(0, 0, 1024, 128),
-	"gantries": Rect2i(229, 845, 110, 120),
-	"clamps": Rect2i(0, 0, 120, 192),
-	"logbook": Rect2i(343, 0, 31, 40),
 }
 
 
@@ -18,12 +14,6 @@ func _initialize() -> void:
 	var frames := {
 		"planet": sky.get_region(Rect2i(0, 440, 170, 500)),
 		"ringed": sky.get_region(Rect2i(440, 340, 280, 250)),
-		"launch": sky.get_region(Rect2i(0, 525, 360, 176)),
-		"belt": sky.get_region(Rect2i(720, 284, 360, 176)),
-		"crown": sky.get_region(Rect2i(1080, 340, 360, 220)),
-		"furnace": sky.get_region(Rect2i(1080, 410, 360, 176)),
-		"fleet": sky.get_region(Rect2i(720, 510, 360, 176)),
-		"horizon": sky.get_region(Rect2i(0, 220, 360, 176)),
 	}
 	for name in FRAMES:
 		var sheet := Image.load_from_file(art.path_join(name + ".png"))
@@ -33,4 +23,14 @@ func _initialize() -> void:
 			printerr("Cannot save site art ", name)
 			quit(1)
 			return
+	# Export the rotation once. The static page only has to choose the UTC day.
+	var rotation := []
+	for day in RunSpec.DAILY_V1.size():
+		var flight := RunSpec.daily(day)
+		var ship := Main.FIGHTERS[flight.fighter_index]
+		rotation.append({
+			"index": flight.fighter_index, "fighter": ship.title,
+			"gun": ship.mode_title(flight.gun), "pattern": flight.pattern_name(),
+		})
+	print("DAILY=" + JSON.stringify(rotation))
 	quit()

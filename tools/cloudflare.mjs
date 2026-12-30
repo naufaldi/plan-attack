@@ -53,6 +53,7 @@ async function pack() {
     throw new Error('Unexpected APK or game path. Rebuild the site with tools/site.ps1.');
   }
   for (const file of ['_headers', 'index.html', 'play/index.html', 'play/frame.html',
+    'break-orbit.png', 'robots.txt', 'sitemap.xml',
     wasm.replace(/\.wasm$/, '.js')]) {
     if (!names.includes(file)) throw new Error(`Missing ${file}. Rebuild the site with tools/site.ps1.`);
   }
