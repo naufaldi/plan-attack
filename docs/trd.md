@@ -2,7 +2,7 @@
 
 The [product requirements](prd.md) define the campaign. This document describes the six chapters, their shared deterministic simulation, Android and web exports, and Cloudflare publishing. See the [implementation plan](implementation-plan.md) for test and playtest gates. Release performance on phones remains unmeasured.
 
-Both specs are [the agreement](prd.md#the-agreement). T1 to T31 are fixed, and so are values marked †. Values marked *tentative* are for playtests to tune. Changing anything fixed needs Naufaldi's agreement, plus a matching update to the spec and its issues.
+Both specs are [the agreement](prd.md#the-agreement). T1 to T40 are fixed, and so are values marked †. Values marked *tentative* are for playtests to tune. Changing anything fixed needs Naufaldi's agreement, plus a matching update to the spec and its issues.
 
 ## Stack
 
@@ -59,13 +59,13 @@ Overlaps are circle, capsule and rectangle checks inside `step`, not `Area2D` si
 
 ## States
 
-**T5.** Load progress before hangar input. Entering CLEAR once commits a valid clear (T32). Only the states and transitions below exist.
+**T5.** Load records before hangar input. Entering campaign CLEAR once commits a valid clear (T32). The table describes Campaign. T36 extends it for Arcade.
 
 ### Screen, owned by `Main`
 
 | State | Leaves when | Goes to |
 | --- | --- | --- |
-| `FIGHTER`, the hangar, where the app opens | Continue / any selector | `MAP` / stays, changing the craft, its gun mode or the difficulty |
+| `FIGHTER`, the hangar, where the app opens | Choose / any selector | `MAP` / stays, changing the craft, its gun mode or the difficulty |
 | `MAP` | Step through chapters / Launch / Back / Log or sector pin | `MAP` with a new briefing / `LAUNCH` for an open chapter / `FIGHTER` / Field Log overlay |
 | `LAUNCH` | Drop animation ends (2.0 s, tentative) | `PLAYING`, clock at 0:00 |
 | `PLAYING` | Outcome is won / lost | `VICTORY` / `LOST` |
@@ -73,12 +73,12 @@ Overlaps are circle, capsule and rectangle checks inside `step`, not `Area2D` si
 | `LOST` | Retry / Map, enabled after 0.8 s (tentative) | `PLAYING` with a new encounter / `MAP` |
 | `CLEAR` | Next chapter / Replay / Map | `MAP` on the next chapter when one exists / `PLAYING` with a fresh encounter on this chapter / `MAP` |
 
-Pause is a flag allowed only in `LAUNCH`, `PLAYING` and `VICTORY`. While it is set, neither the encounter nor the launch and victory animations advance.
+Pause applies during `LAUNCH`, `PLAYING`, `VICTORY` and lap cards. While it is set, neither the encounter nor the launch and victory animations advance.
 
 `MAP` owns a Field Log overlay with `log_open`, `log_tab` (0 Route, 1 Craft, 2 Threats), `log_sector` (0 to 3) and `log_threat`, a `StringName` that defaults to `&"foe_scout"`. Tab changes keep the selected threat. Only the tabs, portraits and Close accept touches while the overlay is open. Close or Android Back returns to the map and resets the selection.
 
 - [`NOTIFICATION_APPLICATION_PAUSED` and `NOTIFICATION_APPLICATION_FOCUS_OUT`](https://docs.godotengine.org/en/stable/classes/class_node.html) set pause. They can both arrive, so setting it twice is harmless. Returning to the app never clears it. Only the Resume button does. On Android, Godot sends neither when the notification shade or a system dialog covers the game, so `Main` also reads the activity's window focus before each tick.
-- Turn off `quit_on_go_back`. Back pauses in a pausable state. On `MAP` it returns to `FIGHTER`. On `LOST` and `CLEAR` it goes to `MAP`. If already paused, or on `FIGHTER`, it leaves the app.
+- Turn off `quit_on_go_back`. Back pauses in a pausable state. On `MAP` it returns to `FIGHTER`. On results it returns to Map or Arcade. On pause it must never silently end a run. Back dismisses a confirmation before any underlying action. On `FIGHTER` it leaves the app.
 - `Main` creates the encounter when Launch, Retry or Replay is tapped, using the chosen fighter and its selected gun mode. During `LAUNCH` it isn't stepped, so the clock stays at 0:00.
 - Choose, Launch, Retry, Next Chapter, Replay and Map act once. The state changes on the first tap, so a second tap finds nothing to do.
 - On `MAP` with the Field Log open, Back closes the log instead of leaving the map. Log actions are ignored on every other screen.
@@ -88,7 +88,7 @@ Pause is a flag allowed only in `LAUNCH`, `PLAYING` and `VICTORY`. While it is s
 
 - A cold start selects Rail Sweeper, Twin, Normal and the highest open chapter. A missing save opens only Launch Rail. Each fighter keeps its own gun selection.
 - A clear opens at most the next chapter. Replaying an earlier one cannot reduce the highest unlock. The map and the launch handler both respect the lock. Changing the loadout keeps the player’s progress.
-- Retry and Replay rebuild the same chapter from the run’s difficulty. Both keep the fighter and mode and start at rank 1 with full hull. Stored session choices never change combat tuning. Only T32 writes local records.
+- Retry and Replay rebuild the same chapter from the run’s difficulty. Both keep the fighter and mode and start at rank 1 with full hull. Stored session choices never change combat tuning. T32 owns campaign records and T38 owns Arcade records.
 - The hangar draws the selected gun from the same `Fighter` data the fight uses, including the selected mode, so the preview can't disagree with the game. It plays no shot sounds. [T10](#art-and-depth) says how it looks.
 
 ### Fight, owned by `Encounter`
@@ -232,9 +232,9 @@ Times are when things enter. An enemy that isn't destroyed leaves at the time sh
 | W1 | 0:00 two scouts cross, one from each side · 0:02.5 sentry x 230, flash 0:05, leaves 0:08.5 · 0:03.5 scout crosses from the right · 0:05 scout crosses from the left |
 | W2 | 0:09.5 sentry x 130, flash 0:12, leaves 0:15.5 · scouts drop 0:12.5 x 80, 0:13.3 x 110, 0:14.1 x 80 |
 | W3 | 0:20 skiff crosses from the left edge to the right at y 160, 40 units/s, gone by 0:30.2 · flanks at ticks 1370 (x 244) and 1590 (x 116) |
-| W4 | 0:30 and 0:33 scout pairs drop at x 95 and 265 · 0:30 sentry x 332 flashes 0:32.5, fires 0:33.1 and leaves tick 2099 · 0:35 Rail Turret x 292, y −19, charges 0:36.5, 0:39 and 0:41.25 · 0:41 flanks x 116 and 244 split around a twin-arc sentry x 180, which flashes 0:42.6, 0:44.4 and 0:46.25, leaves 0:47.2 · 0:41.5 weave scouts drop x 95 and 265 · 0:45.5 Small Asteroid x 265, y −12, drift (−26, 125) and Large Asteroid x 105, y −22, drift (14, 72) |
-| W5 | 0:52 bulwark drops x 180 · 0:53.2 fixed battery x 180, y 130, warnings 0:54.4, 0:56.7, 0:58.9, 1:01.2 and 1:03.2, leaves 1:04.5 · 0:57.5 Small Asteroid x 295, y −12, drift (−28, 120) · 0:59.5 scout drops x 120 · 1:01 weave scout drops x 245 |
-| W6 | 1:05 left Rail Turret x 68, y −19, charges 1:06.5, 1:09.4 and 1:12.3 · 1:05 carriage battery x 300, y 130, `rail_xs` 240, 180, 120, 180, 235, warnings 1:07.8, 1:10.75, 1:13.7, 1:16 and 1:18.2, leaves 1:19.5 · 1:06.5 scout drops x 180 · 1:10.5 Large Asteroid x 180, y −22, drift (8, 70) · 1:12 scout crosses from the right · 1:14 weave scout drops x 200 · 1:16 scout crosses from the left |
+| W4 | 0:30 and 0:33 scout pairs drop at x 95 and 265 · 0:30 sentry x 332 flashes 0:32.5, fires 0:33.1 and leaves tick 2099 · 0:35 Rail Turret x 292, y −19, charges 0:36.5, 0:39 and 0:41.25 · 0:41 flanks x 116 and 244 split around a twin-arc sentry x 180, which flashes 0:42.6, 0:44.4 and 0:46.25, leaves 0:47.2 · 0:41.5 weave scouts drop x 95 and 265 · 0:45.5 Large Asteroid x 105, y −22, drift (14, 72) · 0:49 Small Asteroid x 265, y −12, drift (−26, 125) |
+| W5 | 0:52 bulwark drops x 180 · 0:53.2 fixed battery x 180, y 130, warnings 0:54.4, 0:56.7, 0:58.9, 1:01.2 and 1:03.2, leaves 1:04.5 · 0:57.5 Small Asteroid x 295, y −12, drift (−28, 120) · 0:59.5 scout drops x 120 · 1:02 weave scout drops x 265 |
+| W6 | 1:05 left Rail Turret x 68, y −19, charges 1:06.5, 1:09.4 and 1:12.3 · 1:05 carriage battery x 300, y 130, `rail_xs` 240, 180, 120, 180, 235, warnings 1:07.8, 1:10.75, 1:13.7, 1:16 and 1:18.2, leaves 1:19.5 · 1:06.5 scout drops x 180 · 1:10.5 Large Asteroid x 180, y −22, drift (8, 70) · 1:12 scout crosses from the right · 1:14 weave scout drops x 200 · tick 4630 scout flanks from x 244 |
 | W7 | 1:20 bulwark drops x 120 · 1:21 escort skiff enters at the top, x 300, straight down at 85 units/s, pauses 60 ticks at y 221.1 then continues, gone 1:30.1 · 1:21.5 twin-arc sentry x 120, flashes 1:23, 1:24.8, 1:26.7 and 1:28.5, leaves 1:30.5 · 1:28.5 Small Asteroid x 185, y −12, drift (20, 125) · 1:30 scout drops at x 30 and another crosses from the right · 1:30.5 twin-arc sentry x 30, flashes 1:32, 1:33.75 and 1:35.4, leaves 1:36.7 · 1:32 (tick 5520) Small Asteroid x 110, y −12, drift (24, 120), leaves before W8 |
 | W8 | 1:38 Siege Tower x 136, y −24, charges 1:39.3, 1:41.8, 1:44.3 and 1:46.8 · 1:38.4 bulwark drops x 156, which leaves x 112 to 132 of the tower open · 1:39.4 twin-arc sentry x 260, flashes 1:40.9, 1:43.4, 1:45.9 and 1:48.4, leaves 1:49.3 · 1:39.5 scout crosses from the left · 1:41.5 Large Asteroid x 205, y −22, drift (−14, 72) · 1:46 weave scout drops x 265 |
 | W9 | 1:50 clear the arena including asteroids and fragments · 1:53 clamps close · 1:55 left `(90, 140)` and 1:57 right `(270, 140)` harmless local clamp previews |
@@ -246,7 +246,7 @@ Times are when things enter. An enemy that isn't destroyed leaves at the time sh
 | Tower | 2190, 2340, 2475, 3990, 4165, 4340, 5960, 6110, 6260, 6410 |
 | Battery | 3265, 3400, 3535, 3670, 3790, 4070, 4245, 4420, 4560, 4690 |
 
-Total: 51 scheduled enemies. By base kind: 30 scout-role, 7 sentry-role, 2 battery-role, 2 skiff-role, 3 turret-role and 7 asteroid-role. By subtype: 22 plain scouts (four flank passes), 5 weave scouts, 3 bulwarks, 3 sentries, 4 twin-arc sentries, 1 battery, 1 carriage battery, 1 skiff, 1 escort skiff, 2 Rail Turrets, 1 Siege Tower, 4 Small Asteroids and 3 Large Asteroids. Sentries hover at y 150 and batteries sit at y 130; Large Asteroid destruction adds two Small fragments not in the spawn count.
+Total: 51 scheduled enemies. By base kind: 30 scout-role, 7 sentry-role, 2 battery-role, 2 skiff-role, 3 turret-role and 7 asteroid-role. By subtype: 22 plain scouts (five flank passes), 5 weave scouts, 3 bulwarks, 3 sentries, 4 twin-arc sentries, 1 battery, 1 carriage battery, 1 skiff, 1 escort skiff, 2 Rail Turrets, 1 Siege Tower, 4 Small Asteroids and 3 Large Asteroids. Sentries hover at y 150 and batteries sit at y 130; Large Asteroid destruction adds two Small fragments not in the spawn count.
 
 **Two timings carry the opening.** Recheck both on paper before changing them.
 
@@ -288,6 +288,7 @@ This budget is for Launch Rail on Normal and is worked out from the spawn list a
 - Draw at one art pixel per unit. Don't rotate, flip or scale sprites at runtime. Draw the frames instead.
 - Back to front: stars, distant structures, rail and parked transports, ship shadows and grounded tower shadows, active beams, enemies, explosions, friendly shots, the fighter, cells, enemy shots, HUD.
 - Background layers scroll at 0.1, 0.4 and 1.0 of rail speed (tentative) and never affect the rules.
+- Use the viewport clear color for empty space. Skip a covered star layer only while the opaque Launch Rail sky fills the view. Keep the stars behind the sky on tall displays. Tests check the sky's opacity and that trimmed truss and projectile frames retain all painted pixels.
 - The five banks in `interceptors.png` follow the scout's lateral displacement. Its two other frames carry the standard and twin sockets. `breeches.png` has 19 poses in 10-degree steps. Each fighter has five banking frames. [T26](#motion) picks one from sideways speed. Each has separate lit-barrel art for each rank. Its shadow is the same silhouette at a fixed offset.
 - Tell the fighters apart by outline, not color. Latch is short with a forked nose. The Sweeper is blunt with two barrels set apart. Viper is a narrow dart with a needle nose and forward-swept wings. All share the same bright center and solid-hull capsule.
 - Approximate sizes in units: each fighter 56, scout 28, weave scout 28, bulwark 48×40, sentry 36, twin-arc sentry 36, battery 40, carriage battery 40, skiff 48, escort skiff 48, cell 24, enemy shot 10, heavy siege shell 18 (radius 9), clamp 64×80, drive 72×56, Rail Turret 38, Siege Tower 48, Small Asteroid 24, Large Asteroid 48×44 (tentative).
@@ -329,7 +330,7 @@ Depth comes from four drawn cues, the same on every object:
 - Draw every enemy's muzzle light after all enemy bodies, so a bulwark flying ahead of a gun never hides its warning.
 - Keep active beams in their existing drawing order under enemies, the fighter and enemy shots so threats stay readable.
 - On a loss, the lethal active beam stays visible as the frozen causal hazard through the hold, including after its battery or clamp is canceled, using the `hull_hit.lethal_stripe` reference. A lethal shot stays visible the same way using `hull_hit.lethal_shot` (heavy shell, turret shot, sentry shot or wall pellet) and its frozen `at`, then clears on Retry/Replay.
-- Live shots stay solid red with dark outlines. A blocked hit produces one small pale glint while the fighter is shielded. A spent pellet continues as dim debris. A beam that cost a hull point only shows the damage spark for that strike.
+- Live shots stay solid red with dark outlines. Short trails use the previous step and draw behind all live shots. Wall rows have no trails. The sentry glow advances in four steps at the muzzle. A blocked hit produces one small pale glint while the fighter is shielded. A spent pellet continues as dim debris. A beam that cost a hull point only shows the damage spark for that strike.
 - Events carry the coordinates used for drawing and collision. `sentry_flash` and `sentry_fired` carry `at` and `muzzles` plus `directions`; `turret_charge` carries `enemy_id`, `kind`, `variant`, `at`, `muzzles` and `directions` for every barrel; `turret_fired` carries the same fields for the one barrel that fired, with `count` 1, `index` and `barrel`; `stripe_warning`/`stripe_strike` carry `center_x`, `top` and `width`; `hull_hit` carries `cause`, `at`, `damage` and lethal reference on the last hull point; `asteroid_split` carries the parent `enemy_id`, `at` and the two fragment positions/velocities.
 
 ### Route sectors and progress
@@ -470,7 +471,7 @@ The hangar is a tall bay over a control panel:
 | Name row | **<**, the craft's name and role, **>**. Three small marks show which of the three it is |
 | Bars | HULL, SPEED, FIREPOWER and COVERAGE, five steps each, with the value beside them |
 | Selectors | Two gun buttons with icons, then EASY, NORMAL and HARD. The chosen one has a filled plate, a bright edge and a tab, so it reads without color |
-| **CONTINUE** | The one strong button |
+| **Choose** / **Arcade** | Primary map action and secondary Arcade action |
 
 - Every control reaches 48 dp at 360×640 and 360×800, including 1.25 display scale and cutouts. Nothing overlaps.
 - The map repeats the craft, gun and difficulty before Launch.
@@ -529,10 +530,11 @@ New shot cues stay below the warning level in amplitude; `warn_heavy` stays audi
 
 - `site/` holds plain HTML, CSS and JavaScript with no package manager. `tools\site.ps1` exports the APK and the web game from the same checkout, then writes the finished site to `build/site/`. Git ignores it.
 - The script reads the APK's facts with `aapt2` and checks its signature with `apksigner`. It fills them into the page as escaped text. It stops on a wrong package name, a missing file or link, a leftover token, or a local path or key in the output.
-- Art and the display font are copied from `game/art/` at build time, so the site never holds a second copy. Sprites appear at whole-number CSS scales with `image-rendering: pixelated`.
+- Build the site art from the game originals. `tools/site-art.gd` extracts only the frames the page uses from larger sheets as lossless WebP. Small images stay as PNG. Render sprites at whole-number CSS scales with `image-rendering: pixelated`. The two public pages inline the display font and their styles so the first screen can paint before optional SDK assets arrive. The home page hashes its inline CSS into the content security policy.
 - Interface parts come from UI SDK for the web, pinned to one version. `site/web.css` is its unmodified stylesheet. Its script loads from the pinned CDN address with an integrity hash. Links and buttons still work if that script never arrives.
-- Every address is relative. The APK and the game sit in names that include a hash, so a cached page never pairs with another build's files.
-- A policy in each page limits scripts to the site and the pinned UI SDK path. The play page also allows inline styles, because UI SDK's progress bar sets its width with one. The frame that runs the game loads no outside script. `site/_headers` sets file types, caching and framing rules for static Cloudflare Pages responses. T30 covers the two streamed files.
+- Keep navigation and file links relative. Canonicals, Open Graph, large social cards, game metadata and the sitemap identify the public Cloudflare URLs. Only the home and Play pages belong in the sitemap. The engine frame stays out of search. The 1200 × 630 social image is separate from the page art.
+- Give the engine files a shared directory named from their combined hash. Name the game pack from its own hash so game-only changes can reuse the cached engine. Save every scene node's `unique_id` so exporting the same game again preserves the pack address. Keep the APK hash in the download name.
+- A policy in each page limits scripts to the site and the pinned UI SDK path. The play page also allows inline styles, because UI SDK's progress bar sets its width with one. The frame that runs the game loads no outside script. `site/_headers` sets file types, caching and framing rules for static Cloudflare Pages responses. T30 covers the three streamed files.
 - GitHub Actions builds the game on Windows, then checks the Pages package on Linux before publishing (T29). The legacy Netlify site remains on its existing build.
 
 **T28.** The browser build is a second export of the same project.
@@ -541,28 +543,30 @@ New shot cues stay below the warning level in amplitude; `warn_heavy` stays audi
 - `site/play/index.html` owns the loading, error and too-small messages and the buttons. `site/play/frame.html` runs the engine in a same-origin frame, so page controls never share a script or a layer with the game.
 - **Size.** The page sets the canvas size (`canvasResizePolicy` 0), so T2's whole-number scaling still holds. The game renders at a whole-number scale and the browser fits the picture to the frame. That scale is the largest one that fits, or the next one up when the largest would fill less than 85% of the frame, or 97% at a scale of 1. A canvas that isn't an exact multiple of the base size would get a black margin.
 - **Touch size.** `HUD` reads how many canvas pixels make one CSS pixel from the frame, and treats a CSS pixel as 1 dp.
-- **Text.** The display font leaves out a few marks, such as the comma and percent sign. Android supplies them from a system font. A browser doesn't, so the web build falls back to Godot's built-in font.
+- **Text.** Bundle all marks used by the game in Orbit Relay, including the comma, apostrophe, plus and percent signs. No platform font is required.
+- **Progress.** Pass the versioned pack and its exact byte size alongside the engine size to Godot. Report the percentage of decoded bytes, since neither the network encoding nor the cache state is known in advance. Use real progress for the stall timer even when the displayed integer has not changed. On slow loads, show brief flight tips. Never delay the first playable frame.
 - **Input.** `emulate_touch_from_mouse` is on for the web, so a held mouse button is the steering finger. The frame hides key presses from the engine. The game uses none, and the engine would otherwise block Tab and the browser's shortcuts.
 - **Pause.** `Main` also pauses on `NOTIFICATION_WM_WINDOW_FOCUS_OUT`, because the web build never sends `APPLICATION_FOCUS_OUT`. When the tab hides, the window loses focus or the frame gets too small, the frame takes focus off the canvas, which sends that notification.
-- **Session controls.** Once the game starts, Restart and Exit ask before discarding the attempt and preserve stored progress. Cancel and Escape leave the same game paused until Resume. During loading or after a failure, retry immediately. Each load gets a fresh frame so messages from an earlier attempt cannot replace the new game.
+- **Session controls.** Once the game starts, Restart and Exit ask before discarding the attempt and unsaved notes, and preserve stored progress. Cancel and Escape leave the same game paused until Resume. During loading or after a failure, retry immediately. Each load gets a fresh frame so messages from an earlier attempt cannot replace the new game.
 - **Graphics recovery.** A WebGL 2 context can start and still display a black screen. A visible, focused frame checks a tiny local copy of the game at startup. A picture with color ends the check. Three opaque black samples a second apart show Try again and the APK link. Hidden, unreadable or inconclusive samples leave the game alone. No pixels leave the page.
 - **Sound** starts with the player's first press, as browsers require.
 - T12's target is for phones and stays unmeasured there. Report browser measurements with the computer they came from.
 
 **T29.** `.github/workflows/site.yml` tests, builds and publishes the site on GitHub Actions.
 
+- **Web runtime.** Build a single-threaded Godot 4.8 release template on Linux with `tools/web-template.sh`. Cache only the four runtime files, keyed by that script and `tools/web-profile.json`. Keep GDScript, WebGL 2, JavaScriptBridge, text, textures and audio. The [build notes](performance.md) explain the optional local setup. The Windows export supplies the game pack in both cases.
 - **Pull requests to `main`** run the four test shards and export both builds on Windows with a throwaway signing key. The plain site artifact lasts one day. No production secrets are shared with a pull request. It cannot publish.
 - **Pushes to `main`** perform the same build with the shared test key. This includes merges. The signing step checks the known certificate with `tools/site.ps1 -CertSha256` so existing app installs can update. The signing job removes its temporary key even after failure.
-- **Packing** runs on Ubuntu for both events. The job uses the plain site artifact, packs it with `node tools/cloudflare.mjs`, serves it on loopback with Wrangler and checks it with `node tools/check-live.mjs build/site http://127.0.0.1:8788/`. It receives no deployment environment or production credential. On a push, the two artifacts are kept for seven days.
+- **Packing** runs on Ubuntu for both events. Run `node --test test/*.test.mjs`, pack the plain site artifact with `node tools/cloudflare.mjs`, serve it on loopback with Wrangler and check it with `node tools/check-live.mjs build/site http://127.0.0.1:8788/`. This job receives no deployment environment or production credential. On a push, the two site artifacts are kept for seven days.
 - **Credentials.** Only `main` can use either production environment. The Android key lives in `android-test-signing` as `ANDROID_DEBUG_KEYSTORE_BASE64`. The publish command alone receives `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` from `cloudflare-production`. Use a [Pages Edit token](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/) limited to the account that owns the project.
 - **Publication.** After waiting for the deployment lock, the job checks the latest commit on `main`. A stale run skips publication. A current run publishes the exact packed artifact the Linux job checked. No production upload runs after a failed test, export, signature or packaging check.
-- **Live check.** The same checker compares the live APK, game files and page references with the original site artifact. It requires compressed WebAssembly with the correct media type. A failed check after upload leaves the new site online. With approval, restore a known good deployment in the Pages dashboard. For expired artifacts, rerun the entire workflow.
+- **Live check.** Compare the APK, game files, social image, sitemap, robots file and page references with the site artifact. Verify compression, immutable caching and correct media types for WebAssembly and game data. Test both encodings on loopback. A failed check after upload leaves the new site online. With approval, restore a known good deployment in the Pages dashboard. For expired artifacts, rerun the entire workflow.
 - **Pinned tools.** The workflow pins actions by commit. The lockfile in `.github/cloudflare` pins Wrangler and its dependencies. Installation scripts stay disabled.
 
 **T30.** [Break Orbit](https://break-orbit.pages.dev/) is a Cloudflare Pages Direct Upload project named `break-orbit`. Cloudflare is the only automatic destination. The [local build and recovery commands](../AGENTS.md#tools) use the same project.
 
-- **Packing.** [Pages limits individual files to 25 MiB](https://developers.cloudflare.com/pages/platform/limits/), which `index.wasm` and the APK exceed. `tools/cloudflare.mjs` copies `build/site/` to `build/cloudflare/`, storing `index.wasm` gzipped and the APK in 20 MiB parts. It reads both back and stops unless their SHA-256 matches. It also stops on a file type the site doesn't use, or on more than one APK or web game.
-- **Serving.** `cloudflare/worker.js` answers for those two files at their usual addresses, with the same type, download name and caching as `site/_headers`. It streams the stored bytes and never unpacks them. It accepts GET and HEAD, answers 405 to other methods and 404 to a wrong name. Cloudflare serves everything else as static files.
+- **Packing.** [Pages limits individual files to 25 MiB](https://developers.cloudflare.com/pages/platform/limits/). `tools/cloudflare.mjs` copies `build/site/` to `build/cloudflare/`, stores both Brotli and gzip forms of the engine and game pack, and splits the APK into 20 MiB parts. It decodes and hashes each form to verify it against the original. It stops on an oversized part, an unexpected file type or a duplicate APK or game.
+- **Serving.** `cloudflare/worker.js` streams the APK and both compressed game files at their public addresses with the same media types and caching as `site/_headers`. Select the preferred supported encoding using the original browser header. Send `Vary: Accept-Encoding` and stream an uncompressed response from gzip when required. Serve GET and HEAD, return 405 for other methods and 404 for wrong names and direct access to stored parts. Cloudflare serves the remaining static files.
 - **Headers.** `_headers` doesn't apply to the Worker's answers, so `worker.js` repeats the security headers. Change both together.
 - **Addresses.** Pages redirects `/play/frame.html` to `/play/frame` and keeps the query. `cloudflare/404.html` is needed because Pages otherwise answers every wrong address with the home page.
 - **Limits.** An interrupted APK download starts again, because range requests get the whole file. The free plan allows 100,000 Worker requests a day across the account. Past that, the APK and the game stop loading. The stored parts hold only public bytes and aren't secret.
@@ -579,7 +583,9 @@ New shot cues stay below the warning level in amplitude; `warn_heavy` stays audi
 | 6,600 | Clamp Head | Sorting Floor | Crown Mast |
 | 7,200 | Deadbolt | Shear | Choirmaster |
 
-These original routes stay intact. Each flight builds a fresh catalog stage for the chosen difficulty. The UI counts chapters from 1, the simulation from 0. The following starting values are tentative. Timing uses 60 ticks per second.
+On Normal, Relay Crown stages two Chorus Line weavers at ticks 1630 (x 270) and 2270 (x 75). Both use the standard weave drop. The first full gate in this sector enters at tick 2460.
+
+Preserve these route boundaries through T37 tuning. Each flight builds a fresh catalog stage for the chosen difficulty. The UI counts chapters from 1, the simulation from 0. The following starting values are tentative. Timing uses 60 ticks per second.
 
 | Mechanic | Normal | Difficulty adjustment |
 | --- | --- | --- |
@@ -608,13 +614,37 @@ Record only a legitimate completed dispatch on entry to CLEAR. Exclude shortcuts
 
 **T34.** In Event Horizon, cap combined well acceleration, handle zero separation without division and apply steering only to nonzero input. Clamp speed and arena position after adjustment. Never carry steering into release or retry. Sweep both projectile teams between successive positions along curved paths. Maintain reachable firing lanes through polarity changes.
 
-**T35.** Version 0.4 uses Android version code 4. Verify A39 to A45 on integrated builds. Run all 108 rank-1 pilots at up to 360 units/s with 0.2 s reaction, without damage overrides. Compare peak entities and tick cost with the original routes. Retain T12 phone and double-shot gates. Inspect running Web and Android saves across reload and process restart, fresh and returning maps, locks, records, loss tips, medals, logs, warning/live states, boss openings and finale. Exercise double taps, Back, pause, foreground, Retry and Replay. Check 360×640 and 360×800, large text, cutouts, grayscale, mute, 48 dp targets, 4.5:1 text and 3:1 critical graphics. Inspect site loading and errors at 390 and 1280 px. Verify the packed site under existing publishing rules.
+**T35.** Version 0.4 used Android version code 4. Version 0.5 uses code 5 with the same package identity and adds A46 to A56. Check A39 to A45 and the technical portions of A46 to A55 on integrated builds before step 7. Track T12 release hardware separately and use step 7 for A56. Run all 108 rank-1 pilots at up to 360 units/s with 0.2 s reaction, without damage overrides. Compare peak entities and tick cost with the original routes. Retain T12 phone and double-shot gates. Inspect running Web and Android saves across reload and process restart, fresh and returning maps, locks, records, loss tips, medals, logs, warning/live states, boss openings and finale. Exercise double taps, Back, pause, foreground, Retry and Replay. Check 360×640 and 360×800, large text, cutouts, grayscale, mute, 48 dp targets, 4.5:1 text and 3:1 critical graphics. Inspect site loading and errors at 390 and 1280 px. Verify the packed site under existing publishing rules.
+
+## Arcade and combat changes in 0.5
+
+**T36. Navigation and attempts.** Main owns the active attempt separately from hangar choices. Open Arcade from the hangar, then a challenge detail, Colors or Playtest. Route input only to the front page. Back unwinds one page. Reject duplicate actions and stale results. Pause offers Resume and End run with separate Cancel and Confirm targets. Clear drag, timers, effects, sound and obsolete result state on transitions. Only Campaign may reach story, progress or debug unlock paths.
+
+- Freeze mode, route, loadout and recipe at launch. Use an injectable system UTC day on Daily entry, display YYYY-MM-DD UTC and pin the versioned 12-day rotation through Retry and Replay. Show the drive breaking for 90 ticks on Daily victory, then show time and best. Neither challenge uses the campaign convoy or dispatch. Hold a loss for 48 ticks before enabling actions.
+- For Endless, count each win once. At positive hull show a pausable lap card, then create a fresh encounter under R70. At zero hull end immediately with the lap counted. Compare completed laps first, then current sector 1 to 4 or boss 5, with zero for no unfinished lap. Ignore elapsed time. Save only on legitimate defeat. End run awards nothing, including during victory.
+
+**T37. Attack variations.** Keep T7 as the only simulation clock. Apply challenge presets to fresh difficulty builds, never shared resources. Vary post-opening twin spread and Deadbolt gap order while retaining the first centered gap, the 80-unit minimum opening and reachable spacing. Keep all campaign schedules except these specific changes:
+
+- Only fill measured approach gaps in Launch Rail and Relay Crown after onboarding. Preserve R46 through 0:34, introductory gates, sector times, both pickup paths, encounter limits and previews. Update affected tentative schedules and counts alongside tuning. Earlier counts describe the baseline until revised.
+- Change Heliostat’s shield sweep after two openings. Vary the Pale Admiral’s fan width and change the Anchor’s fan as arms break. Commit the attack geometry at warning and use it through firing. Preserve warning and attack cadence, safe width floors, recurring openings, T34 steering and rank 1 viability. No health increases or extra simultaneous threats. Check T16 on every schedule, including fragments, with one warning and at least 15 ticks of separation.
+
+**T38. Records.** Keep the three-field campaign v1 schema and Web bridge unchanged. Derive grades from medal bits and ownership from legitimate campaign completion. Use a separate companion file and fixed Web key for Daily bests, Endless distance and equipped accent. Inject memory stores for tests. Validate exact versioned schema, bounded finite integers, unique days, allowed colors and ASCII JSON up to 4096 bytes. Fall back to stock for unverifiable ownership.
+
+Apply T32 recovery and status rules independently. Verify temporary writes and backups before replacement. Preserve unreadable or newer records. Merge latest before comparing or announcing improvements. Minimize positive ticks per day, retain the latest seven dates in date order and maximize distance. Older clock rollbacks may be session-only. Only explicit equip changes the latest choice. Warn separately on failed durability. No per-tick I/O, trusted clock, cross-device sync or atomic simultaneous-tab guarantee.
+
+**T39. Session notes.** Keep bounded totals and the last 20 terminal attempts in memory. Disclose truncation. Snapshot mode, chapter or lap, difficulty, craft, gun, sector or boss, elapsed simulation ticks, outcome and, for losses, lethal source and clamped 3×3 arena cell. Finish once on loss, eligible clear or confirmed abandonment. Count Endless once across laps. Attach Retry, Replay or return to the prior result before starting another. Distinguish map returns, quits and finishes. Exclude debug runs, interrupted awards and focus changes. Stop preserves the view. Confirmed Clear disables and erases. Restart discards everything. No identifiers, timestamps, paths, free text, input samples, automatic logs, persistence or transfers.
+
+**T40. Presentation.** Use read-only accents and capped local effects driven by events. Keep T10 original art, T19 warning geometry and T26 motion. Distinguish impacts and openings by shape. Prioritize warnings and shots over debris. No hit stop, hitbox displacement or large flashes above three per second. Reuse three shot, four warning and five effects voices under T11. Credit new assets.
+
+Use the encounter clock for feedback. The hollow hull fills from engines to nose over the existing immunity window. A loose cell opens its caps over the collection delay and gains white caps and side grips when collectible. Carried cargo keeps its caps closed. Neither cue changes an input, collision or deadline. Decode the chapter sheets before flight.
+
+Keep the T2 arena centered. Use safe-area pages with 12-unit side padding and 8-unit button gaps. Page long text and trim preview space before shrinking controls. Show selection without relying on hue. Bound lap labels in the stage slot. Check maximum counters, empty summaries and locked colors under T35.
 
 ## Audio
 
 **T11.** Sound follows the rules and never drives them.
 
-- Short effects as WAV, music as Ogg Vorbis. Use separate Music and Effects buses, with the main output peaking below 0 dB.
+- Import the original short WAV effects as QOA and keep the music as Ogg Vorbis. Use separate Music and Effects buses, with the main output peaking below 0 dB.
 - Effects start from `events`, never from animation. Limit repeated shot sounds to a few voices so warnings stay audible. Shot cues follow the gun mode and rank, and the route chime follows `sector_entered` as listed in T24.
 - Pause stops both buses. The boss track starts at 2:00, and a new encounter restarts the stage track.
 

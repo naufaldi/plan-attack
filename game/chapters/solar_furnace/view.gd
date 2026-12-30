@@ -168,6 +168,12 @@ func overlay(v: Node2D, e: Encounter) -> void:
 	var width: float = e.stage.shade_width
 	_art.draw(v, &"track", Vector2(180, 177))
 	v.draw_texture_rect(_art.textures[&"shade"], Rect2(blade - Vector2(width / 2, 10), Vector2(width, 20)), false)
+	if e.rules.sweep != Heliostat.Rules.Sweep.STANDARD:
+		# Hinge marks point along the live return, even during windup.
+		var deep: bool = e.rules.sweep == Heliostat.Rules.Sweep.DEEP
+		for side in [-1, 1]:
+			var hinge := blade + Vector2(side * (width / 2 - 19), 0)
+			_hinge(v, hinge, e.rules.return_direction, deep)
 	# Twelve segments fill locally around the lamp. Even without color
 	# the black empty sockets close up into one bright ring.
 	for i in 12:
@@ -179,6 +185,14 @@ func overlay(v: Node2D, e: Encounter) -> void:
 	v.draw_rect(Rect2(at - Vector2(r, 6), Vector2(r * 2, 12)), Art.INK)
 	v.draw_rect(Rect2(at - Vector2(r, 4), Vector2(r * 2, 8)), Art.BRASS[1])
 	v.draw_rect(Rect2(at - Vector2(r, 2), Vector2(r * 2, 4)), Art.WHITE)
+
+
+func _hinge(v: Node2D, at: Vector2, direction: int, deep: bool) -> void:
+	v.draw_rect(Rect2(at - Vector2(13, 8), Vector2(26, 16)), Art.INK)
+	for i in (2 if deep else 1):
+		var x := at.x + (i * 10 - 5 if deep else 0)
+		for row in range(-2, 3):
+			v.draw_rect(Rect2(x + direction * (2 - abs(row) * 2) - 2, at.y + row * 2 - 1, 4, 2), Art.WHITE)
 
 
 func _diamond(v: CanvasItem, at: Vector2, r: float, color := Art.LIGHT) -> void:

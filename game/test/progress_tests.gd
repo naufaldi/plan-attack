@@ -175,6 +175,8 @@ func test_progress_stale_tabs() -> void:
 	a.record_clear(0, 1, _won(), true)
 	a.record_clear(1, 2, _won(), true)
 	t.check(first.save_progress(a).ok, true, "publish immediately")
+	t.check(first.load_progress().status, "loaded", "primary available")
+	t.check(second.load_progress().status, "recovered", "mirror only before sync")
 	t.check(second.load_progress().progress.to_data(), a.to_data(), "reload before file sync")
 	b.record_clear(0, 1, _won(9200, 3), true)
 	t.check(second.save_progress(b).ok, true, "save stale tab")

@@ -1,8 +1,5 @@
-// Serves the two files that are over Cloudflare's 25 MiB limit for one file: index.wasm,
-// stored gzipped, and the APK, stored in parts. _routes.json sends only their addresses
-// here. Cloudflare serves every other file without this code.
-
-// tools/cloudflare.mjs fills this in: { "/public/path": { parts, length, headers } }
+// Only the APK and the two large game files use this route. The packer
+// supplies the verified storage paths, response headers and byte lengths.
 const FILES = {};
 
 // site/_headers doesn't apply to these answers. Keep the two in step.
@@ -16,6 +13,18 @@ const SECURITY = {
 const plain = (status, text, headers) =>
   new Response(text, { status, headers: { ...SECURITY, 'Cache-Control': 'no-store', ...headers } });
 
+// Pages normalizes the Accept-Encoding header. Use the original when available.
+function encodingFor(request) {
+  const header = request.cf?.clientAcceptEncoding ?? request.headers.get('Accept-Encoding') ?? '';
+  const weights = new Map(header.toLowerCase().split(',').map(entry => {
+    const [name, q = '1'] = entry.trim().split(/\s*;\s*q\s*=\s*/);
+    return [name, Number(q)];
+  }));
+  const weight = name => weights.get(name) ?? weights.get('*') ?? 0;
+  if (weight('br') > 0 && weight('br') >= weight('gzip')) return 'br';
+  return weight('gzip') > 0 ? 'gzip' : null;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const { origin, pathname } = new URL(request.url);
@@ -25,15 +34,25 @@ export default {
     }
 
     const file = FILES[pathname];
+    const encoding = file.br && encodingFor(request);
+    const headers = { ...SECURITY, ...file.headers };
+    if (encoding) headers['Content-Encoding'] = encoding;
+    const { length } = encoding ? file[encoding] : file;
+    const answer = { encodeBody: 'manual', headers: { ...headers, 'Content-Length': String(length) } };
     const stored = (part, method) => env.ASSETS.fetch(new Request(origin + part, { method }));
-    const found = await Promise.all(file.parts.map((part) => stored(part, 'HEAD')));
-    if (!found.every((part) => part.status === 200)) return plain(502, 'This file is unavailable');
 
-    // "manual" says the stored bytes already match Content-Encoding.
-    const answer = {
-      encodeBody: 'manual',
-      headers: { ...SECURITY, ...file.headers, 'Content-Length': String(file.length) },
-    };
+    if (file.br) {
+      // One asset read even on a cold edge. Browsers without either coding
+      // can stream an identity response without buffering the game in memory.
+      const [part] = file[encoding || 'gzip'].parts;
+      const response = await stored(part, request.method);
+      if (response.status !== 200) return plain(502, 'This file is unavailable');
+      const body = response.body;
+      return new Response(!body || encoding ? body : body.pipeThrough(new DecompressionStream('gzip')), answer);
+    }
+
+    const found = await Promise.all(file.parts.map(part => stored(part, 'HEAD')));
+    if (!found.every(part => part.status === 200)) return plain(502, 'This file is unavailable');
     if (request.method === 'HEAD') return new Response(null, answer);
 
     // Streamed, because a Worker has little memory. If a part fails halfway, the length no

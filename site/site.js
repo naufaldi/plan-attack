@@ -1,3 +1,6 @@
+// Apply the optional SDK skin once the first screen can already be used.
+addEventListener('load', () => { document.getElementById('ui-sdk').media = 'all'; });
+
 // The page works without this file. It only adds the Copy button.
 const box = document.querySelector('.copy');
 const checksum = document.getElementById('checksum');

@@ -111,6 +111,8 @@ static func registered_suites() -> Array[String]:
 	return [
 		"campaign_tests", "foundation_tests", "progress_tests",
 		"solar_furnace_tests", "ghost_fleet_tests", "event_horizon_tests",
+		"challenge_tests", "arcade_data_tests", "session_notes_tests",
+		"impact_tests", "arcade_flow_tests", "arcade_layout_tests",
 	]
 
 
@@ -300,6 +302,25 @@ func test_center_hits_within_a_second_cost_one_hull_point() -> void:
 		var encounter := Encounter.new(stage, LATCH)
 		step_until(encounter, 180)
 		check(encounter.hull, cases[flashes], "hull after flashes %s" % [flashes])
+
+
+func test_relative_shot_sweeps_include_target_edges_in_both_directions() -> void:
+	var low := Vector2(30, 20)
+	var high := Vector2(40, 50)
+	for pair in [
+		[Vector2(35, 40), Vector2(35, 40), true], # stationary inside
+		[Vector2(40, 50), Vector2(40, 50), true], # stationary corner
+		[Vector2(40.001, 50), Vector2(40.001, 50), false],
+		[Vector2(25, 50), Vector2(55, 50), true], # sliding on an edge
+		[Vector2(25, 50.01), Vector2(55, 50.01), false],
+		[Vector2(24, 26), Vector2(35, 15), true], # touches just the upper left
+		[Vector2(24, 25.99), Vector2(35, 14.99), false],
+		[Vector2(35, -90), Vector2(35, 200), true], # tunnels across the target
+		[Vector2(10, 0), Vector2(80, 90), true],
+		[Vector2(15, 55), Vector2(45, 49.5), false], # boxes overlap, paths miss
+	]:
+		check(Encounter._segment_intersects_rect(pair[0], pair[1], low, high), pair[2], str(pair))
+		check(Encounter._segment_intersects_rect(pair[1], pair[0], low, high), pair[2], "reverse " + str(pair))
 
 
 func test_solid_hull_hit_area_and_cosmetic_graze() -> void:
@@ -922,10 +943,10 @@ func test_flank_split_sweeps_and_exits_without_firing() -> void:
 	enc.prev_ship = enc.ship
 	left.position = middle - motion * 0.5
 	left.prev_position = left.position
-	check(enc._body_at_position_overlaps(left), false, "before graze")
+	check(enc._body_touches(left), false, "before graze")
 	left.position += motion
-	check(enc._body_at_position_overlaps(left), false, "after graze")
-	check(enc._body_swept_hits(left), true, "sweep catches the intervening contact")
+	check(enc._body_touches(left), true, "sweep catches the intervening contact")
+	check(left.in_body_contact, false, "after graze")
 
 
 func test_flank_replay_through_two_retries() -> void:
@@ -1192,16 +1213,16 @@ func expected_full_spawn_list() -> Array:
 		[2460, &"sentry", &"hover", 180.0, &"twin_sentry"],
 		[2460, &"scout", &"flank", 116.0, &""], [2460, &"scout", &"flank", 244.0, &""],
 		[2490, &"scout", &"drop", 95.0, &"weaver"], [2490, &"scout", &"drop", 265.0, &"weaver"],
-		[2730, &"asteroid", &"drift", 265.0, &"small"], [2730, &"asteroid", &"drift", 105.0, &"large"],
+		[2730, &"asteroid", &"drift", 105.0, &"large"], [2940, &"asteroid", &"drift", 265.0, &"small"],
 		[3120, &"scout", &"drop", 180.0, &"bulwark"], [3190, &"battery", &"hover", 180.0, &""],
 		[3450, &"asteroid", &"drift", 295.0, &"small"],
-		[3570, &"scout", &"drop", 120.0, &""], [3660, &"scout", &"drop", 245.0, &"weaver"],
+		[3570, &"scout", &"drop", 120.0, &""], [3720, &"scout", &"drop", 265.0, &"weaver"],
 		[3900, &"turret", &"rail_anchor", 68.0, &""],
 		[3900, &"battery", &"hover", 300.0, &"carriage_battery"],
 		[3990, &"scout", &"drop", 180.0, &""],
 		[4230, &"asteroid", &"drift", 180.0, &"large"],
 		[4320, &"scout", &"cross_right", 340.0, &""],
-		[4440, &"scout", &"drop", 200.0, &"weaver"], [4560, &"scout", &"cross_left", 20.0, &""],
+		[4440, &"scout", &"drop", 200.0, &"weaver"], [4630, &"scout", &"flank", 244.0, &""],
 		[4800, &"scout", &"drop", 120.0, &"bulwark"], [4860, &"skiff", &"skiff_down", 300.0, &"escort"],
 		[4890, &"sentry", &"hover", 120.0, &"twin_sentry"],
 		[5310, &"asteroid", &"drift", 185.0, &"small"],
@@ -2249,6 +2270,14 @@ func tap(finger: int, at: Vector2) -> void:
 	touch(finger, at, false)
 
 
+func test_web_pack_keeps_scene_ids_across_exports() -> void:
+	# Otherwise the exporter generates random IDs and invalidates the cached pack.
+	for path in ["res://main.tscn", "res://hud.tscn"]:
+		var scene: PackedScene = load(path)
+		var ids := FileAccess.get_file_as_string(path).count(" unique_id=")
+		check(ids, scene.get_state().get_node_count(), path + " saves every node ID")
+
+
 func test_main_steps_once_per_physics_tick() -> void:
 	check(Engine.physics_ticks_per_second, 60, "ticks a second")
 	var main: Node = load("res://main.tscn").instantiate()
@@ -2926,7 +2955,9 @@ func test_flow_choose_sweeper_both_cells_loss_retry_win_replay() -> void:
 				hits += 1
 	check(main.encounter.ticks, 7200, "reached 2:00")
 	check(main.encounter.phase, Encounter.Phase.CLAMPS, "Deadbolt's clamp phase begins")
-	check(collects, [[1428, 2], [5190, 3]], "collected both cells: rank 2, then rank 3")
+	# With the delayed W6 flank the pilot breaks the second skiff at 5068.
+	var expected_pickups := [[1428, 2], [5178, 3]]
+	check(collects, expected_pickups, "collected both cells: rank 2, then rank 3")
 	check(main.encounter.rank, 3, "fought the boss at rank 3")
 	check(hits, 0, "approach cleared without a hit")
 	check(main.encounter.hull, 4, "full hull at the boss")
@@ -2969,7 +3000,7 @@ func test_flow_choose_sweeper_both_cells_loss_retry_win_replay() -> void:
 	check(main.encounter.ticks, 1, "retried run ticked once")
 	# 6. Win the retried run: both cells again, then Deadbolt's drive.
 	var win_info: Dictionary = run_scripted_stage(main, true)
-	check(win_info.collects, [[1428, 2], [5190, 3]], "retried run collects both cells again")
+	check(win_info.collects, expected_pickups, "retried run collects both cells again")
 	check(win_info.hull_hits, 0, "retried run takes no hits")
 	check(main.screen, Main.Screen.VICTORY, "winning enters the convoy sequence")
 	check(main.encounter.outcome, Encounter.Outcome.WON, "the retried Sweeper run wins")

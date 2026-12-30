@@ -2,6 +2,7 @@ extends RefCounted
 
 const Stage = preload("res://chapters/solar_furnace/stage.gd")
 const Pilot = preload("res://test/solar_furnace_pilot.gd")
+const Sweep = Stage.Rules.Sweep
 
 var t: SceneTree
 
@@ -111,6 +112,13 @@ func test_shadow_edges_and_charge() -> void:
 	t.check(e.hull, e.max_hull - 1, "one hit during a sustained flare")
 	# Probe both edges of the moving strip. These are pure collision queries,
 	# independent of the hull immunity granted by the preceding real hit.
+	_check_edges(e)
+
+
+func _check_edges(e: Encounter) -> void:
+	var stage := e.stage
+	var ship := e.ship
+	var prev := e.prev_ship
 	for side in [-1, 1]:
 		var edge: float = side * (stage.shade_width * 0.5 - stage.hit_radius)
 		e.prev_ship.x = e.rules.previous_x + edge
@@ -121,6 +129,80 @@ func test_shadow_edges_and_charge() -> void:
 		e.ship.x -= side * 0.25
 		e.prev_ship.x += side * 0.25
 		t.check(e.rules.hazard_hit(e), &"solar_flare", "crossing inward still touches light")
+	e.ship = ship
+	e.prev_ship = prev
+
+
+func test_committed_sweeps() -> void:
+	var stage := Stage.new()
+	stage.spawns.clear()
+	var e := Encounter.new(stage, t.SHIPPED[0], 0)
+	e.ticks = 7199
+	var pilot := Pilot.new()
+	var warnings := 0
+	var discharges := 0
+	var openings := 0
+	var patterns := [Sweep.STANDARD, Sweep.STANDARD, Sweep.SHALLOW, Sweep.DEEP, Sweep.SHALLOW]
+	while e.ticks < 8630 and e.outcome == Encounter.Outcome.RUNNING:
+		var prior: float = e.rules.shade_x
+		e.step(pilot.drag(e))
+		if e.ticks < 7236:
+			continue
+		var cycle := (e.ticks - 7236) / 310
+		var age := (e.ticks - 7236) % 310
+		for event in e.events:
+			match event.type:
+				&"gate_warning":
+					warnings += 1
+					# Stay on the same side after discharge so shots miss the core.
+					pilot.firing_x = 300.0 if cycle % 2 == 0 else 60.0
+					t.check(e.boss.core_health, stage.core_health, "missed core stays undamaged")
+					t.check([age, event.live_tick], [0, e.ticks + 100], "one committed warning")
+				&"gate_live":
+					discharges += 1
+					t.check(age, 100, "discharge on promised tick")
+				&"drive_open":
+					openings += 1
+					t.check([age, event.at, e.boss.exposed], [154, Vector2(180, 116), true],
+						"core opens once at the actual target")
+		t.check([e.rules.charging, e.rules.live, e.boss.exposed],
+			[age < 100, age >= 100 and age < 154, age >= 154], "charge, live and open cadence")
+		t.check(e.rules.sweep, patterns[cycle], "pattern stays committed until next warning")
+		if cycle >= 2:
+			var direction := -1 if cycle % 2 == 0 else 1
+			t.check(e.rules.return_direction, direction, "hinges announce live direction")
+			t.check(absf(prior - e.rules.shade_x) <= (0 if age == 0 else 3), true, "continuous sweep")
+			if age == 100:
+				t.check(e.rules.shade_x, 252.0 if cycle % 2 == 0 else 72.0, "turn at announced depth")
+				_check_edges(e)
+			if e.rules.live:
+				t.check((e.rules.shade_x - prior) * direction >= 0, true, "live motion matches hinges")
+			if age == 154:
+				t.check(e.rules.shade_x, 215.0 if cycle % 2 == 0 else 156.0, "return depth")
+	t.check([warnings, discharges, openings], [5, 5, 5], "missed openings keep recurring")
+
+
+func test_delayed_pilot_both_returns() -> void:
+	# Aim away between pulses so even fast loadouts see both variants.
+	for difficulty in t.DIFFICULTY_LIST:
+		for fighter in t.SHIPPED:
+			for gun in 2:
+				var stage: LaunchRail = difficulty.tune_stage(Stage.new())
+				stage.spawns.clear()
+				var e := Encounter.new(stage, fighter, gun)
+				e.ticks = 7199
+				var pilot := Pilot.new()
+				pilot.firing_x = 60.0
+				var peak := 0.0
+				while e.ticks < 9000 and e.outcome == Encounter.Outcome.RUNNING:
+					var drag := pilot.drag(e)
+					peak = maxf(peak, drag.length())
+					e.step(drag)
+					if e.boss.openings == 4:
+						break
+				var label := "%s %s gun %d" % [difficulty.id, fighter.id, gun]
+				t.check([e.boss.openings, e.hull, e.rank, peak <= 6.001],
+					[4, e.max_hull, 1, true], label + " delayed pilot follows both returns")
 
 
 func test_calm_and_missed_opening() -> void:

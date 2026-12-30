@@ -118,14 +118,8 @@ static func enemy(v: Node2D, body: Encounter.Enemy, e: Encounter, tint: Color) -
 			return
 		&"magpie":
 			if body.carrying:
-				v._draw_cell(_held_cell(body), e.ticks)
+				v._draw_cell(body.position + Vector2(0, 20))
 	Sprites.draw(v, sprite_of(body, e), body.position, tint)
-
-
-static func _held_cell(body: Encounter.Enemy) -> Encounter.Cell:
-	var cell := Encounter.Cell.new()
-	cell.position = body.position + Vector2(0, 20)
-	return cell
 
 
 ## A loose wire spits now and then, so a wreck never looks like scenery.

@@ -7,6 +7,8 @@ const BERTHS := [Vector2(72, 126), Vector2(180, 126), Vector2(288, 126)]
 const ORDER := [1, 2, 0, 2, 1, 0]
 const SCAN := 60
 const SPREAD := 0.14
+const NARROW := 0.08
+const WIDE := 0.22
 const HULL := Vector2(64, 48)
 
 var health: int
@@ -16,6 +18,7 @@ var slot := 1
 var warning := false
 var exposed := false
 var aim := Vector2.DOWN
+var spread := SPREAD
 var age := 0
 var fire_at: int
 var period: int
@@ -43,15 +46,23 @@ func plan(e: Encounter) -> void:
 	exposed = age >= fire_at
 	if age == SCAN:
 		aim = core_position(e.stage).direction_to(e.ship)
+		spread = SPREAD if cycle < 2 else (NARROW if cycle % 2 == 0 else WIDE)
+		if not preview:
+			e.events.append({"type": &"boss_warning", "boss": &"pale_admiral"})
 	if age == fire_at and not preview:
+		e.events.append({"type": &"drive_open", "boss": &"pale_admiral",
+			"openings": cycle + 1, "at": core_position(e.stage)})
 		for side in range(-1, 2):
-			var direction := aim.rotated(side * SPREAD)
-			Rules.dart(e, muzzle(side), direction, &"pale_admiral")
+			Rules.dart(e, muzzle(side), direction(side), &"pale_admiral")
+
+
+func direction(side: int) -> Vector2:
+	return aim.rotated(side * spread)
 
 
 func muzzle(side: int) -> Vector2:
 	# The three barrels pivot on separate sockets across the Admiral's bow.
-	return BERTHS[slot] + Vector2(-side * 15, 18) + aim.rotated(side * SPREAD) * 10
+	return BERTHS[slot] + Vector2(-side * 15, 18) + direction(side) * 10
 
 
 func core_position(_stage: LaunchRail) -> Vector2:

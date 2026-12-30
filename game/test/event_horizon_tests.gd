@@ -136,6 +136,8 @@ func test_anchor_sequence() -> void:
 	while e.ticks < stage.clamps_tick - 1:
 		e.step(Vector2.ZERO)
 		warned = warned or e.boss.charging
+		for event in e.events:
+			safe = safe and event.type not in [&"boss_warning", &"arm_broken", &"drive_open"]
 		safe = safe and e.enemy_shots.is_empty() and e.rules.wells.is_empty() and e.boss.targets(e).is_empty()
 	t.check(safe and warned, true, "calm rehearses without attacks")
 	e.step(Vector2.ZERO)
@@ -151,6 +153,76 @@ func test_anchor_sequence() -> void:
 	for i in stage.cycle_ticks:
 		e.step(Vector2.ZERO)
 	t.check([e.rules.polarity, e.boss.targets(e).front().target], [1, &"heart"], "core stays open")
+
+
+func test_anchor_locks() -> void:
+	for first in 2:
+		var stage := Stage.new()
+		stage.spawns.clear()
+		var e := Encounter.new(stage)
+		e.ticks = stage.clamps_tick - 1
+		e.step(Vector2.ZERO)
+		var anchor: Stage.Anchor = e.boss
+		for cycle in 5:
+			# Isolate each warning. Break the first and second arm halfway
+			# through their respective locks, then let three core fans fire.
+			var fire := stage.clamps_tick + (cycle + 1) * stage.cycle_ticks - 1
+			e.ticks = fire - stage.lock_ticks - 1
+			e.ship = Vector2(180, 494)
+			e.enemy_shots.clear()
+			var warnings := 0
+			var transitions := []
+			var locked := PackedVector2Array()
+			var stable := true
+			for age in stage.lock_ticks + 1:
+				e.friendly_shots.clear()
+				e.step(Vector2(3, 0) if age > 0 else Vector2.ZERO)
+				if age == 0:
+					locked = anchor.directions.duplicate()
+				if cycle < 2 and age == stage.lock_ticks / 2:
+					var key: StringName = anchor.KEYS[first ^ cycle]
+					anchor.hurt(key, stage.stabilizer_health, e)
+					anchor.hurt(key, 1, e)
+				for event in e.events:
+					if event.type == &"boss_warning":
+						warnings += 1
+						t.check([event.tick, event.at], [fire - stage.lock_ticks, anchor.MUZZLE], "lock cue")
+					elif event.type in [&"arm_broken", &"drive_open"]:
+						transitions.append([event.type, event.at])
+				stable = stable and anchor.directions == locked and anchor.charging == (e.ticks < fire)
+			var expected := []
+			if cycle < 2:
+				expected.append([&"arm_broken", anchor.ARMS[first ^ cycle]])
+			if cycle == 1:
+				expected.append([&"drive_open", anchor.CORE])
+			t.check(transitions, expected, "one cue per actual transition")
+			t.check([stable, warnings, locked.size(), e.enemy_shots.size()], [true, 1, 3, 3],
+				"one full warning survives movement and part destruction")
+			var bias := (-0.16 if first == 0 else 0.16) if cycle == 1 else 0.0
+			var spread: float = [0.46, 0.40, 0.30, 0.59, 0.30][cycle]
+			for i in 3:
+				var shot := e.enemy_shots[i]
+				t.check_near(Vector2.DOWN.angle_to(locked[i]), bias + (i - 1) * spread,
+					0.001, "phase and surviving arm set the fan")
+				t.check([shot.prev_position, shot.velocity, shot.kind],
+					[anchor.MUZZLE, locked[i] * stage.pulse_speed, &"anchor_pulse"], "fire as warned")
+
+
+func test_latch_starboard_route() -> void:
+	var e := Encounter.new(t.DIFFICULTY_LIST[2].tune_stage(Stage.new()), t.SHIPPED[0], 0)
+	var pilot := Pilot.new()
+	pilot.starboard_first = true
+	var order := []
+	var peak := 0.0
+	while e.outcome == Encounter.Outcome.RUNNING and e.ticks < 14400:
+		var drag := pilot.drag(e)
+		peak = maxf(peak, drag.length())
+		e.step(drag)
+		for event in e.events:
+			if event.type == &"arm_broken":
+				order.append(event.arm)
+	t.check([order, e.outcome, e.rank, peak <= 6.001], [[1, 0], Encounter.Outcome.WON, 1, true],
+		"delayed Hard Latch can reach the core via the opposite arm")
 
 
 func test_pressure_and_caps() -> void:

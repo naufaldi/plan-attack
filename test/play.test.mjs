@@ -12,12 +12,14 @@ function page() {
   const elements = new Map();
   const get = id => elements.get(id);
   let loads = 0;
+  let time = 0;
   class Element extends EventTarget {
     constructor(id) { super(); this.id = id; }
-    style = {};
+    style = { setProperty(key, value) { this[key] = value; } };
     contentWindow = {};
-    getAttribute() { return '1024'; }
-    setAttribute() {}
+    attributes = new Map();
+    getAttribute(key) { return this.attributes.get(key); }
+    setAttribute(key, value) { this.attributes.set(key, String(value)); }
     set src(url) { if (url.startsWith('frame.html')) loads++; }
     cloneNode() { return new Element(this.id); }
     replaceWith(next) { elements.set(this.id, next); }
@@ -28,17 +30,49 @@ function page() {
   }
   const html = readFileSync(new URL('../site/play/index.html', import.meta.url), 'utf8');
   for (const [, id] of html.matchAll(/\bid="([^"]+)"/g)) elements.set(id, new Element(id));
+  get('how').textContent = html.match(/<p id="how">([^<]+)<\/p>/)[1];
   const document = { getElementById: get };
   const location = { origin: 'https://game.test' };
   runInNewContext(script, {
     document, location, addEventListener: events.addEventListener.bind(events),
-    setTimeout() {}, clearTimeout() {},
+    setTimeout() {}, clearTimeout() {}, Date: { now: () => time },
   });
   function tell(type, source = get('game').contentWindow, origin = location.origin, reason) {
-    events.dispatchEvent(Object.assign(new Event('message'), { source, origin, data: { type, reason } }));
+    const data = typeof type === 'string' ? { type, reason } : type;
+    events.dispatchEvent(Object.assign(new Event('message'), { source, origin, data }));
   }
-  return { get, tell, loads: () => loads, document };
+  return { get, tell, loads: () => loads, document, advance(ms) { time += ms; } };
 }
+
+test('download reports measured progress without the SDK, teaches on slow loads and resets on retry', () => {
+  const { get, tell, advance } = page();
+  const report = loaded => tell({ type: 'progress', total: 1024, loaded });
+  const bar = get('progress');
+  const basic = get('how').textContent;
+  tell('hello');
+  report(511);
+  assert.equal(get('how').textContent, basic);
+  assert.equal(get('amount').textContent, '49% ready');
+  assert.equal(bar.style['--ready'], '49%');
+  assert.equal(bar.getAttribute('aria-valuenow'), '49');
+  report(0);
+  assert.equal(bar.getAttribute('value'), '49');
+  advance(13000);
+  report(512);
+  assert.match(get('how').textContent, /sentry/);
+  advance(30000);
+  report(760);
+  assert.match(get('how').textContent, /cell/);
+  get('restart').click();
+  assert.equal(get('how').textContent, basic);
+  assert.equal(bar.style['--ready'], '0%');
+  tell('hello');
+  report(1024);
+  assert.equal(bar.getAttribute('value'), '100');
+  assert.equal(get('loading-title').textContent, 'Opening the hangar');
+  tell('playing');
+  assert.equal(get('loading').hidden, true);
+});
 
 test('Cancel keeps the live frame and confirmation replaces it once', () => {
   const { get, tell, loads, document } = page();

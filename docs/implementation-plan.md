@@ -1,12 +1,12 @@
 # Break Orbit: implementation plan
 
-The [product requirements](prd.md) and [technical requirements](trd.md) define the [agreement](prd.md#the-agreement). This plan lists the build order and what to check. The [development guide](development-guide.md) gives the commands. Steps 1 through 6f cover Launch Rail, the hangar and combat. Steps 6g through 6j cover both exports and Cloudflare Pages. Step 6k completed the evacuation. Steps 6l through 6n extend it to six chapters. The five-player test in step 7 is still open.
+The [product requirements](prd.md) and [technical requirements](trd.md) define the [agreement](prd.md#the-agreement). This plan lists the build order and what to check. The [development guide](development-guide.md) gives the commands. Steps 1 through 6f cover Launch Rail, the hangar and combat. Steps 6g through 6j cover both exports and Cloudflare Pages. Step 6k completed the evacuation. Steps 6l through 6n extend it to six chapters. Step 6o adds Arcade and provisional combat polish. The five-player test in step 7 is still open.
 
 Steps 1 to 6 use plain shapes. Step 4 starts with the first thirty seconds, so they can be tried before the later waves and the boss exist. Step 7 decides whether the whole fight is fun. Only then does anyone draw final art.
 
 ```mermaid
 flowchart LR
-  S1[1 Phone] --> S2[2 Flight] --> S3[3 Cells] --> S4a[4a Opening] --> S4[4b Waves] --> S5[5 Deadbolt] --> S6[6 Endings] --> P[6l Progress] --> C[6m Rescue] --> V[6n Acceptance] --> S7{7 Fun?}
+  S1[1 Phone] --> S2[2 Flight] --> S3[3 Cells] --> S4a[4a Opening] --> S4[4b Waves] --> S5[5 Deadbolt] --> S6[6 Endings] --> P[6l Progress] --> C[6m Rescue] --> V[6n Acceptance] --> O[6o Arcade] --> S7{7 Fun?}
   S7 --> S8[8 Ten seconds] --> S9[9 Art] --> S11[11 Handover]
   S8 --> S10[10 Sound] --> S11
 ```
@@ -298,6 +298,17 @@ Build Solar Furnace, Ghost Fleet and Event Horizon against the shared interfaces
 
 Gate version 0.4 (Android code 4) on A35 to A45 and T35. Import, run the default headless suite, export both games, pack and check the site. Inspect real touch flow, persistence, accessibility and performance. Obtain independent review before delivery. Keep publishing and human playtesting separate.
 
+### 6o. Build and check the 0.5 candidate
+
+Target Android code 5 and Web. Keep six campaign chapters. The Arcade pass in 6d describes earlier combat balance. R68 to R74 and T36 to T40 define the new work. Preserve prior gates. Only T37 permits changes to earlier campaign schedules and their baseline counts.
+
+1. Freeze the requirements and shared interfaces. Capture matching baseline screens, tick cost, peak entities and approach gaps before edits. Exercise v1 fixtures and isolate test saves.
+2. Build deterministic challenges, records, notes, provisional feedback and menus in parallel. Integrate rules and storage before Main transitions. Exercise real scene input, injected dates, lap boundaries, invalid saves, blocked storage and interruption cases (A46 to A51).
+3. Run the default suite including T35 pilots and affected challenge combinations at the same reaction and speed limits. Play through a lap transition. Compare repeated laps, real warning paths and matched performance. Inspect grayscale, mute and a short recording for timing and mix (A52, A53, A55).
+4. Export both builds, verify APK metadata and check the packed site. Exercise A54 at T35 sizes, including slow or failed load, restart, saved records, notes and explicit resume. Get independent review of the integrated changes and evidence.
+
+List missing checks in the review PR. A technical candidate leaves A56, real phone feel, T12 release measurements, speaker checks and owner art approval open until observed. Keep iOS and Google Play upload for later. A review PR does not authorize merge or deployment.
+
 ### 7. Decide whether it is fun
 
 **Result.** Record whether to proceed to final production after watching new players. Cover A11 to A14 and observe the transitions in A35 to A37 after the initial run.
@@ -372,7 +383,7 @@ Check that a first clear with any craft opens Scrap Belt and its briefing while 
 
 ### 11. Prove it on phones and hand over
 
-**Result:** Stage 1 is finished on real devices. Covers A1 to A10, the final check of A11 to A16, and T12. **Needs:** 9 and 10.
+**Result:** The six-chapter game and Arcade are checked on real devices. Include A1 to A56 and T12. **Needs:** 9 and 10.
 
 **Do:** follow the [phone checks](development-guide.md#9-check-the-candidate-on-phones) with an authorized release build on the weakest supported Android phone and on a recent tall one, 120 Hz if possible. Fix what fails.
 
@@ -380,7 +391,7 @@ Check that a first clear with any craft opens Scrap Belt and its briefing while 
 - The [performance checks](trd.md#performance) pass on the weaker phone, with the numbers recorded.
 - On both phones: a clear, a loss, a call mid-warning, a lock, Back, and HUD clear of the cutout.
 - In each fighter, one full clear at rank 1 and one with upgrades on the final build. The debug shortcuts are gone.
-- Each acceptance line A1 to A16 has a link to its evidence or is listed as not met.
+- Each acceptance line A1 to A56 has a link to its evidence or is listed as not met.
 
 Stop there. If time runs short, propose cuts to Naufaldi in this order: music, extra scouts, background layers. Each cut is a spec change. Never propose cutting any fighter's gun, the mixed opening, a cell, a warning, the rank 1 clear, retry or the convoy ending.
 
@@ -393,7 +404,7 @@ Stop there. If time runs short, propose cuts to Naufaldi in this order: music, e
 | Rank 1 is unfair in one fighter | Scripted run in step 4, players in step 7 | Widen the escape or slow the attack before cutting health |
 | Sweeper pilots land one barrel and don't know why | Boss lengths in step 5, players in step 7 | Show hit sparks per shot, then narrow the barrels. Paper worst case is twice as long |
 | Three fighters increase the artwork | Step 8 | Reuse sizes, hit area, shadow method and sounds. Finish the Sweeper and Viper only after the style is approved |
-| Rank 3 skips the boss | Fight lengths in step 5 | Raise drive health |
+| Rank 3 skips the boss | Fight lengths in step 5 | Review opening timing and damage within T37. Keep health fixed |
 | Pixel art hides threats | Grayscale capture in step 8 | Darken the scenery, not the shots |
 | No phone or testers available | Step 1 or 7 | Say so and hold that gate. An emulator can't judge feel |
 

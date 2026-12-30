@@ -21,6 +21,7 @@
   --ui-ring-border: #64f8cc;
   --ui-radius: 0;
   --ui-font-size: 1rem;
+  --ui-font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --ink: #03070f;
   --space: #04101e;
   --mint: #64f8cc;
@@ -55,6 +56,10 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ui-ring); outli
 /* ---- controls: the game's cut-corner slab -------------------------------- */
 
 .slab[data-slot="button"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
   --face: var(--ui-primary);
   --edge: var(--ui-primary);
   --under: var(--lip);
@@ -99,6 +104,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ui-ring); outli
 .slab-steel[data-slot="button"] { --face: var(--ui-muted); --edge: var(--ui-input); --under: #020810; --tick: transparent; color: var(--ui-foreground); }
 .slab-steel:hover { --face: #12304a; }
 .slab-small[data-slot="button"] { min-height: 48px; font-size: 0.9375rem; padding-inline: 18px; }
+.actions ui-button { display: contents; }
 .actions { display: flex; flex-wrap: wrap; gap: 18px 16px; }
 
 /* ---- sprites ------------------------------------------------------------- */
@@ -109,9 +115,9 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ui-ring); outli
 .hull, .hull-shadow {
   width: calc(224 * var(--px)); height: calc(192 * var(--px));
   left: calc(-112 * var(--px)); top: calc(-88 * var(--px));
-  background-image: url("art/hero_craft.png");
-  background-size: calc(1120 * var(--px)) auto;
-  background-position: calc(-448 * var(--px)) calc(-192 * var(--px));
+  background-image: url("art/hero_craft.webp");
+  background-size: 100% auto;
+  background-position: 0 calc(-192 * var(--px));
 }
 .latch .hull { background-position-y: 0; }
 .viper .hull { background-position-y: calc(-384 * var(--px)); }
@@ -149,7 +155,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ui-ring); outli
   left: 0; bottom: calc(-250 * var(--px));
   width: calc(170 * var(--px)); height: calc(500 * var(--px));
   image-rendering: pixelated;
-  background: url("art/horizons.png") 0 calc(-440 * var(--px)) / calc(1440 * var(--px)) auto no-repeat;
+  background: url("art/planet.webp") 0 0 / 100% auto no-repeat;
   -webkit-mask: radial-gradient(circle at calc(-82 * var(--px)) calc(250 * var(--px)), #000 calc(208 * var(--px)), transparent calc(244 * var(--px)));
   mask: radial-gradient(circle at calc(-82 * var(--px)) calc(250 * var(--px)), #000 calc(208 * var(--px)), transparent calc(244 * var(--px)));
   filter: brightness(1.45) saturate(1.1);
@@ -159,7 +165,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ui-ring); outli
   right: 0; top: calc(6 * var(--px));
   width: calc(280 * var(--px)); height: calc(250 * var(--px));
   image-rendering: pixelated;
-  background: url("art/horizons.png") calc(-440 * var(--px)) calc(-340 * var(--px)) / calc(1440 * var(--px)) auto no-repeat;
+  background: url("art/ringed.webp") 0 0 / 100% auto no-repeat;
   filter: contrast(1.35) brightness(1.5);
   mix-blend-mode: screen;
 }
@@ -171,9 +177,8 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ui-ring); outli
 .rail {
   left: calc(-56 * var(--px)); top: 0;
   width: calc(112 * var(--px)); height: calc(544 * var(--px));
-  background-image: url("art/rail.png");
-  background-size: calc(224 * var(--px)) auto;
-  background-position: calc(-112 * var(--px)) 0;
+  background-image: url("art/rail.webp");
+  background-size: 100% auto;
 }
 .crane {
   right: 0; top: calc(250 * var(--px));
@@ -189,9 +194,8 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ui-ring); outli
 .round {
   width: calc(96 * var(--px)); height: calc(224 * var(--px));
   top: calc(var(--craft-y) - 128 * var(--px));
-  background-image: url("art/hero_shots.png");
-  background-size: calc(384 * var(--px)) auto;
-  background-position: 0 calc(-896 * var(--px));
+  background-image: url("art/hero_shots.webp");
+  background-size: 100% auto;
   transform: translateY(var(--rest, 0));
   animation: fire 0.9s linear infinite;
 }
@@ -322,7 +326,9 @@ dt { font-size: 0.875rem; color: var(--mint); }
 
 /* ---- the convoy route ---------------------------------------------------- */
 
-.route { background: var(--space); }
+/* Let the browser skip offscreen backgrounds and animations on a cold visit. */
+.route { content-visibility: auto; contain-intrinsic-size: auto 3200px; background: var(--space); }
+.install { content-visibility: auto; contain-intrinsic-size: auto 900px; }
 .chapters { --bolt: 1px; display: grid; margin-top: 36px; }
 .chapter { position: relative; isolation: isolate; overflow: clip; background: var(--ground); }
 .vista { position: relative; height: clamp(230px, 27vw, 350px); overflow: clip; }
@@ -330,7 +336,7 @@ dt { font-size: 0.875rem; color: var(--mint); }
   content: ""; position: absolute; top: 0; bottom: 0; left: 50%; z-index: -2;
   width: calc(360 * var(--px)); transform: translateX(-50%);
   image-rendering: pixelated;
-  background: url("art/horizons.png") calc(var(--sky) * -360 * var(--px)) calc(var(--y) * -1 * var(--px)) / calc(1440 * var(--px)) auto no-repeat;
+  background: var(--sky) 0 0 / 100% auto no-repeat;
   filter: brightness(1.75) saturate(1.1);
 }
 .vista::after { content: ""; position: absolute; inset: auto 0 0; height: 32%; z-index: -1; background: linear-gradient(transparent, var(--ground)); }
@@ -346,21 +352,21 @@ dt { font-size: 0.875rem; color: var(--mint); }
 .legs li { display: flex; align-items: baseline; gap: 8px; counter-increment: leg; }
 .legs li::before { content: counter(leg, decimal-leading-zero); color: var(--mint); font: 0.75rem var(--display); }
 
-.launch-rail { --sky: 0; --y: 525; --ground: #041326; }
+.launch-rail { --sky: url("art/launch.webp"); --ground: #041326; }
 .launch-rail .vista::before { left: 0; transform: none; }
-.scrap-belt { --sky: 2; --y: 284; --ground: #110e24; }
-.relay-crown { --sky: 3; --y: 340; --ground: #110d1d; }
-.relay-crown .vista::before { background-position-y: calc(50% + 236px); }
+.scrap-belt { --sky: url("art/belt.webp"); --ground: #110e24; }
+.relay-crown { --sky: url("art/crown.webp"); --ground: #110d1d; }
+.relay-crown .vista::before { background-position-y: calc(50% + 236px - 110 * var(--px)); }
 .deadbolt { position: absolute; left: 50%; top: calc(48% - 104 * var(--bolt)); --px: var(--bolt); }
 .deadbolt i { left: 0; top: 0; }
 .crossbar { width: calc(224 * var(--px)); height: calc(72 * var(--px)); margin: calc(74 * var(--px)) 0 0 calc(-112 * var(--px)); background: url("art/crossbar.png") calc(-448 * var(--px)) 0 / calc(1120 * var(--px)) auto; }
-.clamp { width: calc(120 * var(--px)); height: calc(96 * var(--px)); background-image: url("art/clamps.png"); background-size: calc(960 * var(--px)) auto; margin-top: calc(52 * var(--px)); }
+.clamp { width: calc(120 * var(--px)); height: calc(96 * var(--px)); background-image: url("art/clamps.webp"); background-size: 100% auto; margin-top: calc(52 * var(--px)); }
 .clamp-left { margin-left: calc(-150 * var(--px)); }
 .clamp-right { margin-left: calc(30 * var(--px)); background-position-y: calc(-96 * var(--px)); }
 .drive { width: calc(96 * var(--px)); height: calc(96 * var(--px)); margin: calc(62 * var(--px)) 0 0 calc(-48 * var(--px)); background: url("art/drive.png") 0 0 / calc(288 * var(--px)) auto; }
 .ore {
   --rock: 2px; width: calc(64 * var(--rock)); height: calc(64 * var(--rock));
-  background: url("art/asteroids.png") 0 calc(-64 * var(--rock)) / calc(1024 * var(--rock)) auto no-repeat;
+  background: url("art/asteroids.webp") 0 calc(-64 * var(--rock)) / calc(1024 * var(--rock)) auto no-repeat;
   animation: tumble 6.4s steps(16) infinite;
 }
 .ore:first-child { left: 0; top: 6%; }
@@ -369,18 +375,17 @@ dt { font-size: 0.875rem; color: var(--mint); }
 @keyframes tumble { to { background-position-x: calc(-1024 * var(--rock)); } }
 .recorder {
   --unit: 3px; left: 50%; top: 48%;
-  background: url("art/logbook.png") no-repeat; background-size: calc(448 * var(--unit)) auto;
+  background: url("art/logbook.webp") no-repeat; background-size: 100% auto;
   /* Keep only the recorder and its antenna signal from the Field Log portrait. */
   clip-path: polygon(32% 6%, 67% 6%, 95% 21%, 89% 27%, 77% 23%, 68% 34%, 79% 42%, 79% 88%, 68% 100%, 31% 100%, 21% 91%, 21% 44%, 30% 36%, 23% 26%, 14% 31%, 4% 25%);
   margin: calc(-20 * var(--unit)) 0 0 calc(-14 * var(--unit));
   width: calc(31 * var(--unit)); height: calc(40 * var(--unit));
-  background-position: calc(-343 * var(--unit)) 0;
   animation: hover 2.4s steps(6) infinite alternate;
 }
 .relay {
   /* Use the transparent antenna from the rail's foreground scenery. */
   width: 220px; height: 240px; left: calc(50% - 94px); top: calc(47% - 56px);
-  background: url("art/gantries.png") -458px -1690px / 1440px auto no-repeat;
+  background: url("art/gantries.webp") 0 0 / 100% auto no-repeat;
   filter: brightness(2.2);
   mask-image: linear-gradient(#000 60%, transparent 92%);
 }
@@ -391,11 +396,11 @@ dt { font-size: 0.875rem; color: var(--mint); }
 }
 @keyframes signal { 0%, 9%, 22%, 100% { opacity: 0; } 4%, 17% { opacity: 1; } }
 
-.solar-furnace { --sky: 3; --y: 410; --ground: #230e1b; }
+.solar-furnace { --sky: url("art/furnace.webp"); --ground: #230e1b; }
 .solar-furnace .vista::before { filter: saturate(2) hue-rotate(30deg); }
-.ghost-fleet { --sky: 2; --y: 510; --ground: #071b24; }
+.ghost-fleet { --sky: url("art/fleet.webp"); --ground: #071b24; }
 .ghost-fleet .vista::before { filter: hue-rotate(-65deg) brightness(1.5); }
-.event-horizon { --sky: 0; --y: 220; --ground: #120e29; }
+.event-horizon { --sky: url("art/horizon.webp"); --ground: #120e29; }
 .event-horizon .vista::before { filter: hue-rotate(60deg); }
 .star, .well {
   position: absolute; left: 50%; top: 48%; transform: translate(-50%, -50%);

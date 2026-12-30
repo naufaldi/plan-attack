@@ -1,9 +1,13 @@
+// Apply the optional SDK skin once the first screen can already be used.
+addEventListener('load', () => { document.getElementById('ui-sdk').media = 'all'; });
+
 // Owns everything around the game: loading, failure and size messages, and the
 // buttons. The engine itself runs in frame.html.
 const $ = (id) => document.getElementById(id);
 let frame = $('game');
 const stage = $('stage');
 const confirmation = $('confirmation');
+const steering = $('how').textContent;
 const SLOW_AFTER = 20000;
 const NO_ANSWER_AFTER = 30000;
 const STALLED_AFTER = 60000;
@@ -21,6 +25,8 @@ let answered = false; // The current frame has said hello.
 let received = 0;
 let slowTimer = 0;
 let giveUpTimer = 0;
+let shown = -1;
+let started = 0;
 
 function show() {
   $('loading').hidden = state !== 'loading' || tooSmall;
@@ -69,7 +75,10 @@ function start() {
   answered = false;
   received = 0;
   tooSmall = false;
-  progress(0, Number($('progress').getAttribute('max')));
+  started = Date.now();
+  shown = -1;
+  $('how').textContent = steering;
+  progress(0, 100);
   $('loading-title').textContent = 'Fueling up';
   waitForMore();
   giveUpLater();
@@ -84,12 +93,28 @@ function start() {
 }
 
 function progress(loaded, total) {
+  // Godot reports decoded bytes. Network transfer varies by encoding and cache.
+  if (!(total > 0) || !(loaded >= 0)) return;
+  const percent = Math.min(100, Math.floor(100 * loaded / total));
+  if (percent <= shown) return;
+  shown = percent;
   const bar = $('progress');
   // Attributes survive a late SDK upgrade without shadowing its setters.
-  if (total > 0) bar.setAttribute('max', total);
-  bar.setAttribute('value', loaded);
-  const mb = (bytes) => (bytes / 1048576).toFixed(1);
-  if (total > 0) $('amount').textContent = `${mb(loaded)} of ${mb(total)} MB`;
+  bar.setAttribute('value', percent);
+  bar.setAttribute('aria-valuenow', percent);
+  bar.style.setProperty('--ready', `${percent}%`);
+  $('amount').textContent = `${percent}% ready`;
+  // Give slower connections a short lesson without delaying the game.
+  const elapsed = Date.now() - started;
+  if (elapsed < 12000 || percent < 30) return;
+  if (percent >= 95) {
+    $('how').textContent = steering;
+    return;
+  }
+  const tip = elapsed >= 24000 && percent >= 65
+    ? 'Catch a hollow cell when its white caps open. Hits never lower your gun rank.'
+    : 'A sentry locks its aim when it flashes. Slide sideways to dodge the shot.';
+  if ($('how').textContent !== tip) $('how').textContent = tip;
 }
 
 addEventListener('message', (event) => {

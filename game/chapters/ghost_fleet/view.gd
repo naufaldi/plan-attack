@@ -134,6 +134,20 @@ func overlay(v: Node2D, e: Encounter) -> void:
 		if owns(body) and body.flashing:
 			var progress: float = float(e.ticks - body.flash_start_tick) / e.stage.reveal_ticks
 			_charge(v, Rules.nose(body), progress)
+	var admiral: Admiral = e.boss
+	if admiral == null or admiral.defeated or not admiral.warning:
+		return
+	# Keep the lock readable over shield impacts and the player's volley.
+	var ready: float = float(admiral.age - Admiral.SCAN) / e.stage.reveal_ticks
+	for side in range(-1, 2):
+		var tip := admiral.muzzle(side)
+		var dir := admiral.direction(side)
+		var socket := tip - dir * 10
+		v.draw_line(socket, tip, Art.INK, 7)
+		v.draw_line(socket, tip, AMBER, 3)
+		v.draw_line(tip + dir * 20, tip + dir * 38, Art.INK, 5)
+		v.draw_line(tip + dir * 20, tip + dir * 38, LIGHT, 2)
+		_charge(v, tip, ready * 0.5)
 
 
 static func _charge(v: Node2D, pos: Vector2, progress: float) -> void:
@@ -160,14 +174,6 @@ func boss(v: Node2D, e: Encounter, fall: float) -> void:
 	art.draw(v, &"bridge" if admiral.exposed else &"shield", at, Color(1, 1, 1, 1.0 - fall))
 	if admiral.defeated:
 		return
-	if admiral.warning:
-		var progress: float = float(admiral.age - Admiral.SCAN) / e.stage.reveal_ticks
-		for side in range(-1, 2):
-			var tip := admiral.muzzle(side)
-			var socket := tip - admiral.aim.rotated(side * Admiral.SPREAD) * 10
-			v.draw_line(socket, tip, Art.INK, 7)
-			v.draw_line(socket, tip, AMBER, 3)
-			_charge(v, tip, progress * 0.5)
 	v.draw_rect(Rect2(at + Vector2(-34, 34), Vector2(68, 7)), Art.INK)
 	var width := ceili(64.0 * admiral.health / admiral.maximum)
 	v.draw_rect(Rect2(at + Vector2(-32, 36), Vector2(width, 3)), Art.WAKE)

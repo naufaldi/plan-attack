@@ -1324,52 +1324,49 @@ func _cover_on_path(covers: Array[Enemy], from: Vector2, to: Vector2) -> Enemy:
 	return best
 
 
+## Compute each box and its motion once. Resolve ties in target order, then
+## apply hits in shot order so a volley still lands against one snapshot.
+func _check_target(hits: Dictionary[FriendlyShot, Dictionary], pos: Vector2, size: Vector2,
+		motion: Vector2, id: int, target: StringName, body: Enemy = null) -> void:
+	var half := size * 0.5
+	var low := pos - half
+	var high := pos + half
+	for shot in friendly_shots:
+		var end := shot.position
+		if absf(end.y - pos.y) > half.y or absf(end.x - pos.x) > half.x:
+			if rules == null or not _segment_intersects_rect(shot.prev_position + motion, end, low, high):
+				continue
+		if shot.struck.has(id) or (hits.has(shot) and hits[shot].pos.y >= pos.y):
+			continue
+		hits[shot] = {"target": target, "id": id, "pos": pos, "enemy": body}
+
+
 func _resolve_friendly_hits() -> void:
 	if friendly_shots.is_empty():
 		return
-	var candidates: Array[Dictionary] = []
+	var hits: Dictionary[FriendlyShot, Dictionary] = {}
 	for enemy in enemies:
 		if _targetable(enemy):
-			candidates.append({"target": &"enemy", "enemy": enemy, "id": enemy.id, "pos": enemy.position, "size": enemy.size})
-	# Boss targets are filled in by the boss phase (step 5).
-	_collect_boss_targets(candidates)
-	if candidates.is_empty():
-		return
-	var hits: Array[Dictionary] = []
-	var remaining: Array[FriendlyShot] = []
-	for shot in friendly_shots:
-		var best: Dictionary = {}
-		for candidate in candidates:
-			if shot.struck.has(candidate.id):
-				continue
-			var half: Vector2 = Vector2(candidate.size) / 2.0
-			var pos: Vector2 = candidate.pos
-			var overlaps := absf(shot.position.x - pos.x) <= half.x and absf(shot.position.y - pos.y) <= half.y
-			if rules != null and not overlaps:
-				var start := shot.prev_position
-				if candidate.target == &"enemy":
-					var body: Enemy = candidate.enemy
-					start += pos - body.prev_position
-				else:
-					start += pos - Vector2(candidate.get("prev_pos", pos))
-				overlaps = _segment_intersects_rect(start, shot.position, pos - half, pos + half)
-			if overlaps:
-				if best.is_empty() or pos.y > best.pos.y:
-					best = candidate
-		if best.is_empty():
-			remaining.append(shot)
-		else:
-			hits.append({"shot": shot, "candidate": best})
-			if shot.pierce_left > 0 and best.target == &"enemy" and not _is_armored(best.enemy):
-				shot.pierce_left -= 1
-				shot.struck.append(best.id)
-				remaining.append(shot)
+			_check_target(hits, enemy.position, enemy.size, enemy.position - enemy.prev_position, enemy.id, &"enemy", enemy)
+	if phase in [Phase.CLAMPS, Phase.DRIVE, Phase.BOSS]:
+		var parts: Array[Dictionary] = []
+		_collect_boss_targets(parts)
+		for part in parts:
+			var pos: Vector2 = part.pos
+			_check_target(hits, pos, part.size, pos - Vector2(part.get("prev_pos", pos)), part.id, part.target)
 	if hits.is_empty():
 		return
+	var remaining: Array[FriendlyShot] = []
 	var totals: Dictionary = {}
-	for hit: Dictionary in hits:
-		var shot: FriendlyShot = hit.shot
-		var candidate: Dictionary = hit.candidate
+	for shot in friendly_shots:
+		if not hits.has(shot):
+			remaining.append(shot)
+			continue
+		var candidate := hits[shot]
+		if shot.pierce_left > 0 and candidate.target == &"enemy" and not _is_armored(candidate.enemy):
+			shot.pierce_left -= 1
+			shot.struck.append(candidate.id)
+			remaining.append(shot)
 		if candidate.target == &"enemy" and is_shielded(candidate.enemy):
 			events.append({"type": &"shield_block", "target_id": candidate.id, "at": shot.position})
 			continue
@@ -1513,25 +1510,25 @@ func _shot_hits_ship(shot: EnemyShot) -> bool:
 	var a: Vector2 = shot.prev_position - prev_ship
 	var b: Vector2 = shot.position - ship
 	var reach: float = stage.hit_radius + shot.radius
+	if not _near_rect(a, b, Vector2(0, -stage.nose_offset), Vector2.ZERO, reach):
+		return false
 	return _segment_segment_dist_sq(a, b, Vector2.ZERO, Vector2(0.0, -stage.nose_offset)) < reach * reach
 
 
-## Relative enemy body path against the ship's fixed hull capsule.
-func _body_swept_hits(enemy: Enemy) -> bool:
-	var a: Vector2 = enemy.prev_position - prev_ship
-	var b: Vector2 = enemy.position - ship
-	var half: Vector2 = enemy.size * 0.5
-	var rmin := Vector2(-half.x, -stage.nose_offset - half.y)
-	var rmax := Vector2(half.x, half.y)
-	return _segment_rect_dist_sq(a, b, rmin, rmax) < stage.hit_radius * stage.hit_radius
-
-
-func _body_at_position_overlaps(enemy: Enemy) -> bool:
-	var rel: Vector2 = enemy.position - ship
-	var half: Vector2 = enemy.size * 0.5
-	var rmin := Vector2(-half.x, -stage.nose_offset - half.y)
-	var rmax := Vector2(half.x, half.y)
-	return _point_rect_dist_sq(rel, rmin, rmax) < stage.hit_radius * stage.hit_radius
+## Use one relative path for the sweep and the end-of-tick contact latch.
+## Bodies far from the capsule need neither of the exact distance tests.
+func _body_touches(enemy: Enemy) -> bool:
+	var a := enemy.prev_position - prev_ship
+	var b := enemy.position - ship
+	var half := enemy.size * 0.5
+	var low := Vector2(-half.x, -stage.nose_offset - half.y)
+	var radius := stage.hit_radius
+	if not _near_rect(a, b, low, half, radius):
+		enemy.in_body_contact = false
+		return false
+	var already_touching := enemy.in_body_contact
+	enemy.in_body_contact = _point_rect_dist_sq(b, low, half) < radius * radius
+	return not already_touching and (enemy.in_body_contact or _segment_rect_dist_sq(a, b, low, half) < radius * radius)
 
 
 func _body_contact_point(enemy: Enemy) -> Vector2:
@@ -1577,9 +1574,7 @@ func _resolve_ship_hits() -> void:
 		if not _enemy_hittable(enemy) or enemy.harmless or (rules != null and not rules.can_contact(self, enemy)):
 			enemy.in_body_contact = false
 			continue
-		var overlaps_now: bool = _body_at_position_overlaps(enemy)
-		var touching: bool = overlaps_now or _body_swept_hits(enemy)
-		if touching and not enemy.in_body_contact:
+		if _body_touches(enemy):
 			var point: Vector2 = _body_contact_point(enemy)
 			if was_immune:
 				events.append({"type": &"immune_block", "cause": &"body", "at": point})
@@ -1590,7 +1585,6 @@ func _resolve_ship_hits() -> void:
 				hit_enemy = enemy
 				hit_shot = null
 				hit_stripe = null
-		enemy.in_body_contact = overlaps_now
 
 	var overlapping_stripes: Array[LaneStripe] = []
 	for stripe in stripes:
@@ -1710,16 +1704,22 @@ static func _point_rect_dist_sq(p: Vector2, rmin: Vector2, rmax: Vector2) -> flo
 	return dx * dx + dy * dy
 
 
-static func _segment_intersects_rect(a: Vector2, b: Vector2, rmin: Vector2, rmax: Vector2) -> bool:
-	var c0 := Vector2(rmin.x, rmin.y)
-	var c1 := Vector2(rmax.x, rmin.y)
-	var c2 := Vector2(rmax.x, rmax.y)
-	var c3 := Vector2(rmin.x, rmax.y)
-	if _segments_intersect(a, b, c0, c1) or _segments_intersect(a, b, c1, c2) \
-			or _segments_intersect(a, b, c2, c3) or _segments_intersect(a, b, c3, c0):
-		return true
-	return (a.x >= rmin.x and a.x <= rmax.x and a.y >= rmin.y and a.y <= rmax.y) \
-		or (b.x >= rmin.x and b.x <= rmax.x and b.y >= rmin.y and b.y <= rmax.y)
+## The segment's bounds must come within the radius on both axes. The
+## narrow phase below still decides tangencies and rounded corner hits.
+static func _near_rect(a: Vector2, b: Vector2, low: Vector2, high: Vector2, radius: float) -> bool:
+	return maxf(a.y, b.y) >= low.y - radius and minf(a.y, b.y) <= high.y + radius \
+		and maxf(a.x, b.x) >= low.x - radius and minf(a.x, b.x) <= high.x + radius
+
+
+static func _segment_intersects_rect(a: Vector2, b: Vector2, low: Vector2, high: Vector2) -> bool:
+	# Separating axes for a segment and a box: x, y and the segment normal.
+	# Inclusive comparisons let a shot hit a corner or run exactly along an edge.
+	if maxf(a.y, b.y) < low.y or minf(a.y, b.y) > high.y or maxf(a.x, b.x) < low.x or minf(a.x, b.x) > high.x:
+		return false
+	var nx := a.y - b.y
+	var ny := b.x - a.x
+	var center := nx * (low.x + high.x - 2.0 * a.x) + ny * (low.y + high.y - 2.0 * a.y)
+	return absf(center) <= absf(nx) * (high.x - low.x) + absf(ny) * (high.y - low.y) + 0.000002
 
 
 static func _segment_rect_dist_sq(a: Vector2, b: Vector2, rmin: Vector2, rmax: Vector2) -> float:
@@ -1743,7 +1743,7 @@ func _resolve_destroyed_enemies() -> void:
 		if not enemy.destroyed:
 			kept.append(enemy)
 			continue
-		if enemy.kind == &"skiff":
+		if enemy.kind == &"skiff" or (enemy.kind == &"magpie" and enemy.carrying):
 			var cell := Cell.new()
 			cell.born_tick = ticks
 			cell.position = Vector2(
@@ -1757,14 +1757,6 @@ func _resolve_destroyed_enemies() -> void:
 				if not (stripe.source == &"battery" and stripe.owner_id == enemy.id):
 					remaining.append(stripe)
 			stripes = remaining
-		elif enemy.kind == &"magpie" and enemy.carrying:
-			var cell := Cell.new()
-			cell.born_tick = ticks
-			cell.position = Vector2(
-				clampf(enemy.position.x, stage.flight_area.position.x, stage.flight_area.end.x),
-				enemy.position.y)
-			cells.append(cell)
-			events.append({"type": &"cell_dropped", "position": cell.position, "enemy_id": enemy.id})
 		elif enemy.kind == &"sentry" or enemy.kind == &"echo":
 			enemy.flashing = false
 			enemy.lock_directions = PackedVector2Array()
@@ -1869,40 +1861,26 @@ func _remove_departed() -> void:
 		for event in events:
 			if event.get("type", &"") == &"hull_hit" and event.get("cause", &"") == &"body":
 				lethal_body_id = int(event.get("enemy_id", -1))
-	var kept_enemies: Array[Enemy] = []
-	for enemy in enemies:
-		if enemy.id == lethal_body_id or not _enemy_left(enemy):
-			kept_enemies.append(enemy)
-	enemies = kept_enemies
-
-	var kept_stripes: Array[LaneStripe] = []
-	for stripe in stripes:
-		if ticks - stripe.start_tick < stripe_life(stripe):
-			kept_stripes.append(stripe)
-	stripes = kept_stripes
-
-	if not friendly_shots.is_empty():
-		var kept_friendly: Array[FriendlyShot] = []
-		for shot in friendly_shots:
-			if shot.position.y >= 0.0 and shot.position.y < ARENA.y and shot.position.x >= 0.0 and shot.position.x < ARENA.x:
-				kept_friendly.append(shot)
-		friendly_shots = kept_friendly
-
-	if not enemy_shots.is_empty():
-		var kept_enemy: Array[EnemyShot] = []
-		for shot in enemy_shots:
-			var r: float = shot.radius
-			var p: Vector2 = shot.position
-			if p.x >= -r and p.x < ARENA.x + r and p.y >= -r and p.y < ARENA.y + r:
-				kept_enemy.append(shot)
-		enemy_shots = kept_enemy
-
-	if not cells.is_empty():
-		var kept_cells: Array[Cell] = []
-		for cell in cells:
-			if cell.position.y < ARENA.y:
-				kept_cells.append(cell)
-		cells = kept_cells
+	# Most ticks retire no entities. Walk backwards to preserve spawn order
+	# without copying every live shot into new arrays sixty times a second.
+	for i in range(enemies.size() - 1, -1, -1):
+		var enemy := enemies[i]
+		if enemy.id != lethal_body_id and _enemy_left(enemy):
+			enemies.remove_at(i)
+	for i in range(stripes.size() - 1, -1, -1):
+		var stripe := stripes[i]
+		if ticks - stripe.start_tick >= stripe_life(stripe):
+			stripes.remove_at(i)
+	for i in range(friendly_shots.size() - 1, -1, -1):
+		if not Rect2(Vector2.ZERO, ARENA).has_point(friendly_shots[i].position):
+			friendly_shots.remove_at(i)
+	for i in range(enemy_shots.size() - 1, -1, -1):
+		var shot := enemy_shots[i]
+		if not Rect2(Vector2.ZERO, ARENA).grow(shot.radius).has_point(shot.position):
+			enemy_shots.remove_at(i)
+	for i in range(cells.size() - 1, -1, -1):
+		if cells[i].position.y >= ARENA.y:
+			cells.remove_at(i)
 
 
 func _enemy_left(enemy: Enemy) -> bool:

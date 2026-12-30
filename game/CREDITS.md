@@ -83,36 +83,37 @@ game. Licence: project-original work; no outside licence applies.
 
 ### Scrap Belt and Relay Crown (`game/campaign_art.gd`)
 
-Creator: Claude Code, at Naufaldi's request. These have no image files. The game
-paints each one into a small texture from shapes and palettes in
-`campaign_art.gd`, and `campaign_view.gd` places and animates them. No image is
-traced, downloaded or taken from another game. Licence: project-original work;
-no outside licence applies.
+Claude Code created these original drawings at Naufaldi's request.
+The source shapes and palettes are in `game/campaign_art.gd` at commit
+`4438280`. Codex rendered them once at their native resolution and packed
+the results in the following PNGs. The current `campaign_art.gd` selects
+regions and `campaign_view.gd` animates them. All are project-original work.
 
-| Drawn in code | Used for |
+| Sheets in `game/art/` | Contents |
 | --- | --- |
-| Belt skies, murals and map | Outer Drift, Breaker Lanes, Magnet Yard and Sorting Floor |
-| Hull, pod and slab wrecks, Winch, Magpie | Scrap Belt cover and enemies |
-| Shear's body, cutting arms, chutes and hopper | The Chapter 2 boss |
-| Crown skies, murals and map | Lower Ring, Chorus Line, Signal Gate and Crown Mast |
-| Echo, Warden, gate posts | Relay Crown enemies and gates |
-| Choirmaster's mast, transmitters and core | The Chapter 3 boss |
-| Seal recorder, guard ships, convoy | The two endings |
+| `scrap.png` | Map, cover, wrecks, Winch, Magpie, Shear and recorder |
+| `scrap_sky.png`, `scrap_mural.png` | Outer Drift, Breaker Lanes, Magnet Yard and Sorting Floor |
+| `crown.png` | Map, Echo, Warden, gates, Choirmaster, guard ships and convoy |
+| `crown_sky.png`, `crown_mural.png` | Lower Ring, Chorus Line, Signal Gate and Crown Mast |
 
 ### Solar Furnace, Ghost Fleet and Event Horizon (`game/chapters/`)
 
 OpenAI Codex created the original sprites, maps and backdrops for these
-three chapters at Naufaldi's request. Each chapter's `art.gd` paints local
-textures with the game's pixel brushes. Its `view.gd` draws the action,
-portraits and ending. The solar mirrors, wrecks, raiders, gravity wells,
-escorts and three bosses use no third-party art. The website uses original
-vector and CSS illustrations alongside existing game sprites.
+three chapters at Naufaldi's request. The PNGs preserve the output of each
+chapter's `art.gd` at `4438280`. The current files describe the regions
+used by `view.gd`. All are project-original work.
+
+| Sheets in `game/art/` | Contents |
+| --- | --- |
+| `solar.png`, `solar_rack.png` | Solar mirrors, Heliostat, map and scenery |
+| `ghost.png`, `ghost_sky.png` | Wrecks, raiders, Pale Admiral, map and sky |
+| `event.png` | Gravity wells, escorts, the Anchor and the eclipse |
 
 ## Font (`game/art/`)
 
 | File | Creator | Source | Licence |
 | --- | --- | --- | --- |
-| `orbit_relay.ttf` | OpenAI Codex, authored for this project at Naufaldi's request | Original outline bold square display face built from original glyphs for this UI; saved as an outline TTF in `game/art/` | Project-original font; no third-party font or outside licence terms apply |
+| `orbit_relay.ttf` | OpenAI Codex | Original bold square outlines for this UI, including the comma, apostrophe, plus and percent signs | Project-original font |
 
 ## Sounds (`game/audio/`)
 
@@ -123,7 +124,7 @@ or third-party music were used. Project-original work, no external licences.
 - `stage.ogg` ("Five on the Rail") is a 32-bar stereo Vorbis loop at 128 BPM.
 - `boss.ogg` ("Break the Seal") is a 24-bar stereo Vorbis loop at 144 BPM.
   Both arrangements use the rising fourth from Nell's two blinks.
-- Each ID below is a mono 32 kHz, 16-bit WAV file named `<id>.wav`.
+- Each ID below is a mono 32 kHz, 16-bit WAV file named `<id>.wav`. Godot compresses effects with QOA on import. The source recordings are unchanged.
   The two-blink cue spaces its bells 22 simulation ticks apart.
 
 | Sound id | Trigger |
@@ -139,8 +140,9 @@ or third-party music were used. Project-original work, no external licences.
 | `shot_spread1` to `shot_spread3` | Spread fan by rank |
 | `sector_chime` | Flight crosses into the next sector |
 | `hit` | Friendly shot lands |
+| `hit_pair` | Two shots of the same volley group land together on one target, a short rising double strike |
 | `break` | Enemy destroyed |
-| `warn` | Sentry or hopper starts charging |
+| `warn` | Sentry, hopper or boss starts charging |
 | `warn_low` | Beam gun, turret or transmitter charges |
 | `warn_heavy` | Siege Tower locks its bore |
 | `fan_fire` | Turret, Echo, hopper or transmitter fires |
@@ -149,7 +151,7 @@ or third-party music were used. Project-original work, no external licences.
 | `cell` | Cell collected |
 | `hull` | Fighter takes a hull hit |
 | `clamp_break` | A clamp, arm or transmitter breaks |
-| `drive_open` | Deadbolt drive or Choirmaster core opens |
+| `drive_open` | Boss core opens (the Shear uses its own jam cue) |
 | `clear` | Any boss destroyed |
 | `winch` | Winch charge, pull or slab drop |
 | `clank` | A shot stops on a wreck |
@@ -170,12 +172,14 @@ or third-party music were used. Project-original work, no external licences.
 
 ## Website (`site/`)
 
-The website reuses the sheets and font above, copied from `game/art/` when it is
-built. Its layout, icons and other drawings were made for Break Orbit by Claude
-Code at Naufaldi's request.
+The website reuses the sheets and font above. The build copies the small sheets
+and extracts lossless WebP crops from the larger ones with `tools/site-art.gd`.
+Claude Code made the layout, icons and other drawings for Break Orbit at
+Naufaldi's request.
 
 | File | Creator | Source | Licence |
 | --- | --- | --- | --- |
+| `site/break-orbit.png` | OpenAI Codex | 1200 × 630 share card composed from Break Orbit's own Rail Sweeper, scouts, rail, planets and Orbit Relay lettering | Project-original work |
 | `site/web.css` | UI SDK authors | `@ui-sdk/web` 0.1.0-beta.26, `browser/web.css`, unmodified | Apache-2.0, in `site/licenses/ui-sdk.txt` |
 
 The page also loads that version's script from jsDelivr. The browser build
