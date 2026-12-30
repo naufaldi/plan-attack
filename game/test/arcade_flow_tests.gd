@@ -92,6 +92,9 @@ func test_daily_pins_recipe_and_credit_through_real_loss_and_midnight() -> void:
 		[Main.Screen.LOST, 1, reads, 0], "parked loss never writes or polls")
 	t.check(m.notes.rows[0].cause, m.encounter.last_damage_source, "captures lethal source")
 	t.check(m.notes.rows[0].zone, "LOW MID", "captures coarse zone")
+	t.check([m.hud.menu.damage_source, m.hud.menu._run_ticks, m.hud.menu.loss_sector],
+		[m.notes.rows[0].cause, m.notes.rows[0].ticks, m.encounter.stage.sector_names[m.notes.rows[0].step - 1]],
+		"Daily loss agrees with the flight notes")
 	t.tick_main(m, 47)
 	m._result_action(&"retry")
 	t.check(m.screen, Main.Screen.LOST, "hold blocks retry")
@@ -100,6 +103,7 @@ func test_daily_pins_recipe_and_credit_through_real_loss_and_midnight() -> void:
 	m._result_action(&"retry")
 	m._result_action(&"retry")
 	t.check([m.run_spec, m.notes.rows[0].followup, m.encounter.ticks], [spec, &"retry", 0], "retry once")
+	t.check([m.hud.menu.loss_sector, m.hud.menu.damage_source, m.hud.menu._run_ticks], ["", &"", 0], "Daily clears its feedback")
 	_win(m, 8500, 0)
 	t.check(m.victory_ticks(), 90, "Daily ends after the drive breaks, without the convoy sequence")
 	t.tick_main(m, 89)
@@ -153,6 +157,7 @@ func test_endless_plays_a_lap_and_counts_lethal_win_once() -> void:
 		[Main.Screen.LOST, 3, 0, 3, 1], "lethal win counts lap without another sector")
 	t.check([m.notes.rows.size(), m.notes.rows[0].ticks, m.notes.rows[0].level],
 		[1, first.ticks + 9100 + 8800, 2], "one terminal row includes prior simulation time")
+	t.check(m.hud.menu._run_ticks, m.notes.rows[0].ticks, "Endless shows total flight time across laps")
 	t.tick_main(m, 48)
 	m._result_action(&"retry")
 	t.check([m.lap, m.prior_ticks, m.run_difficulty.level, m.encounter.hull],

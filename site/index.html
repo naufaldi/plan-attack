@@ -4,26 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@ui-sdk/web@0.1.0-beta.26/; style-src 'self' 'sha256-cEReegDi9rwqo6z2ihrxKQ8n5PBz6Rqn0LjZkNcUG/8='; img-src 'self' data:; font-src 'self' data:; base-uri 'none'; form-action 'none'">
-<title>Break Orbit | Arcade Shooter for Web and Android</title>
-<meta name="description" content="Play Break Orbit in your browser or download the Android test build. Dodge fire through six chapters, race the Daily clock or survive Endless laps.">
+<title>Break Orbit – Free arcade space shooter for web and Android</title>
+<meta name="description" content="Five ships are trapped. Your sister’s on one of them. Fly past six bosses in the free Break Orbit beta. Play in your browser or on Android.">
 <meta name="robots" content="max-image-preview:large">
 <link rel="canonical" href="https://break-orbit.pages.dev/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Break Orbit">
 <meta property="og:locale" content="en_US">
 <meta property="og:url" content="https://break-orbit.pages.dev/">
-<meta property="og:title" content="Break Orbit | Arcade Shooter for Web and Android">
-<meta property="og:description" content="Play Break Orbit in your browser or download the Android test build. Dodge fire through six chapters, race the Daily clock or survive Endless laps.">
+<meta property="og:title" content="Break Orbit – Free arcade space shooter for web and Android">
+<meta property="og:description" content="Five ships are trapped. Your sister’s on one of them. Fly past six bosses in the free Break Orbit beta. Play in your browser or on Android.">
 <meta property="og:image" content="https://break-orbit.pages.dev/break-orbit.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Break Orbit arcade shooter. A fighter fires twin lasers between enemy ships above two planets.">
+<meta property="og:image:alt" content="The Rail Sweeper blasts past two scouts above a blue planet beside the Break Orbit title.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Break Orbit | Arcade Shooter for Web and Android">
-<meta name="twitter:description" content="Play Break Orbit in your browser or download the Android test build. Dodge fire through six chapters, race the Daily clock or survive Endless laps.">
+<meta name="twitter:title" content="Break Orbit – Free arcade space shooter for web and Android">
+<meta name="twitter:description" content="Five ships are trapped. Your sister’s on one of them. Fly past six bosses in the free Break Orbit beta. Play in your browser or on Android.">
 <meta name="twitter:image" content="https://break-orbit.pages.dev/break-orbit.png">
-<meta name="twitter:image:alt" content="Break Orbit arcade shooter. A fighter fires twin lasers between enemy ships above two planets.">
+<meta name="twitter:image:alt" content="The Rail Sweeper blasts past two scouts above a blue planet beside the Break Orbit title.">
 <link rel="apple-touch-icon" href="art/orbit.png">
 <script type="application/ld+json">
 {
@@ -32,8 +32,10 @@
   "name": "Break Orbit",
   "url": "https://break-orbit.pages.dev/",
   "image": "https://break-orbit.pages.dev/break-orbit.png",
-  "description": "Steer a fighter through six chapters of this portrait arcade shooter. Collect power cells, race the Daily clock or fly Endless laps.",
+  "description": "Steer one of three fighters through six chapters by touch or keyboard. Race a friend’s time in Daily or see how many laps you can survive in Endless.",
   "inLanguage": "en",
+  "isAccessibleForFree": true,
+  "screenshot": "https://break-orbit.pages.dev/flight/launch-rail.webp",
   "softwareVersion": "{{VERSION}}",
   "applicationCategory": "GameApplication",
   "gamePlatform": ["Web browser", "Android"],
@@ -57,7 +59,41 @@
     <div class="sky"></div>
     <div class="ringed"></div>
     <div class="planet"></div>
-    <div class="lane">
+    <div class="berth"><div><i class="crane"></i><i class="transport"></i></div><div><i class="crane"></i><i class="transport"></i></div></div>
+  </div>
+
+  <header class="mast">
+    <p class="edition"><i aria-hidden="true"></i>Beta {{VERSION}}</p>
+    <nav aria-label="On this page">
+      <a href="#daily">Daily</a>
+      <a href="#fighters">Fighters</a>
+      <a href="#chapters">Chapters</a>
+      <a href="#android">Android</a>
+    </nav>
+    <div class="utilities">
+      <button id="motion" type="button" aria-label="Pause animation" title="Pause animation" hidden>
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+          <path class="pause" d="M3 2h4v12H3zm6 0h4v12H9z"/>
+          <path class="resume" d="M3 1h2v14H3zm2 1h2v12H5zm2 1h2v10H7zm2 2h2v6H9zm2 1h2v4h-2zm2 1h1v2h-1z"/>
+        </svg>
+      </button>
+      <button id="share" type="button" data-share hidden>
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M10 1h5v5h-5V5H8V3h2zM5 5h3v2H5zm-4 1h5v5H1zm4 4h3v2H5zm5 0h5v5h-5v-2H8v-2h2z"/>
+        </svg>
+        <span>Share<span> beta</span></span>
+      </button>
+      <div class="share-result">
+        <p id="share-status" role="status"></p>
+        <input id="share-url" aria-label="Beta link" readonly hidden>
+      </div>
+    </div>
+  </header>
+
+  <div class="hero-copy">
+    <p class="eyebrow">Free arcade shooter</p>
+    <h1 id="title" aria-label="Break Orbit"><span data-word="BREAK">BREAK</span> <span data-word="ORBIT">ORBIT</span></h1>
+    <div class="lane" aria-hidden="true">
       <div class="dock">
         <div class="dock-run"><i class="rail"></i></div>
         <div class="dock-run"><i class="rail"></i></div>
@@ -71,13 +107,8 @@
         <i class="hull"></i>
       </div>
     </div>
-    <div class="berth"><div><i class="crane"></i><i class="transport"></i></div><div><i class="crane"></i><i class="transport"></i></div></div>
-  </div>
-
-  <div class="hero-copy">
-    <h1 id="title" aria-label="Break Orbit"><span data-word="BREAK">BREAK</span> <span data-word="ORBIT">ORBIT</span></h1>
-    <p class="premise">Open the rail. The fleet is running out of air.</p>
-    <p class="pitch">Six chapters. Use arrow keys or drag to steer. Your guns fire automatically.</p>
+    <p class="premise">Five ships are trapped.<br>Your sister’s on one of them.</p>
+    <p class="pitch">Use arrow keys or drag to dodge and aim. Your guns fire automatically.</p>
     <div class="actions">
       <ui-button><a class="slab" data-slot="button" data-variant="solid" href="play/">
         <svg class="icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1h2v10H2zM4 2h2v8H4zM6 3h2v6H6zM8 4h1v4H8zM9 5h1v2H9z"/></svg>
@@ -86,39 +117,57 @@
         <svg class="icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M5 0h2v5H5zM2 4h8v1H2zM3 5h6v1H3zM4 6h4v1H4zM5 7h2v1H5zM0 8h2v4H0zM10 8h2v4h-2zM2 10h8v2H2z"/></svg>
         Download APK</a></ui-button>
     </div>
-    <p class="facts" id="apk-facts">Android test build {{VERSION}}, {{APK_MB}} MB. Needs {{ANDROID}} or later on a {{ABI}} phone.</p>
+    <p class="facts" id="apk-facts">Android test build · {{APK_MB}} MB<span> · {{ANDROID}} or later · {{ABI}}</span></p>
   </div>
 </section>
 
-<section class="wrap intro records" aria-labelledby="arcade-title">
-  <h2 id="arcade-title">Arcade in {{VERSION}}</h2>
-  <p>Open Arcade in the hangar to fly Launch Rail two more ways. Both challenges are open from the start. Only campaign flights unlock chapters and earn medals.</p>
-  <dl>
-    <div><dt>Daily</dt><dd>Beat your best time on Normal. Each UTC day sets the fighter, gun and attack pattern. Retry keeps the same setup, even past midnight.</dd></div>
-    <div><dt>Endless</dt><dd>Pick your fighter and gun. Lap two switches from Normal to Hard. Hull damage carries over. Beat your best by surviving more laps and sectors.</dd></div>
-    <div><dt>Colors</dt><dd>Clear Chapter 1 for Ember and Chapter 3 for Aurora. Earlier clears count. Preview and equip a color without changing how your fighter flies.</dd></div>
-  </dl>
-  <p><strong>Playtest</strong> is off by default. Start it to keep anonymous notes on this device for this session only. Nothing uploads. Stop and view the last 20 attempts before you leave. Clear the notes before handing over the device.</p>
+<section id="daily" class="daily" aria-labelledby="daily-title">
+  <div class="wrap challenge">
+    <p class="eyebrow">Daily challenge</p>
+    <h2 id="daily-title">Who can beat Deadbolt faster?</h2>
+    <div class="flight" data-rotation="{{DAILY_ROTATION}}" hidden>
+      <time></time>
+      <div class="pad" aria-hidden="true"><i class="flame flame-left"></i><i class="flame flame-right"></i><i class="hull"></i></div>
+      <p class="loadout"></p>
+      <p class="pattern"></p>
+    </div>
+    <p>In the hangar, choose <strong>Arcade</strong>, then <strong>Daily</strong>. Compare <a href="#chapters">Launch Rail</a> times with a friend.</p>
+    <div class="actions">
+      <ui-button><a class="slab" data-slot="button" data-variant="solid" href="play/">
+        <svg class="icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1h2v10H2zM4 2h2v8H4zM6 3h2v6H6zM8 4h1v4H8zM9 5h1v2H9z"/></svg>
+        Play in browser</a></ui-button>
+      <ui-button><button type="button" class="slab slab-mint" data-slot="button" data-share hidden>
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M10 1h5v5h-5V5H8V3h2zM5 5h3v2H5zm-4 1h5v5H1zm4 4h3v2H5zm5 0h5v5h-5v-2H8v-2h2z"/>
+        </svg>
+        Share Daily</button></ui-button>
+    </div>
+    <div class="share-result">
+      <p role="status"></p>
+      <input aria-label="Daily link" readonly hidden>
+    </div>
+    <p class="rules">You both fly on Normal with the same fighter, gun and attacks. The flight changes at midnight UTC. Retry keeps the one you started.</p>
+  </div>
 </section>
 
-<section class="hangar" aria-labelledby="hangar-title">
+<section id="fighters" class="hangar" aria-labelledby="hangar-title">
   <div class="windows" aria-hidden="true"></div>
   <div class="wrap">
     <div class="intro">
-      <h2 id="hangar-title">Three craft. One gun core.</h2>
-      <p>Iri Vale can arm one fighter. Pick a craft and a gun, then fly on Easy, Normal or Hard. Clear a chapter on any difficulty to open the next.</p>
+      <h2 id="hangar-title">Choose your fighter</h2>
+      <p>All three are yours from the start. Pick a gun in the hangar, then fly on Easy, Normal or Hard.</p>
     </div>
     <ul class="bays">
       <li class="bay latch">
         <div class="pad" aria-hidden="true"><i class="flame flame-left"></i><i class="flame flame-right"></i><i class="hull"></i></div>
         <div class="bay-copy">
           <h3>Latch</h3>
-          <p>Built to stand between a transport and whatever is coming. It takes the most hits and dodges the slowest.</p>
+          <p>Take an extra hit. Start your dodges early.</p>
           <dl>
             <div><dt>Hull</dt><dd><span class="pips" aria-hidden="true"><i class="full"></i><i class="full"></i><i class="full"></i><i class="full"></i><i class="full"></i></span>5</dd></div>
             <div><dt>Speed</dt><dd>85%</dd></div>
-            <div><dt>Spear</dt><dd>One heavy shot. Line it up.</dd></div>
-            <div><dt>Slug</dt><dd>Hits one light target, then the next.</dd></div>
+            <div><dt class="gun spear">Spear</dt><dd>Fire a single heavy shot.</dd></div>
+            <div><dt class="gun slug">Slug</dt><dd>Punch through to the next target.</dd></div>
           </dl>
         </div>
       </li>
@@ -126,12 +175,12 @@
         <div class="pad" aria-hidden="true"><i class="flame flame-left"></i><i class="flame flame-right"></i><i class="hull"></i></div>
         <div class="bay-copy">
           <h3>Rail Sweeper</h3>
-          <p>A maintenance craft that used to clear debris off the rail. Steady, wide and good against crowds.</p>
+          <p>Line up both guns to tear through a crowd.</p>
           <dl>
             <div><dt>Hull</dt><dd><span class="pips" aria-hidden="true"><i class="full"></i><i class="full"></i><i class="full"></i><i class="full"></i><i></i></span>4</dd></div>
             <div><dt>Speed</dt><dd>100%</dd></div>
-            <div><dt>Twin</dt><dd>Two light shots. Land both.</dd></div>
-            <div><dt>Rapid</dt><dd>Fast shots from each side.</dd></div>
+            <div><dt class="gun twin">Twin</dt><dd>Fire both barrels at once.</dd></div>
+            <div><dt class="gun rapid">Rapid</dt><dd>Alternate barrels for faster shots.</dd></div>
           </dl>
         </div>
       </li>
@@ -139,12 +188,12 @@
         <div class="pad" aria-hidden="true"><i class="flame flame-left"></i><i class="flame flame-right"></i><i class="hull"></i></div>
         <div class="bay-copy">
           <h3>Viper</h3>
-          <p>A courier racer that carried medicine between the ships. The fastest craft, with the thinnest hull.</p>
+          <p>Slip through tight gaps with the fastest fighter.</p>
           <dl>
             <div><dt>Hull</dt><dd><span class="pips" aria-hidden="true"><i class="full"></i><i class="full"></i><i class="full"></i><i></i><i></i></span>3</dd></div>
             <div><dt>Speed</dt><dd>120%</dd></div>
-            <div><dt>Burst</dt><dd>Four fast shots, then a pause.</dd></div>
-            <div><dt>Spread</dt><dd>Fly close to land all three.</dd></div>
+            <div><dt class="gun burst">Burst</dt><dd>Fire four quick shots, then pause.</dd></div>
+            <div><dt class="gun spread">Spread</dt><dd>Fly close to land all three shots.</dd></div>
           </dl>
         </div>
       </li>
@@ -152,116 +201,105 @@
   </div>
 </section>
 
-<section class="route" aria-labelledby="route-title">
-  <div class="wrap intro">
-    <h2 id="route-title">Get all five ships out</h2>
-    <p>Your sister Nell is aboard Sable-4. Two blinks from her cabin mean she’s safe. Someone cut the seal on the evacuation order, and now your own defenses are firing at you.</p>
-  </div>
-  <ol class="chapters">
-    <li class="chapter launch-rail">
-      <div class="vista" aria-hidden="true">
-        <div class="deadbolt"><i class="crossbar"></i><i class="clamp clamp-left"></i><i class="clamp clamp-right"></i><i class="drive"></i></div>
-      </div>
+<section id="chapters" class="route" aria-labelledby="route-title">
+  <div class="wrap">
+    <div class="intro">
+      <h2 id="route-title">Six chapters, six bosses</h2>
+      <p>Get the five ships out, then find the missing escorts. In the campaign, beat each boss on any difficulty to open the next chapter.</p>
+    </div>
+    <div class="chapters" role="group" aria-label="Preview a chapter">
+      <input type="radio" name="chapter" id="launch-rail" checked>
+      <label for="launch-rail"><span>01</span> <b>Launch Rail</b></label>
       <div class="mission">
-        <h3><span>Chapter 01</span>Launch Rail</h3>
-        <p>Deadbolt has clamped the rail shut. Dodge the beam from its glowing jaw, break a clamp and fire through the gap.</p>
+        <h3>Launch Rail</h3>
+        <p>Deadbolt has the launch rail clamped shut. When a jaw lights up, dodge its beam. Break either jaw to expose the drive.</p>
         <ol class="legs" aria-label="Launch Rail sectors">
           <li>Berth Yard</li><li>Capacitor Spine</li><li>Lockdown Gate</li><li>Clamp Head</li>
         </ol>
+        <img src="flight/launch-rail.webp" width="360" height="640" loading="lazy" alt="Rail Sweeper hits Deadbolt’s left clamp while a beam fires from the right one.">
       </div>
-    </li>
-    <li class="chapter scrap-belt">
-      <div class="vista" aria-hidden="true">
-        <i class="ore"></i><i class="ore"></i><i class="ore"></i><i class="recorder"></i>
-      </div>
+      <input type="radio" name="chapter" id="scrap-belt">
+      <label for="scrap-belt"><span>02</span> <b>Scrap Belt</b></label>
       <div class="mission">
-        <h3><span>Chapter 02</span>Scrap Belt</h3>
-        <p>Shelter behind drifting wrecks when Shear sweeps the belt. Its flight recorder holds a signed copy of the order.</p>
+        <h3>Scrap Belt</h3>
+        <p>Wrecks block your shots. They block Shear’s beam, too. Slip behind a slab when the cutter lights up.</p>
         <ol class="legs" aria-label="Scrap Belt sectors">
           <li>Outer Drift</li><li>Breaker Lanes</li><li>Magnet Yard</li><li>Sorting Floor</li>
         </ol>
+        <img src="flight/scrap-belt.webp" width="360" height="640" loading="lazy" alt="Latch shelters below a slab that stops Shear’s beam.">
       </div>
-    </li>
-    <li class="chapter relay-crown">
-      <div class="vista" aria-hidden="true">
-        <i class="relay"></i><i class="beacon"></i>
-      </div>
+      <input type="radio" name="chapter" id="relay-crown">
+      <label for="relay-crown"><span>03</span> <b>Relay Crown</b></label>
       <div class="mission">
-        <h3><span>Chapter 03</span>Relay Crown</h3>
-        <p>Slip through the gates between pulses. Watch Choirmaster’s lights for the signal you learned back at the berth.</p>
+        <h3>Relay Crown</h3>
+        <p>Cross the gates between pulses. One blink from Choirmaster means a ring of shots. Two blinks mean you can hit the core.</p>
         <ol class="legs" aria-label="Relay Crown sectors">
           <li>Lower Ring</li><li>Chorus Line</li><li>Signal Gate</li><li>Crown Mast</li>
         </ol>
+        <img src="flight/relay-crown.webp" width="360" height="640" loading="lazy" alt="Viper lines up with a gap in Choirmaster’s ring of shots.">
       </div>
-    </li>
-    <li class="chapter solar-furnace">
-      <div class="vista" aria-hidden="true">
-        <svg class="star" viewBox="0 0 48 48">
-          <path fill="#ff632a" d="M19 3h10v2h5v3h5v4h3v6h2v12h-2v6h-3v4h-5v3h-5v2H19v-2h-5v-3H9v-4H6v-6H4V18h2v-6h3V8h5V5h5z"/>
-          <path fill="#ffb434" d="M18 6h12v2h5v4h4v6h2v9h-3v5h-3v4h-6v3H16v-2h-4v-5H8v-4H6V18h3v-6h4V9h5z"/>
-          <path fill="#fff6b1" d="M18 9h10v2h-7v2h-5v4h-3v5h-3v-6h3v-4h5zM7 3h3v2H7zM1 13h3v2H1zM39 5h2v3h-2zM44 34h3v2h-3z"/>
-          <path fill="#ff8427" d="M27 16h5v2h-5zM15 26h9v2h-9zM27 30h5v2h-5zM33 23h5v2h-5z"/>
-          <path fill="#441328" d="M2 26h3v4h4v4h5v3h6v2h11v-2h5v-3h4v-4h4v-5h2v6h-2v4h-4v4h-5v3h-6v2H18v-2h-6v-3H7v-4H4v-4H2z"/>
-        </svg>
-      </div>
+      <input type="radio" name="chapter" id="solar-furnace">
+      <label for="solar-furnace"><span>04</span> <b>Solar Furnace</b></label>
       <div class="mission">
-        <h3><span>Chapter 04</span>Solar Furnace</h3>
-        <p>The escorts never docked. Follow their signal into the furnace. Stay in the shield’s shadow, then hit Heliostat’s core after each flare.</p>
+        <h3>Solar Furnace</h3>
+        <p>The escorts never made it home. Ride the moving shadow to survive the flares, then fire at Heliostat’s core.</p>
         <ol class="legs" aria-label="Solar Furnace sectors">
           <li>Ember Dock</li><li>Flare Array</li><li>Shadow Arc</li><li>Sun Chamber</li>
         </ol>
+        <img src="flight/solar-furnace.webp" width="360" height="640" loading="lazy" alt="Rail Sweeper fires up the shaded strip during a solar flare.">
       </div>
-    </li>
-    <li class="chapter ghost-fleet">
-      <div class="vista viper" aria-hidden="true">
-        <i class="hull"></i><i class="hull"></i><i class="hull"></i>
-      </div>
+      <input type="radio" name="chapter" id="ghost-fleet">
+      <label for="ghost-fleet"><span>05</span> <b>Ghost Fleet</b></label>
       <div class="mission">
-        <h3><span>Chapter 05</span>Ghost Fleet</h3>
-        <p>Watch for ripples. Cloaked ships appear just before they strike. Pick out the Pale Admiral’s command hull among the decoys.</p>
+        <h3>Ghost Fleet</h3>
+        <p>Look for a ripple just before a cloaked ship strikes. Find the Pale Admiral’s three prongs among the decoys.</p>
         <ol class="legs" aria-label="Ghost Fleet sectors">
           <li>Quiet Reach</li><li>Echo Line</li><li>Veil Gate</li><li>Flagship Bay</li>
         </ol>
+        <img src="flight/ghost-fleet.webp" width="360" height="640" loading="lazy" alt="Latch aims at the Pale Admiral between two decoys.">
       </div>
-    </li>
-    <li class="chapter event-horizon">
-      <div class="vista" aria-hidden="true">
-        <svg class="well" viewBox="0 0 80 48">
-          <path fill="#070514" stroke="#ad60ff" d="M34 6h12v2h5v4h4v5h2v14h-2v5h-4v4h-5v2H34v-2h-5v-4h-4v-5h-2V17h2v-5h4V8h5z"/>
-          <path fill="#914ae3" d="M4 23h9v-2h10v-2h4v2h-7v3h-7v2h13v2H9v-2H4zM53 19h9v2h8v2h6v3h-7v2H54v-2h10v-3H53z"/>
-          <path fill="#ffe0be" d="M11 24h14v-2h6v-3h5v-2h8v2h5v3h6v2h14v1H52v-1h-6v-2H34v2h-6v1H11zM29 35h4v2h14v-2h4v3h-4v2H33v-2h-4z"/>
-        </svg>
-      </div>
+      <input type="radio" name="chapter" id="event-horizon">
+      <label for="event-horizon"><span>06</span> <b>Event Horizon</b></label>
       <div class="mission">
-        <h3><span>Chapter 06</span>Event Horizon</h3>
-        <p>Gravity bends your steering and both sides’ shots. Lift to stop. Watch for The Anchor to reverse polarity as you break its stabilizers.</p>
+        <h3>Event Horizon</h3>
+        <p>Gravity bends your shots and pulls at your fighter. Let go to stop, then aim for the Anchor’s stabilizers.</p>
         <ol class="legs" aria-label="Event Horizon sectors">
           <li>Drift Rim</li><li>Well Field</li><li>Tidal Path</li><li>Anchor Core</li>
         </ol>
+        <img src="flight/event-horizon.webp" width="360" height="640" loading="lazy" alt="Viper approaches two gravity wells below the Anchor.">
       </div>
-    </li>
-  </ol>
-  <div class="wrap intro records">
-    <h2>Beat your time. Earn an S.</h2>
-    <p>Retry and Replay keep your chapter and loadout, but your gun starts at rank 1. Each chapter tracks your fastest clear and medals separately on Easy, Normal and Hard. A slower run keeps your best.</p>
-    <dl>
-      <div><dt>Untouched</dt><dd>Finish without taking hull damage.</dd></div>
-      <div><dt>Fully Charged</dt><dd>Collect both cells and finish the chapter.</dd></div>
-      <div><dt>Stock Guns</dt><dd>Clear the chapter at rank 1.</dd></div>
-    </dl>
-    <p>The map shows your mastery grade for each chapter and difficulty. Clear with no medals for C. One distinct medal earns B, two earn A and all three earn S. Medals add up across runs, even slower ones. They don’t boost your guns or unlock chapters.</p>
+    </div>
   </div>
 </section>
 
-<section class="install" aria-labelledby="install-title">
+<section class="records" aria-labelledby="records-title">
+  <div class="wrap intro">
+    <h2 id="records-title">Can you clear it untouched?</h2>
+    <p>Race your best time or go after a medal. Each chapter keeps separate records for Easy, Normal and Hard.</p>
+    <dl>
+      <div><dt>Untouched</dt><dd>Finish without taking a hit.</dd></div>
+      <div><dt>Fully Charged</dt><dd>Collect both cells and finish the chapter.</dd></div>
+      <div><dt>Stock Guns</dt><dd>Win with your gun still at rank 1.</dd></div>
+    </dl>
+    <p>A clear earns a C. One medal brings you to B, two to A, and all three to S. Medals add up across runs, so a slower clear can still raise your grade. Retry and Replay keep your fighter and gun, which starts each run at rank 1.</p>
+    <details>
+      <summary>What else is in Arcade?</summary>
+      <p><strong>Endless</strong> starts on Normal. Lap two switches to Hard. Your gun resets each lap, but your hull damage stays. See how many laps and sectors you can survive.</p>
+      <p><strong>Colors</strong> lets you try new paint. Clear Chapter 1 to earn Ember and Chapter 3 for Aurora. Earlier clears count. Paint changes how your fighter looks and leaves its stats alone.</p>
+      <p><strong>Playtest</strong> is off by default. Turn it on to review your last 20 attempts on this device. Nothing uploads. Stop to keep the notes for this session, or clear them before handing over the phone. Restarting or closing the game erases them.</p>
+    </details>
+  </div>
+</section>
+
+<section id="android" class="install" aria-labelledby="install-title">
   <div class="wrap">
     <div class="ark" aria-hidden="true"></div>
     <div class="install-main">
-      <h2 id="install-title">Put it on your phone</h2>
+      <h2 id="install-title">Play on Android</h2>
       <ol class="steps">
-        <li>Download the APK on your Android phone.</li>
-        <li>Open the file. If Android asks, allow installs from the app you opened it with.</li>
-        <li>Tap Install, then open Break Orbit.</li>
+          <li>On your phone, download the Android test build ({{APK_MB}} MB).</li>
+          <li>Open the APK. If Android asks, allow installs from the app that opened it only if you trust the file.</li>
+          <li>Tap Install. Turn that permission back off, then open Break Orbit.</li>
       </ol>
       <div class="actions">
         <ui-button><a class="slab" data-slot="button" data-variant="solid" href="{{APK_PATH}}" download="{{APK_NAME}}" aria-describedby="build-note">
@@ -271,12 +309,12 @@
           <svg class="icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1h2v10H2zM4 2h2v8H4zM6 3h2v6H6zM8 4h1v4H8zM9 5h1v2H9z"/></svg>
           Play in browser</a></ui-button>
       </div>
-      <p>The APK is for Android only. Browser play needs WebGL 2. Safari on iPhone is still unverified.</p>
+      <p>You can also play in a browser with WebGL 2. We haven’t tested Safari on iPhone yet.</p>
     </div>
     <div class="build">
-      <h3>This is a test build</h3>
-      <p id="build-note">Unlocks, medals, best times, Endless records and your equipped color stay on this device. The app and browser save separately. Without local storage, progress lasts only for this session. Restarting ends your run, resets your loadout and erases Playtest notes.</p>
-      <p>Phone performance is still unmeasured. A future signing key change may require a fresh install.</p>
+      <h3>Android test build {{VERSION}}</h3>
+      <p id="build-note">Your unlocks, medals, best times, Endless record and paint stay on this device. The app and browser save separately. Without local storage, progress lasts until you close or reload the game.</p>
+      <p>We haven’t measured performance on phones yet. If the signing key changes, you may need to reinstall the app.</p>
       <dl>
         <div><dt>Version</dt><dd>{{VERSION}} ({{VERSION_CODE}}), {{BUILD_TYPE}}</dd></div>
         <div><dt>Runs on</dt><dd>{{ANDROID}} or later, {{ABI}}</dd></div>
@@ -295,7 +333,7 @@
 </main>
 <footer>
   <div class="wrap">
-    <p>Break Orbit is an original game. Build {{BUILD_ID}}.</p>
+    <p>Break Orbit · Beta {{VERSION}} · Build {{BUILD_ID}}.</p>
     <p>Made with <a href="licenses/godot.txt">Godot Engine</a> and <a href="licenses/ui-sdk.txt">UI SDK</a>.</p>
   </div>
 </footer>

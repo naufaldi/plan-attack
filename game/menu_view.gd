@@ -64,6 +64,7 @@ var run_chapter := 0
 var chapters_cleared := 0
 var session_only := false
 var damage_source: StringName = &""
+var loss_sector := ""
 var _progress: Progress
 var _clear_result: Dictionary
 var _run_ticks := 0
@@ -125,6 +126,7 @@ func update(state: Dictionary) -> void:
 		state.arcade_session_only, state.active_color, state.color_index, state.notes.enabled,
 		state.note_index, state.notes.rows.size(),
 		state.screen, state.fighter_index, state.chapter, state.run_chapter, state.chapters_cleared,
+		state.run_ticks, state.loss_sector, state.loss_at_boss,
 		state.session_only, state.damage_source, reveal_loss, state.opening_mode, state.visible_size,
 		state.area, state.min_touch, state.gun_mode, state.difficulty_index, state.log_open, state.log_tab, state.log_sector, state.log_threat,
 	]
@@ -149,6 +151,7 @@ func update(state: Dictionary) -> void:
 	chapters_cleared = int(state.chapters_cleared)
 	session_only = state.session_only
 	damage_source = state.damage_source
+	loss_sector = state.loss_sector
 	_progress = state.progress
 	_clear_result = state.clear_result
 	_run_ticks = state.run_ticks
@@ -842,26 +845,39 @@ func _draw_lost() -> void:
 	draw_rect(Rect2(Vector2.ZERO, visible_size).grow(20.0), Color(0.016, 0.04, 0.08, 0.72))
 	_ride()
 	_draw_panel(panel, 10.0, STEEL)
-	var cx: float = panel.get_center().x
 	if opening_mode:
 		_text_in("OPENING CHECK", Rect2(panel.position.x, panel.position.y + 24.0, panel.size.x, 34.0), 20, IVORY)
 		_text_in("0:34", Rect2(panel.position.x, panel.position.y + 60.0, panel.size.x, 24.0), 14, AMBER)
 		_hold()
 		_draw_button(&"retry", "RETRY", true, 20)
 		return
-	# Broken core emblem above the title.
-	Art.frame(self, TEX_EMBLEMS, EMBLEM_FRAME, 2, 0, EMBLEM_PIVOT, Vector2(cx, panel.position.y + 34.0))
+	_draw_loss_report(panel)
+	_hold()
+	_draw_button(&"retry", "RETRY", true, 20)
+	_draw_button(&"map", "MAP", false, 14)
+
+
+## Campaign and Arcade use the same lethal hit and the same advice.
+func _draw_loss_report(panel: Rect2) -> void:
+	var picture := Rect2(panel.position + Vector2(16, 15), Vector2(56, 56))
+	Art.fill_cut(self, picture, 5, PANEL_DARK)
+	Art.stroke_cut(self, picture, 5, STEEL_LINE, 1)
+	var during_boss: bool = _state.loss_at_boss
+	if not LogBook.draw_loss_portrait(self, run_chapter, damage_source, during_boss, picture.grow(-2)):
+		Art.frame(self, TEX_EMBLEMS, EMBLEM_FRAME, 2, 0, EMBLEM_PIVOT, picture.get_center())
+	var title := Rect2(panel.position + Vector2(84, 18), Vector2(panel.size.x - 96, 28))
+	_text_in("HULL LOST", title, 21, IVORY, false)
+	title.position.y += 25
+	var where := _time(_run_ticks).get_slice(".", 0) + "  /  " + ("BOSS" if during_boss else loss_sector)
+	_text_in(where, title, Art.fit_size(FONT, where, 12, title.size.x), MINT, false)
+	draw_rect(Rect2(panel.position + Vector2(16, 84), Vector2(panel.size.x - 32, 1)), STEEL_LINE)
 	var tip := LogBook.loss_tip(run_chapter, damage_source)
 	var line := Rect2(panel.position.x + 12, panel.position.y + 96, panel.size.x - 24, 18)
 	_text_in(tip[0], line, Art.fit_size(FONT, tip[0], 15, line.size.x), AMBER)
 	line.position.y += 23
-	for part: String in LogBook._wrap(tip[1], 13, line.size.x):
+	for part: String in LogBook.loss_lines(tip[1], line.size.x):
 		_text_in(part, line, 13, IVORY)
 		line.position.y += 17
-	_text_in("HULL LOST", Rect2(panel.position.x, panel.position.y + 62.0, panel.size.x, 30.0), 22, IVORY)
-	_hold()
-	_draw_button(&"retry", "RETRY", true, 20)
-	_draw_button(&"map", "MAP", false, 14)
 
 
 # ---- CLEAR -----------------------------------------------------------------

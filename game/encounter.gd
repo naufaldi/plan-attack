@@ -89,6 +89,8 @@ class EnemyShot extends Projectile:
 	var radius: float = 5.0
 	var passing: bool = false
 	var kind: StringName = &"sentry"
+	## The gun can be gone by the time its round reaches the fighter.
+	var emitter_variant: StringName = &""
 	var damage: int = LaunchRail.STANDARD_DAMAGE
 
 
@@ -103,6 +105,7 @@ class LaneStripe:
 	var width: float = 40.0
 	var start_tick: int = 0
 	var source: StringName = &"battery"
+	var emitter_variant: StringName = &""
 	var owner_id: int = -1
 	var harmful: bool = true
 	var immune_marked: bool = false
@@ -909,7 +912,7 @@ func _start_battery_warning(enemy: Enemy) -> void:
 		# Freeze the carriage on its warning tick through the whole strike.
 		enemy.rail_lock_until = ticks + stage.stripe_warning_ticks + stage.stripe_strike_ticks
 	enemy.next_warning += 1
-	_start_stripe(&"battery", enemy.id, muzzle, stage.battery_beam_width, true)
+	_start_stripe(&"battery", enemy.id, muzzle, stage.battery_beam_width, true, enemy.variant)
 
 
 ## Locked aim directions of a flashing sentry. Empty when it is not flashing.
@@ -920,7 +923,8 @@ func sentry_aim_directions(enemy: Enemy) -> PackedVector2Array:
 	return PackedVector2Array()
 
 
-func _start_stripe(source: StringName, owner_id: int, muzzle: Vector2, width: float, harmful: bool) -> void:
+func _start_stripe(source: StringName, owner_id: int, muzzle: Vector2, width: float, harmful: bool,
+		emitter_variant: StringName = &"") -> void:
 	var stripe := LaneStripe.new()
 	stripe.center_x = muzzle.x
 	stripe.top = muzzle.y
@@ -928,6 +932,7 @@ func _start_stripe(source: StringName, owner_id: int, muzzle: Vector2, width: fl
 	stripe.prev_center_x = muzzle.x
 	stripe.start_tick = ticks
 	stripe.source = source
+	stripe.emitter_variant = emitter_variant
 	stripe.owner_id = owner_id
 	stripe.harmful = harmful
 	stripes.append(stripe)
@@ -1180,6 +1185,7 @@ func _advance_attack_timers() -> void:
 				shot.velocity = dirs[i] * stage.sentry_shot_speed
 				shot.radius = stage.enemy_shot_radius
 				shot.kind = &"sentry"
+				shot.emitter_variant = enemy.variant
 				enemy_shots.append(shot)
 			events.append({
 				"type": &"sentry_fired", "enemy_id": enemy.id,
@@ -1638,8 +1644,10 @@ func _resolve_ship_hits() -> void:
 		last_damage_source = hit_cause
 		if hit_enemy != null:
 			last_damage_source = hit_enemy.variant if hit_enemy.variant != &"" else hit_enemy.kind
+		elif hit_shot != null and hit_shot.emitter_variant != &"":
+			last_damage_source = hit_shot.emitter_variant
 		elif hit_stripe != null:
-			last_damage_source = hit_stripe.source
+			last_damage_source = hit_stripe.emitter_variant if hit_stripe.emitter_variant != &"" else hit_stripe.source
 		hull = maxi(hull - clampi(hit_damage, 1, 2), 0)
 		immune_ticks = stage.immunity_ticks
 		var hit := {"type": &"hull_hit", "hull": hull, "cause": hit_cause, "at": hit_at, "damage": hit_damage}

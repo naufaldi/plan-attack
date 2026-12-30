@@ -645,6 +645,52 @@ func test_locked_map_has_art_before_first_launch() -> void:
 	main.free()
 
 
+func test_loss_identifies_the_firing_variant_without_changing_the_attack() -> void:
+	var twins: LaunchRail = t.target_stage(&"sentry", Vector2(180, 160), 1000, {
+		"variant": &"twin_sentry", "flashes": PackedInt32Array([1]), "leave_tick": 40,
+	})
+	var pair := Encounter.new(twins)
+	pair.hull = 1
+	t.step_until(pair, 200)
+	t.check(pair.enemies.is_empty(), true, "the twin left before the round landed")
+	t.check([pair.outcome, pair.last_damage_source], [Encounter.Outcome.LOST, &"twin_sentry"], "twin shot names the right gun")
+	var hits: Array = t.events_of(pair.events, &"hull_hit")
+	t.check(hits.size() == 1 and hits[0].cause == &"sentry", true, "shot keeps its combat kind")
+	var rail: LaunchRail = t.target_stage(&"battery", Vector2(180, 160), 1000, {
+		"variant": &"carriage_battery", "warnings": PackedInt32Array([1]), "rail_xs": PackedFloat32Array([180]),
+	})
+	var beam := Encounter.new(rail)
+	beam.hull = 1
+	t.step_until(beam, 90)
+	t.check([beam.outcome, beam.last_damage_source], [Encounter.Outcome.LOST, &"carriage_battery"], "carriage beam names its moving gun")
+	hits = t.events_of(beam.events, &"hull_hit")
+	t.check(hits.size() == 1 and hits[0].has("lethal_stripe") and hits[0].lethal_stripe.source == &"battery",
+			true, "beam keeps its combat kind")
+
+
+func test_loss_matches_the_field_log() -> void:
+	var book := Main.LogBook
+	for chapter in ChapterCatalog.count():
+		var sources := {}
+		for difficulty in t.DIFFICULTY_LIST:
+			var stage: LaunchRail = difficulty.build_stage(chapter)
+			for entry: Dictionary in stage.spawns:
+				var source: StringName = entry.get("variant", entry.kind)
+				# Only the flare can hit the fighter, never the lamp itself.
+				sources[&"solar_flare" if source == &"sun_lamp" else source] = true
+		for source: StringName in sources:
+			var label := "chapter %d loss to %s" % [chapter + 1, source]
+			t.check(book.loss_threat(chapter, source, false) != &"", true, label + " has a picture")
+			t.check(book.loss_tip(chapter, source)[0] != "IMPACT", true, label + " has a tip")
+	for row in [[0, &"clamp", &"foe_clamp"], [0, &"wall", &"foe_drive"], [0, &"twin_sentry", &"foe_twin"],
+			[0, &"carriage_battery", &"foe_carriage"], [0, &"heavy_shell", &"foe_siege"], [1, &"sweep", &"foe_cutter"],
+			[2, &"song", &"foe_transmitter"], [2, &"ring", &"foe_crown"], [3, &"solar_flare", &"foe_heliostat"],
+			[4, &"pale_admiral", &"foe_admiral"], [5, &"anchor_pulse", &"foe_anchor"]]:
+		t.check(book.loss_threat(row[0], row[1], true), row[2], "loss portrait for " + String(row[1]))
+	t.check(book.loss_threat(3, &"solar_flare", false), &"foe_sun_lamp", "the lamp fires during the approach")
+	t.check(book.loss_threat(0, &"unknown", false), &"", "unknown hazards keep the broken core")
+
+
 ## Touch through every dispatch, replay the finale, restart and improve an earlier record.
 func test_one_session_goes_through_all_six_chapters() -> void:
 	var store := ProgressStore.memory()
@@ -672,12 +718,15 @@ func test_one_session_goes_through_all_six_chapters() -> void:
 		t.check(main.screen, Main.Screen.LOST, label + ": a parked fighter is lost")
 		t.tick_main(main, Main.LOST_HOLD_TICKS)
 		t.check(main.hud.menu.damage_source, main.encounter.last_damage_source, "loss names the lethal collision")
+		t.check(main.hud.menu.loss_sector, main.encounter.stage.sector_names[main.encounter.sector_index()], "loss names the last sector")
+		t.check(main.hud.menu._run_ticks, main.encounter.ticks, "loss shows elapsed flight time without the hold")
 		t.check(main.hud.menu.damage_source != &"", true, "loss has a source")
 		var tip: Array = main.LogBook.loss_tip(chapter, main.encounter.last_damage_source)
 		t.check(tip[0] != "IMPACT", true, label + " has a specific tip for " + String(main.encounter.last_damage_source))
 		t.check(store.load_progress().progress.chapters_cleared, chapter, "loss earns nothing")
 		_tap(main, &"retry")
 		t.check(main.hud.menu.damage_source, &"", "retry clears feedback")
+		t.check([main.hud.menu.loss_sector, main.hud.menu._run_ticks], ["", 0], "no previous flight on retry")
 		t.check([main.screen, main.encounter.stage.chapter, main.encounter.ticks], [Main.Screen.PLAYING, chapter, 0], label + ": Retry restarts it")
 		if chapter == 0:
 			t.check_fresh_run(main, t.SHIPPED[1], label + " retry")
@@ -888,7 +937,8 @@ func test_campaign_copy_fits_its_boxes() -> void:
 	var font: Font = log_book.FONT
 	var width := func(text: String, size: int) -> float: return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	for tip: Array in log_book.LOSS_TIPS.values():
-		t.check(log_book._wrap(tip[1], 13, 272).size() <= 2, true, "loss tip fits: " + tip[0])
+		var lines := Main.LogBook.loss_lines(tip[1], 248)
+		t.check(lines.size() <= 2 and " ".join(lines) == tip[1], true, "loss tip fits: " + tip[0])
 	for chapter in ChapterCatalog.count():
 		var stage: LaunchRail = t.DIFFICULTY_LIST[1].build_stage(chapter)
 		var story: Dictionary = log_book.story(chapter)
@@ -897,7 +947,8 @@ func test_campaign_copy_fits_its_boxes() -> void:
 			for source: StringName in view.tips:
 				var tip: Array = log_book.loss_tip(chapter, source)
 				t.check(tip, view.tips[source], "chapter tip for " + String(source))
-				t.check(log_book._wrap(tip[1], 13, 272).size() <= 2, true, "loss tip fits: " + tip[0])
+				var lines := Main.LogBook.loss_lines(tip[1], 248)
+				t.check(lines.size() <= 2 and " ".join(lines) == tip[1], true, "loss tip fits: " + tip[0])
 		for line: String in [story.order, story.need]:
 			t.check(width.call(line, 12) <= 310.0, true, "brief: " + line)
 		t.check(width.call(story.pilot, 11) <= 256.0, true, "pilot: " + story.pilot)

@@ -131,6 +131,8 @@ func _tint_changes(encounter: Encounter) -> void:
 func _sync_menu() -> void:
 	if _main == null:
 		return
+	var result: Encounter = _main.encounter if _main.screen in [Main.Screen.LOST, Main.Screen.CLEAR] else null
+	var lost: bool = result != null and _main.screen == Main.Screen.LOST
 	menu.update({
 		"paused": _main.paused,
 		"reduced_motion": _main.reduced_motion,
@@ -157,8 +159,10 @@ func _sync_menu() -> void:
 		"progress": _main.progress,
 		"session_only": _main.session_only,
 		"clear_result": _main.clear_result,
-		"run_ticks": _main.encounter.ticks if _main.screen == Main.Screen.CLEAR and _main.encounter != null else 0,
-		"damage_source": _main.encounter.last_damage_source if _main.screen == Main.Screen.LOST and _main.encounter != null else &"",
+		"run_ticks": result.ticks + _main.prior_ticks if result != null else 0,
+		"damage_source": result.last_damage_source if lost else &"",
+		"loss_sector": result.stage.sector_names[result.sector_index()] if lost else "",
+		"loss_at_boss": lost and result.phase > Encounter.Phase.CALM,
 		"log_open": _main.log_open,
 		"log_tab": _main.log_tab,
 		"log_sector": _main.log_sector,

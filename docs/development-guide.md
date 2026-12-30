@@ -70,6 +70,16 @@ For T3 testing on this PC, check the shared emulator is free first. Run `powersh
 
 See the [before and after measurements](performance.md) for the web runtime build, local slow-3G test and repeatable six-chapter benchmark.
 
+### Refresh the website screenshots
+
+After importing the project, run this from the repository root with a display available. The capture uses the campaign test pilots and in-memory saves. It writes only to `build/flight`.
+
+```powershell
+tools\godot.cmd --audio-driver Dummy --resolution 360x640 --path game --script "$PWD\tools\site-flights.gd"
+```
+
+Inspect the six images against their alt text in `site/index.html`. If an attack has moved, adjust the capture tick in `tools/site-flights.gd` and rerun. Copy the reviewed WebP files to `site/flight` and rebuild the site. The gallery never runs the game on a visitor’s device.
+
 ## 1. Try the flight on paper
 
 Draw the rails on a phone-sized rectangle. Put a coin near the bottom for Latch, a skiff halfway up and two scouts near the edges. Draw a straight line up from the coin for the nose gun. Slide the coin under the skiff, remove the skiff and slide a paper cell down the rail. On contact, add two diagonal lines to the coin's firing pattern.
@@ -182,6 +192,8 @@ Repeat with storage unavailable. Check that the affected record shows a warning 
 ## 8. Hand over the phone
 
 Naufaldi runs [step 7](implementation-plan.md#7-decide-whether-it-is-fun) on the smallest available Android phone. Human testing and phone measurements are pending.
+
+The [beta playtest guide](beta-playtest.md) connects each opening cue to an observation and a possible follow-up test. Keep the public invitations, chapter previews and trailer away from the first-time group.
 
 **Optional notes.** Ask permission before enabling anything. Explain that the game keeps only this session’s attempt summaries in memory and sends nothing. Declining leaves recording off. For a volunteer, open **Arcade → Playtest → Start** before handing over the fresh profile, then return to the untouched hangar. Keep first-flight timing separate from setup. Never show other players’ data.
 
