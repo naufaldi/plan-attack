@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
 <title>Break Orbit</title>
@@ -11,6 +11,8 @@
 <script src="frame.js" defer></script>
 </head>
 <body data-game="game/{{GAME_ID}}/index" data-pack="game/{{GAME_ID}}/{{PACK_NAME}}" data-wasm="{{WASM_BYTES}}" data-pck="{{PCK_BYTES}}">
-<canvas id="canvas" tabindex="0">Break Orbit</canvas>
+<canvas id="canvas" tabindex="0" role="application" aria-label="Break Orbit" aria-describedby="controls game-status" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Enter Space Escape P">Break Orbit</canvas>
+<p class="sr-only" id="controls">Use arrows to browse and Enter to choose. Select Choose, then Launch. Steer with arrows or drag. Guns fire automatically. Space stops or restarts fire. Escape pauses or goes back. Tab leaves the game.</p>
+<div class="sr-only" id="game-status" role="status" aria-atomic="true"></div>
 </body>
 </html>

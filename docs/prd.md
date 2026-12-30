@@ -33,7 +33,7 @@ Choose a fighter, gun and difficulty. Fly one-handed through six short missions 
 | Local unlocks, records, medals, mastery, colors, loss tips and optional session notes | Cloud sync, uploaded play data |
 | Final pixel art, sector backdrops, effects, sound, two music tracks | Radio chatter, voice, cutscenes, mid-flight story text |
 | Android phones, offline | iPhone build, tablets, store release |
-| A website that offers the Android test build and the same game in the browser (R57, R58) | A custom domain, release signing, analytics, keyboard flight |
+| A website that offers the Android test build and the same game in the browser with keyboard flight (R57, R58) | A custom domain, release signing, analytics |
 | | Settings screen, saved runs, accounts, ads |
 
 ## Story
@@ -110,7 +110,7 @@ Pause also freezes launch, lap cards and victory. Resume returns to the same mom
 
 ### Fighter and orbital map
 
-- **R37.** The app opens in the hangar, titled **CHOOSE YOUR FIGHTER**. One craft fills the bay and fires its real rank 1 gun at a crossing scout in the selected mode. Large **<** and **>** controls beside its name step through Latch, Rail Sweeper and Viper, and wrap around. The other two craft wait dark in the background. Under the bay the player reads the craft's role, its strength and weakness, a firing tip and four bars (R54). Two buttons pick the gun mode and three pick the difficulty (R55). **Choose** opens the campaign map. A secondary **Arcade** button opens R68. The *Rail Sweeper* with **Twin** on **Normal** is selected first. All fighters, guns and difficulties start unlocked. The fighter, each craft's gun mode and the difficulty last until the player changes them or the app closes.
+- **R37.** The app opens in the hangar, titled **CHOOSE YOUR FIGHTER**. A movement hint and **How to play** guide are available immediately. The guide explains launch, steering, weapons and pause, and lets the player reduce menu motion. By default one craft fills the bay and fires its real rank 1 gun at a crossing scout in the selected mode. Large **<** and **>** controls beside its name step through Latch, Rail Sweeper and Viper, and wrap around. The other two craft wait dark in the background. Under the bay the player reads the craft's role, its strength and weakness, a firing tip and four bars (R54). Two buttons pick the gun mode and three pick the difficulty (R55). **Choose** opens the campaign map. A secondary **Arcade** button opens R68. The *Rail Sweeper* with **Twin** on **Normal** is selected first. All fighters, guns and difficulties start unlocked. The fighter, each craft's gun mode and the difficulty last until the player changes them or the app closes.
 - **R38.** The orbital map first opens on the highest available chapter, Launch Rail for a fresh profile. It shows the selected chapter’s four sectors, briefing, boss and arrival times. One tap on **Launch** starts an open chapter. **Back** returns to the hangar. The Field Log and sector pins are optional.
 - **R39.** The fighters differ in hull, top speed and guns (R53). Hit area, cells, ranks and side shots are the same for all three. Enemies never change with the fighter. Every fighter and mode can clear every chapter at rank 1 on every difficulty.
 - **R40.** Each completed dispatch opens the next chapter in order (R59 to R66). A player cannot launch a locked chapter. Changing fighter, gun or difficulty, losing, or replaying an earlier chapter keeps earned unlocks. Chapter 6 ends the campaign.
@@ -158,8 +158,8 @@ Pause also freezes launch, lap cards and victory. Resume returns to the same mom
 
 "The fighter" means whichever craft the player chose.
 
-- **R1.** Dragging anywhere moves the fighter by the distance dragged up to top speed. Only Event Horizon wells can bend an active drag (R66). No input always means no movement. Touching down never makes it jump. Only the first finger steers.
-- **R2.** The gun fires by itself. Lifting the finger leaves the fighter in place and firing.
+- **R1.** Arrow keys steer at the selected craft’s top speed, including diagonally. Dragging anywhere moves the fighter by the distance dragged up to top speed. Only Event Horizon wells can bend an active drag (R66). No input always means no movement. Touching down never makes it jump. Only the first finger steers.
+- **R2.** The gun fires automatically by default. Space stops or restarts automatic fire. Starting a steering touch restores it. Lifting the finger leaves the fighter in place and firing.
 - **R3.** The fighter stays inside the flight area and above the thumb. Dragging past an edge and back responds at once.
 - **R4.** The fighter has the hull points of its craft: Latch 5, Rail Sweeper 4 and Viper 3. A hit on the bright center, inner armor or nose counts. The outer wing tips and exhaust are safe to graze. A hit costs one point, gives one second of visible immunity and never lowers gun rank.
 - **R5.** Shots, active beams, live flares, live relay arcs, boss wall pellets, colliding enemy bodies, wrecks, gate masts and asteroids hurt. Standard hits cost one hull point, whichever enemy they came from. The Siege Tower's heavy siege shell costs **2 hull points**, clamped at zero, and grants the same one-second (60-tick) immunity; a tick with several hits applies only the single highest damage (at most 2), never their sum. Ramming leaves the enemy intact. A continuous collision costs at most one point. Check the whole path of a drag so a quick swipe still registers a hit.
@@ -306,8 +306,8 @@ R16 to R19 describe Campaign. Challenge results follow R68 to R70.
   - The APK is labeled a test build wherever it is offered. Its version, size, Android version, processor and permissions come from the file itself, and the page gives its SHA-256.
   - The page says what the game is, how the three fighters differ, what changes across the six chapters and their four sectors and how to install the APK. Describe both challenges, mastery, colors and the limits of local storage and session notes. It makes no claim the game can't back up.
   - Opening the page downloads neither the game nor the APK. Downloading works without JavaScript.
-  - The site controls work with a keyboard. The landing page fits a 320-pixel screen and holds still when the visitor asks for less motion. Flight uses touch or a mouse.
-- **R58. The same game in the browser.** The browser runs this Godot project, with the same rules, screens and art. A finger or a held mouse button steers.
+  - The site controls work with a keyboard. The landing page fits a 320-pixel screen and holds still when the visitor asks for less motion. The game supports touch, mouse and keyboard. Target [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/) for keyboard operation, visible focus, contrast and status messages.
+- **R58. The same game in the browser.** The browser runs this Godot project, with the same rules, screens and art. Drag or use arrows to steer. In menus, arrows move focus and Enter or Space selects. Esc goes back or pauses. Esc or P resumes a paused run. Tab leaves the browser game.
   - The game starts loading as soon as the page opens and shows real progress. If it can't load or the browser can't run it, the page says so and offers **TRY AGAIN** and the APK.
   - Leaving the tab, the window or the game pauses the run (R20). Only Resume continues it.
   - Fullscreen, Restart and the way back sit outside the playfield. Explain that Restart and Exit discard the attempt. Unsaved Playtest notes disappear. Saved local records remain (R21).
@@ -369,7 +369,7 @@ R16 to R19 describe Campaign. Challenge results follow R68 to R70.
 | A51 | Verify opt-in, actual cause and location, one outcome and follow-up per attempt, overflow, Stop, Clear and restart. No background quits, debug rows, saved or transmitted notes | R73, T39 |
 | A52 | Preserve schedules except T37 changes. Check warning geometry, pressure, parking, both pickups, recurring openings, all 108 campaign rank 1 clears and bounded challenge pilots | A23 to A27, A44, T16, T37 |
 | A53 | Inspect muted color and grayscale frames and recorded rank 3 fire. Warnings stay clear, mix stays below 0 dB and pause freezes effects and silences both buses | R74, T11, T40 |
-| A54 | Exercise each page, result, confirmation, Back, focus loss and resume by touch or mouse. No overlap, clipping or taps through overlays. Verify site loading, errors and restart | R34 to R36, R57, R58, T35 |
+| A54 | Exercise each page, result, confirmation, Back, focus loss and resume by touch, mouse and keyboard. No overlap, clipping or taps through overlays. Verify site loading, errors and restart | R34 to R36, R57, R58, T35 |
 | A55 | Compare tick cost and peak entities on matched runs, long survival and double-shot stress. Verify phone frame budgets, APK identity and packed site limits | T12, T30, T35 |
 | A56 | Observe five first-time players under step 7. Report A11 to A14, voluntary repeats, attempts per difficulty and incomplete observations separately | R73, A11 to A14 |
 

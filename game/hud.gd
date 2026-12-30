@@ -15,6 +15,7 @@ const GUN_COOL_TICKS := 28
 const FADE_TICKS := 12
 const HULL_TEX: Texture2D = preload("res://art/hull.png")
 
+var navigation := preload("res://navigation.gd").new()
 var _min_touch := MIN_TOUCH_DP
 var _area := Rect2(0, 0, 360, 640)
 var _main: Node = null
@@ -44,6 +45,8 @@ var _gun_heat := 0
 func _ready() -> void:
 	# The menu also paints the pause actions, above the dimmer but below Resume.
 	move_child(shade, 0)
+	add_child(navigation)
+	pause_button.accessibility_name = "Pause"
 	band.draw.connect(_draw_rail_progress)
 	_pip_full = AtlasTexture.new()
 	_pip_full.atlas = HULL_TEX
@@ -70,8 +73,8 @@ func refresh(main: Node, sync_menu := true) -> void:
 			for i in pips.size():
 				pips[i].visible = i < encounter.max_hull
 				pips[i].texture = _pip_full if i < encounter.hull else _pip_empty
-		if encounter != _shown or encounter.rank != _shown_rank:
-			gun_label.text = "GUN %d" % encounter.rank
+		if sync_menu or encounter != _shown or encounter.rank != _shown_rank:
+			gun_label.text = "GUN %d" % encounter.rank if main.firing else "OFF"
 		if sync_menu or encounter != _shown:
 			stage_label.text = "STAGE %d" % (encounter.stage.chapter + 1)
 			if main.run_spec != null:
@@ -80,6 +83,8 @@ func refresh(main: Node, sync_menu := true) -> void:
 				elif main.run_spec.mode == &"endless":
 					# Reserve eight glyphs beside Pause. Cards retain the exact count.
 					stage_label.text = "LAP %d" % main.lap if main.lap < 1000 else "LAP 999+"
+	if not sync_menu and encounter != null and (encounter.hull != _shown_hull or encounter.rank != _shown_rank):
+		navigation.announce_flight(main)
 	_tint_changes(encounter)
 	pause_button.visible = hud_active and not paused
 	shade.visible = paused
@@ -128,6 +133,7 @@ func _sync_menu() -> void:
 		return
 	menu.update({
 		"paused": _main.paused,
+		"reduced_motion": _main.reduced_motion,
 		"confirming_end": _main.confirming_end,
 		"arcade_page": _main.arcade_page,
 		"today": _main.today,
@@ -163,6 +169,7 @@ func _sync_menu() -> void:
 		"area": _area,
 		"min_touch": _min_touch,
 	})
+	navigation.sync(_main, menu, resume_button.get_global_rect())
 
 
 func button_at(at: Vector2) -> StringName:

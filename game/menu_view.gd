@@ -121,7 +121,7 @@ func update(state: Dictionary) -> void:
 	# on a page, selection or viewport change, never for every physics tick.
 	var reveal_loss: bool = state.screen == Main.Screen.LOST and state.state_ticks >= lost_hold_ticks
 	var key: Array = [
-		state.arcade_page, state.today, state.run_spec, state.lap, state.paused, state.confirming_end,
+		state.get("reduced_motion", false), state.arcade_page, state.today, state.run_spec, state.lap, state.paused, state.confirming_end,
 		state.arcade_session_only, state.active_color, state.color_index, state.notes.enabled,
 		state.note_index, state.notes.rows.size(),
 		state.screen, state.fighter_index, state.chapter, state.run_chapter, state.chapters_cleared,
@@ -195,6 +195,12 @@ func _start_motion(resized: bool, old_tab: int, old_threat: StringName) -> void:
 		_content_tick = 0
 	elif log_threat != old_threat:
 		_profile_tick = 0
+	if _state.get("reduced_motion", false):
+		resized = true
+		_name_tick = NAME_TICKS
+		_content_tick = CONTENT_TICKS
+		_profile_tick = CONTENT_TICKS
+		_steps = _step_goals()
 	if resized or _state.arcade_page != &"":
 		_page_tick = PAGE_TICKS + 8
 	var snap := turned or resized
@@ -359,6 +365,7 @@ func _layout_fighter() -> void:
 	_name_row = Rect2(left + arrow, y, width - 2.0 * arrow, row)
 	_register(&"prev", Rect2(left, y, arrow, row))
 	_register(&"next", Rect2(left + width - arrow, y, arrow, row))
+	_register(&"guide", Rect2(left + width - 113, frame.position.y + 3, 113, 26))
 	var top := frame.position.y + 33.0
 	bay_rect = Rect2(left, top, width, y - 5.0 - top)
 
@@ -545,11 +552,13 @@ func _draw_fighter() -> void:
 	draw_rect(Rect2(bay.position + Vector2(12, 4), Vector2(14, 3)), AMBER)
 	draw_rect(Rect2(bay.end - Vector2(26, 7), Vector2(14, 3)), AMBER)
 
+	_draw_button(&"guide", "HOW TO PLAY", false, 13)
+	var row := Rect2(bay.position.x, frame.position.y + 1, bay.size.x - 118, 16)
+	_text_in("CHOOSE YOUR FIGHTER", row, 14, IVORY, false)
+	row.position.y += 14
+	var hint := "SAVE UNAVAILABLE / SESSION ONLY" if session_only else "ARROWS OR DRAG TO MOVE"
+	_text_in(hint, row, Art.fit_size(FONT, hint, 11, row.size.x), AMBER if session_only else MINT, false)
 	_ride()
-	if session_only:
-		_text_in("SAVE UNAVAILABLE  /  SESSION ONLY", Rect2(frame.position.x, frame.position.y + 7, frame.size.x, 24), 13, AMBER)
-	else:
-		_text_in("CHOOSE YOUR FIGHTER", Rect2(frame.position.x, frame.position.y + 7, frame.size.x, 24), 18, IVORY)
 	var center := _name_row.get_center()
 	var slide := roundf(_name_side * 14.0 * (1.0 - Motion.ease_out(Motion.unit(_name_tick, NAME_TICKS))))
 	_text_in(fighter.title, Rect2(_name_row.position.x + slide, center.y - 23.0, _name_row.size.x, 24.0),

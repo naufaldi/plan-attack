@@ -301,7 +301,8 @@ func advance_motion() -> void:
 	_veil_ticks = maxi(_veil_ticks - 1, 0)
 	match int(main.screen):
 		Main.Screen.FIGHTER:
-			_advance_hangar()
+			if not main.reduced_motion:
+				_advance_hangar()
 		Main.Screen.LAUNCH, Main.Screen.VICTORY:
 			_fly_to(_ship_at())
 
@@ -1826,6 +1827,9 @@ func _berth_craft(berth: int) -> int:
 
 
 func turn_hangar(step: int) -> void:
+	if main.reduced_motion:
+		_seat_hangar()
+		return
 	_leave_strays()
 	_table.target += step
 	# Three craft repeat, so skipping a whole lap is invisible and taps never queue up.
@@ -1836,6 +1840,9 @@ func turn_hangar(step: int) -> void:
 
 
 func swap_gun() -> void:
+	if main.reduced_motion:
+		_seat_hangar()
+		return
 	_leave_strays()
 	if _demo_gate != NOT_READY:
 		_demo_gate = int(main.preview_ticks) + MOUNT_TICKS

@@ -8,7 +8,13 @@ const MIN_HEIGHT = 480; // Below this the menus no longer fit a thumb.
 const MAX_SCALE = 4;
 
 // HUD reads pixelRatio to size touch areas (T28).
-const page = { pixelRatio: 1 };
+const page = {
+  pixelRatio: 1,
+  reducedMotion: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
+  announce(message) {
+    document.getElementById('game-status').textContent = message;
+  },
+};
 window.breakOrbitPage = page;
 
 // Keep the two keys independent and distinguish missing, invalid and blocked
@@ -68,9 +74,19 @@ function fit() {
   last = report;
 }
 
-// The game uses no keys. Hidden from the engine, Tab and the browser's own
-// shortcuts keep working.
-for (const type of ['keydown', 'keyup']) addEventListener(type, (event) => event.stopImmediatePropagation(), true);
+// Godot cancels every key it receives. Keep Tab, browser shortcuts and
+// assistive technology commands native. Always release a held arrow, even
+// when a modifier was pressed after it.
+const gameKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', ' ', 'Escape', 'p', 'P']);
+for (const type of ['keydown', 'keyup']) {
+  addEventListener(type, event => {
+    const shortcut = event.altKey || event.metaKey || event.ctrlKey;
+    if (event.target !== canvas || !gameKeys.has(event.key) || event.isComposing ||
+        (shortcut && (type === 'keydown' || !event.key.startsWith('Arrow')))) {
+      event.stopImmediatePropagation();
+    }
+  }, true);
+}
 
 // The engine pauses when the canvas loses focus. Not every browser moves focus
 // when the tab hides or the window loses it.

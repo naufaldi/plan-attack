@@ -51,6 +51,18 @@
 </header>
 
 <main class="stage" id="stage">
+  <aside class="flight-guide" aria-labelledby="guide-title">
+    <h2 id="guide-title">How to play</h2>
+    <p>Pick a fighter, select <strong>Choose</strong>, then <strong>Launch</strong>.</p>
+    <dl>
+      <dt>Arrow keys</dt><dd>Browse or steer</dd>
+      <dt>Enter</dt><dd>Select</dd>
+      <dt>Space</dt><dd>Stop or restart fire</dd>
+      <dt>Esc</dt><dd>Pause, resume or go back</dd>
+      <dt>Tab</dt><dd>Leave the game frame</dd>
+    </dl>
+    <p>You can also drag to steer. Guns fire automatically. Dodge beams and collect cells to upgrade.</p>
+  </aside>
   <iframe id="game" title="Break Orbit game" allow="autoplay; fullscreen" hidden></iframe>
 
   <section class="notice" id="loading" aria-labelledby="loading-title">
@@ -60,7 +72,7 @@
       <ui-progress-track><ui-progress-indicator></ui-progress-indicator></ui-progress-track>
     </ui-progress>
     <p id="amount">0% ready</p>
-    <p id="how">Drag to steer with a finger or mouse. Your guns fire automatically.</p>
+    <p id="how">Select Choose, then Launch. Use arrows and Enter in menus. Steer with arrows or drag. Guns fire automatically. Space toggles fire. Esc pauses.</p>
     <p class="slow" id="slow" role="status"></p>
     <noscript><p>The game needs JavaScript. You can still <a href="../{{APK_PATH}}" download="{{APK_NAME}}">download the Android test build</a>.</p></noscript>
   </section>

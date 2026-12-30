@@ -199,7 +199,7 @@ func speed_limit() -> float:
 
 
 ## Advances one tick in TRD T7 order. Drag is in arena units for this tick.
-func step(drag: Vector2) -> void:
+func step(drag: Vector2, firing := true) -> void:
 	if outcome != Outcome.RUNNING:
 		return
 	events.clear()
@@ -228,7 +228,7 @@ func step(drag: Vector2) -> void:
 	var forward_due: bool = burst_index >= 0
 	var diagonal_due: bool = rank >= 2 and stage.fire_interval > 0 \
 		and (ticks - 1) % stage.fire_interval == 0
-	if forward_due or diagonal_due:
+	if firing and (forward_due or diagonal_due):
 		_fire_volley(burst_index, diagonal_due)
 
 	# 4. Record start points, move everything and advance attack timers.

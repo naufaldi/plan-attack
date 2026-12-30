@@ -4,6 +4,12 @@ extends RefCounted
 
 const Art := preload("res://pixel_art.gd")
 const LogBook := preload("res://field_log.gd")
+const GUIDE := [
+	["START", "Pick a fighter, gun and difficulty.", "Select Choose, then Launch."],
+	["MOVE", "Use the arrow keys or drag.", "Dodge beams and enemy ships."],
+	["ATTACK", "Guns fire automatically.", "Space stops or restarts fire.", "Collect cells to power up."],
+	["MENUS", "Arrows move. Enter selects.", "Esc goes back or pauses.", "P also pauses or resumes."],
+]
 const HUB := [&"daily", &"endless", &"colors", &"playtest"]
 const PAINT := [&"color_0", &"color_1", &"color_2"]
 const TITLES := {
@@ -21,6 +27,10 @@ static func layout(m: Control, s: Dictionary) -> void:
 	var x := frame.position.x
 	var w := frame.size.x
 	var half := floorf((w - 10) / 2)
+	if s.arcade_page == &"guide":
+		m._register(&"motion", Rect2(x, bottom - h - 12, w, h))
+		m._register(&"back", Rect2(x, bottom, w, h))
+		return
 	if s.paused:
 		if s.confirming_end:
 			# Both actions clear the original Resume and End Run footprints.
@@ -103,6 +113,9 @@ static func paint(m: Control, s: Dictionary) -> void:
 		_result(m, s)
 		return
 	m.draw_rect(Rect2(Vector2.ZERO, s.visible_size).grow(32), Color("040e1d"))
+	if s.arcade_page == &"guide":
+		_guide(m, s, frame)
+		return
 	if s.arcade_page == &"erase":
 		_line(m, frame, mid.y - 100, "CLEAR NOTES?", 23, m.IVORY)
 		_line(m, frame, mid.y - 60, "STOP RECORDING AND ERASE", 14, m.MUTED)
@@ -383,3 +396,19 @@ static func _result(m: Control, s: Dictionary) -> void:
 	else:
 		m._draw_button(&"replay", "REPLAY", true, 20)
 	m._draw_button(&"arcade", "ARCADE", false, 15)
+
+
+static func _guide(m: Control, s: Dictionary, frame: Rect2) -> void:
+	_line(m, frame, frame.position.y + 21, "HOW TO PLAY", 23, m.IVORY)
+	var y := frame.position.y + 46
+	var available: float = m.visual_rect(&"motion").position.y - y - 10
+	var step := floorf(available / 16)
+	for group in GUIDE:
+		var box := Rect2(frame.position.x, y, frame.size.x, group.size() * step + 6)
+		m._draw_panel(box, 6, m.STEEL_LINE)
+		for i in group.size():
+			_line(m, box, y + 3 + (i + 0.5) * step, group[i].to_upper(), 15, m.MINT if i == 0 else m.IVORY)
+		y += (group.size() + 0.5) * step
+	var motion := "REDUCED" if s.reduced_motion else "FULL"
+	m._draw_button(&"motion", "MENU MOTION  /  " + motion, false, 15)
+	m._draw_button(&"back", "BACK TO HANGAR", true, 17)

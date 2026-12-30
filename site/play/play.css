@@ -79,3 +79,24 @@
 ui-progress { display: block; width: min(100%, 300px); }
 ui-progress-track, [data-slot="progress-track"] { display: block; height: 20px; padding: 4px; border: 2px solid var(--ui-input); background: var(--ui-muted); overflow: hidden; }
 ui-progress-indicator, [data-slot="progress-indicator"] { display: block; width: var(--ready, 0); height: 100%; background: repeating-linear-gradient(90deg, var(--mint) 0 10px, #1d7766 10px 12px); }
+
+/* The in-game guide remains available when the side margin is narrow. */
+.flight-guide { display: none; }
+@media (min-height: 36em) and (min-width: calc(56.25vh + 36rem)) {
+  .stage:has(#game:not([hidden])):has(#small[hidden]) .flight-guide {
+    display: block;
+    position: absolute;
+    left: calc(50% + var(--tall) * 0.28125 + 2rem);
+    width: 14rem;
+    background: var(--ink);
+    box-shadow: 0 0 0 0.75rem var(--ink);
+    color: var(--ui-muted-foreground);
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+  .flight-guide h2 { color: var(--ui-foreground); font-size: 1.25rem; }
+  .flight-guide strong { color: var(--ui-foreground); }
+  .flight-guide dt { color: var(--mint); font: 400 0.875rem/1.5 var(--display); text-transform: uppercase; }
+  .flight-guide p, .flight-guide dt { margin-top: 1rem; }
+  .flight-guide dd { margin: 0; }
+}
